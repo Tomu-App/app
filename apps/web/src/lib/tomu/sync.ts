@@ -236,8 +236,18 @@ export class SyncEngine {
 
   /** Stores a new or opened doc. Own docs are created on the server first (POST), others are subscribed. */
   async addDoc(rec: DocRecord, extra?: Change): Promise<void> {
+    const before = this.docs.get(rec.id);
     this.docs.set(rec.id, rec);
-    await this.opts.store.commit(mergeChange({ putDocs: [structuredClone(rec)] }, extra));
+    try {
+      await this.opts.store.commit(mergeChange({ putDocs: [structuredClone(rec)] }, extra));
+    } catch (err) {
+      // Not stored: memory must not keep a record the database does not have.
+      if (this.docs.get(rec.id) === rec) {
+        if (before) this.docs.set(rec.id, before);
+        else this.docs.delete(rec.id);
+      }
+      throw err;
+    }
     this.opts.onChange(new Set([rec.id]));
     this.run(() => {
       if (!this.ready || this.docs.get(rec.id) !== rec) return;

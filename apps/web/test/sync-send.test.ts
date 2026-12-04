@@ -129,6 +129,17 @@ test.each([201, 409])("own doc is POSTed before its ops; %i counts as created", 
   await engine.stop();
 });
 
+test("addDoc that cannot be saved does not leave the record in memory", async () => {
+  const { engine, store } = await startEngine();
+  const commit = vi.spyOn(store, "commit").mockRejectedValueOnce(new Error("idb failed"));
+  await expect(engine.addDoc(newDocRecord(D, K, "link", null))).rejects.toThrow("idb failed");
+  expect(engine.docs.has(D)).toBe(false);
+  commit.mockRestore();
+  await engine.addDoc(newDocRecord(D, K, "link", null));
+  expect(engine.docs.has(D)).toBe(true);
+  await engine.stop();
+});
+
 test.each([429, "network" as const])(
   "POST failing with %s is retried after CREATE_RETRY_MS, ops wait",
   async (failure) => {
