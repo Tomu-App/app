@@ -60,7 +60,7 @@
     } else if (status === "label") {
       navigated = true;
       void goto("/", { replaceState: true });
-    } else if (status === "missing" || status === "gone") {
+    } else if (status === "missing" || status === "gone" || status === "removed") {
       notFound = true;
     }
   });

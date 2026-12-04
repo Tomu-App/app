@@ -46,7 +46,9 @@
   {:else if status === "loading"}
     <p class="note">{m.list_loading()}</p>
   {:else}
-    <p class="note">{status === "gone" ? m.list_gone() : m.list_missing()}</p>
+    <p class="note">
+      {status === "gone" ? m.list_gone() : status === "removed" ? m.list_removed() : m.list_missing()}
+    </p>
   {/if}
 </Sheet>
 
