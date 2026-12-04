@@ -255,7 +255,9 @@ test("binning a list right after deleting an entry shows the wastebin undo, not 
   route.id = id;
   renderWithTomu(UndoPage, {}, t, pending);
   pending.schedule(id, [item!], async () => {});
-  await waitFor(() => expect(document.querySelector(".bar")!.textContent).toContain(m.undo_text({ count: 1 })));
+  await waitFor(() =>
+    expect(document.querySelector(".bar")!.textContent).toContain(m.undo_text({ count: 1 })),
+  );
   await menu();
   await fireEvent.click(screen.getByRole("button", { name: m.menu_delete() }));
   await waitFor(() => expect(document.querySelector(".bar")!.textContent).toContain(m.bin_undo_text()));

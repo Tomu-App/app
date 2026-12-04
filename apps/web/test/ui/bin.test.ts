@@ -117,7 +117,9 @@ test("a failing delete now shows the save error and closes the question", async 
   vi.spyOn(t, "purgeList").mockRejectedValue(new Error("boom"));
   renderWithTomu(Page, {}, t);
   await fireEvent.click(screen.getByRole("button", { name: m.bin_delete_named({ title: "Einkauf" }) }));
-  await fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: m.delete_list_confirm() }));
+  await fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: m.delete_list_confirm() }),
+  );
   await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(m.save_failed()));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
