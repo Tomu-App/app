@@ -12,6 +12,7 @@ Every user-facing change adds an entry under `[Unreleased]` in the matching cate
 - Lists from others can be removed from your own lists without deleting them for everyone. Opening the list's link brings it back; lists that came through a shared label only come back through their link.
 - Optional wastebin in Settings (off, 7 or 30 days, off by default). Deleted and removed lists wait there and can be restored, with an undo right after deleting. Nothing is sent while a list is in the wastebin; it is deleted for everyone (or removed) only when its time runs out or you choose "Delete now". The wastebin lives only on this device.
 - A list in the wastebin opens read-only with a restore button.
+- Automatic updates: when the app is online, it checks for a new version on opening, when it comes back to the foreground and every 30 minutes. If one is live, the next page change loads it fully.
 
 ## [0.3.0] - 2026-11-25
 

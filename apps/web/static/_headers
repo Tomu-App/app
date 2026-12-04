@@ -6,6 +6,10 @@
   X-Content-Type-Options: nosniff
   Content-Security-Policy: frame-ancestors 'none'
 
+# The update check (version.pollInterval in vite.config.ts) must always see the live build.
+/_app/version.json
+  Cache-Control: no-cache
+
 # Hashed file names: safe to cache forever.
 /_app/immutable/*
   Cache-Control: public, max-age=31536000, immutable
