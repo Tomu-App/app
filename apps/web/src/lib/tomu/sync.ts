@@ -322,7 +322,7 @@ export class SyncEngine {
     return any ? min - 1 : 0;
   }
 
-  /** Updates local fields (origin, labels, folder, rank) of docs; server-driven state stays as it is. */
+  /** Updates local fields (origin, labels, folder, rank, binUntil) of docs; server-driven state stays as it is. */
   async updateDocs(recs: DocRecord[], extra?: Change): Promise<void> {
     const live: DocRecord[] = [];
     for (const r of recs) {
@@ -332,6 +332,8 @@ export class SyncEngine {
       rec.labels = [...r.labels];
       rec.folder = r.folder;
       rec.rank = r.rank;
+      if (r.binUntil === undefined) delete rec.binUntil;
+      else rec.binUntil = r.binUntil;
       live.push(rec);
     }
     await this.opts.store.commit(mergeChange({ putDocs: live.map((r) => structuredClone(r)) }, extra));
@@ -548,7 +550,8 @@ export class SyncEngine {
       const rec = this.docs.get(id);
       // The list disappears locally (spec), but unsent edits stay in the outbox: pump sends entries of docs
       // without a record, so e.g. an offline edit still reaches the other members. Acks remove them.
-      if (rec) await this.dispose(rec, null, changed, true);
+      // A binned list that leaves its last label is forgotten (tombstone kind "forgotten"): it leaves the bin too.
+      if (rec) await this.dispose(rec, rec.binUntil !== undefined ? "forgotten" : null, changed, true);
     }
   }
 
