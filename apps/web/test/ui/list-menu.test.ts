@@ -223,3 +223,24 @@ test("undo bar disappears for a dropped list", async () => {
   await t.deleteList(id);
   await waitFor(() => expect(document.querySelector(".bar")!.textContent).toBe(""));
 });
+
+test("removing a list from others on its page returns to the overview", async () => {
+  const opts = offlineOpts();
+  const L = id22("listL");
+  const list = listDoc(L, "link", newDocKey());
+  applyToDoc(list, id22("i1"), op({ t: "init", kind: "list" }, 1));
+  applyToDoc(list, id22("i2"), op({ t: "title", text: "Von Lisa" }, 2));
+  const store = await LocalStore.open(opts.dbName!);
+  await store.commit({ putDocs: [list] });
+  await store.close();
+  const t = await startTomu(opts);
+  started.push(t);
+  route.id = L;
+  renderWithTomu(Page, {}, t);
+  await menu();
+  await fireEvent.click(screen.getByRole("button", { name: m.menu_remove() }));
+  expect(screen.getByText(m.remove_list_body_link())).toBeTruthy();
+  await fireEvent.click(screen.getByRole("button", { name: m.remove_list_confirm() }));
+  await waitFor(() => expect(nav.goto).toHaveBeenCalledWith("/"));
+  expect(t.docStatus(L)).toBe("removed");
+});
