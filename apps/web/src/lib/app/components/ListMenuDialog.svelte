@@ -1,6 +1,6 @@
 <script lang="ts">
   import { MAX_TITLE } from "@tomu/shared";
-  import { getBinUndo, getTomu } from "#lib/app/context.ts";
+  import { getBinUndo, getPending, getTomu } from "#lib/app/context.ts";
   import { finalRemovalText } from "#lib/app/lists.ts";
   import { m } from "#lib/paraglide/messages.js";
   import ConfirmDialog from "./ConfirmDialog.svelte";
@@ -21,6 +21,7 @@
 
   const tomu = getTomu();
   const binUndo = getBinUndo();
+  const pending = getPending();
   const info = $derived(tomu.listInfo(listId));
   const own = $derived(info?.origin === "own");
 
@@ -31,6 +32,14 @@
 
   $effect(() => {
     if (!open) mode = "menu";
+  });
+
+  // The list vanished (dropped elsewhere, reconciled away): nothing is left to act on, so close the menu and any question.
+  $effect(() => {
+    if (!info) {
+      open = false;
+      confirmOpen = false;
+    }
   });
 
   /** Opens the dialog straight on the rename form, as if "Rename" had been chosen in the menu. */
@@ -90,6 +99,8 @@
       return;
     }
     const id = listId;
+    // A waiting entry undo would hide the wastebin undo on the bar; send that delete now so this one is shown.
+    await pending.flush();
     try {
       await tomu.binList(id);
     } catch (err) {

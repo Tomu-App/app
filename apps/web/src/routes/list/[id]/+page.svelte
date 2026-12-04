@@ -57,9 +57,9 @@
     if (view) fresh.see(view.items.map((i) => i.id));
   });
 
-  // A list deleted elsewhere takes its waiting undo with it.
+  // A list deleted or removed elsewhere takes its waiting undo with it.
   $effect(() => {
-    if (status === "gone") pending.drop(id);
+    if (status === "gone" || status === "removed") pending.drop(id);
   });
 
   let addField = $state<AddField>();
