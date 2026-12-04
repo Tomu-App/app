@@ -1,5 +1,6 @@
 import { getContext, setContext } from "svelte";
 import type { Tomu } from "#lib/tomu/index.js";
+import type { BinUndo } from "./bin-undo.svelte.ts";
 import type { InstallHint } from "./install.svelte.ts";
 import type { PendingDeletes } from "./undo.svelte.ts";
 
@@ -25,6 +26,18 @@ export const getPending = (): PendingDeletes => {
   const pending = getContext<PendingDeletes | undefined>(PENDING_KEY);
   if (!pending) throw new Error("Pending context missing: call getPending() below the shell");
   return pending;
+};
+
+export const BIN_UNDO_KEY = Symbol("bin-undo");
+
+/** Called once by the shell, next to `setPending`. */
+export const setBinUndo = (b: BinUndo): void => void setContext(BIN_UNDO_KEY, b);
+
+/** The wastebin undo of this tab; throws when called outside the shell. */
+export const getBinUndo = (): BinUndo => {
+  const b = getContext<BinUndo | undefined>(BIN_UNDO_KEY);
+  if (!b) throw new Error("Bin undo context missing: call getBinUndo() below the shell");
+  return b;
 };
 
 export const INSTALL_KEY = Symbol("install-hint");

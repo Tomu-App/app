@@ -38,7 +38,8 @@ The link is the permission. The key lives only in the URL fragment (`https://app
 
 Confirmed scope of Plan 3b: the MVP column of the spec plus PWA install.
 
-- Lists: create (title, labels, folder), rename, delete for everyone.
+- Lists: create (title, labels, folder), rename. Long-press (touch) or right-click on an overview row opens the list menu. In it, "Delete" on your own list deletes it for everyone; on a list from someone else, "Remove from my lists" removes it from this device only. A link brings a removed list back; a list that came through a shared label only comes back through its own link.
+- Wastebin: optional, set in Settings (off, 7 or 30 days), off by default. Local to the device: while a list is in the wastebin nothing is sent and others keep editing it. It can be restored from an undo bar or the wastebin page until its time ends, then the delete or remove runs.
 - Items: add via text field; one submit is one entry. Enter inserts a line break; the "+" button or Ctrl+Enter (Cmd+Enter on macOS) adds. Adding never splits: line breaks stay and commas are text, so a pasted list becomes one entry. Tap to tick, ticked items move down; edit text, where Enter is also a line break and only "Save" or Ctrl+Enter (Cmd+Enter) saves; added and edited text is cleaned the same way and holds up to 900 characters; delete single items; "remove ticked" as a bulk action.
 - Labels: private and shared labels, shown in two styles (shared: filled board blue, private: grey outline; per `docs/spec.md`, "eigene Farbe" means one colour per kind, not per label); shared labels from others show as "Lisa / Familie"; recipients can create lists with a shared label.
 - Sharing: a label or a single list; copy link, show QR code, device share sheet. Sharing a label needs a display name first.
@@ -50,7 +51,7 @@ Confirmed scope of Plan 3b: the MVP column of the spec plus PWA install.
 - PWA: installable on the home screen, opens offline.
 - Only the public API in `src/lib/tomu/index.ts` may be used by the UI.
 - Limits: title up to 200 characters, item up to 900, label name up to 100, display name up to 50.
-- No access revocation in the MVP: whoever had the link keeps it. Deleting a list deletes it for everyone who has it.
+- No access revocation in the MVP: whoever had the link keeps it. Deleting your own list deletes it for everyone who has it; removing a list from someone else only affects this device and revokes nothing.
 - No accounts, logins, analytics, third-party scripts, push notifications, attachments, presence (not in 3b).
 - Strict CSP: no foreign scripts may read the key from the fragment. Keys and links never appear in logs.
 

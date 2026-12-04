@@ -2,6 +2,7 @@
   import type { Attachment } from "svelte/attachments";
   import { getTomu } from "#lib/app/context.ts";
   import { openCount } from "#lib/app/lists.ts";
+  import { menuPress } from "#lib/app/press.ts";
   import { m } from "#lib/paraglide/messages.js";
   import type { ListInfo } from "#lib/tomu/index.js";
   import LabelTag from "./LabelTag.svelte";
@@ -9,10 +10,13 @@
   let {
     list,
     handle,
+    onMenu,
   }: {
     list: ListInfo;
     /** Marks the grip that drags the row; only it starts a drag, so a tap or a swipe on the row never does. */
     handle: Attachment<HTMLElement>;
+    /** Opens the list menu; a long-press or a right-click on the row (not the grip) calls it. */
+    onMenu: () => void;
   } = $props();
 
   const tomu = getTomu();
@@ -41,9 +45,9 @@
 
 <div class="row">
   {#if view}
-    <a class="main" href={`/list/${list.id}`}>{@render body()}</a>
+    <a class="main" href={`/list/${list.id}`} {@attach menuPress(onMenu)}>{@render body()}</a>
   {:else}
-    <div class="main">{@render body()}</div>
+    <div class="main" {@attach menuPress(onMenu)}>{@render body()}</div>
   {/if}
   <!-- Not a <button>: the library ignores its drag keys on native buttons. It keeps role and tab stop up to date. -->
   <div
@@ -82,6 +86,9 @@
     padding: 0.5rem 0;
     color: inherit;
     text-decoration: none;
+    /* A long-press opens the list menu, not the browser's link preview or a text selection. */
+    -webkit-touch-callout: none;
+    user-select: none;
   }
   .grip {
     flex: none;

@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { setInstall, setPending, setTomu } from "#lib/app/context.ts";
+  import { setBinUndo, setInstall, setPending, setTomu } from "#lib/app/context.ts";
+  import { BinUndo } from "#lib/app/bin-undo.svelte.ts";
   import { setupDnd } from "#lib/app/dnd.ts";
   import { InstallHint } from "#lib/app/install.svelte.ts";
   import { PendingDeletes } from "#lib/app/undo.svelte.ts";
@@ -28,6 +29,10 @@
 
   const pending = new PendingDeletes();
   setPending(pending);
+
+  const binUndo = new BinUndo((id) => tomu.restoreList(id));
+  setBinUndo(binUndo);
+  $effect(() => () => binUndo.dismiss());
 
   // Created here, not on the list page: the browser fires `beforeinstallprompt` once per page load,
   // usually while the overview is showing.

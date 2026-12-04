@@ -195,6 +195,62 @@ test("unlink removes a label-only list and unsubscribes it; own lists stay", asy
   expect(ws().sent).toContainEqual({ type: "unsubscribe", docs: [L1] });
 });
 
+test("updateDocs sets and clears binUntil", async () => {
+  const rec = listDoc(D, "own");
+  const { engine, store } = await startEngine({ docs: [rec] });
+  await engine.updateDocs([{ ...rec, binUntil: 5 }]);
+  expect(engine.docs.get(D)!.binUntil).toBe(5);
+  expect((await store.load()).docs.find((d) => d.id === D)!.binUntil).toBe(5);
+  await engine.updateDocs([{ ...rec }]);
+  expect(engine.docs.get(D)!.binUntil).toBeUndefined();
+  expect((await store.load()).docs.find((d) => d.id === D)!.binUntil).toBeUndefined();
+});
+
+test("a binned label-only list that leaves its last label is removed with a forgotten tombstone", async () => {
+  const { engine, store, ws } = await startEngine({
+    docs: [labelDoc(A, [[L, KL]], "link", KA), { ...listDoc(L, "label", KL), binUntil: 1 }],
+  });
+  ws().receive(nothing(A));
+  ws().receive(nothing(L));
+  ws().receive(await live(A, KA, o1, op({ t: "unlink", list: L, seen: [id22("link0")] }, 9), 1));
+  await vi.waitFor(() => expect(engine.docs.has(L)).toBe(false));
+  await engine.flush();
+  expect(engine.tombstones.get(L)).toBe("forgotten");
+  expect((await store.load()).tombstones.get(L)).toBe("forgotten");
+});
+
+test("a label-only list that is not binned is still removed without a tombstone", async () => {
+  const { engine, store, ws } = await startEngine({
+    docs: [labelDoc(A, [[L, KL]], "link", KA), listDoc(L, "label", KL)],
+  });
+  ws().receive(nothing(A));
+  ws().receive(nothing(L));
+  ws().receive(await live(A, KA, o1, op({ t: "unlink", list: L, seen: [id22("link0")] }, 9), 1));
+  await vi.waitFor(() => expect(engine.docs.has(L)).toBe(false));
+  await engine.flush();
+  expect(engine.tombstones.has(L)).toBe(false);
+  expect((await store.load()).tombstones.has(L)).toBe(false);
+});
+
+test("a binned list dropped by someone else is gone with a dropped tombstone", async () => {
+  const { engine, store, ws } = await startEngine({
+    docs: [{ ...listDoc(L, "own", KL), binUntil: 1 }],
+  });
+  ws().receive({
+    type: "ops",
+    doc: L,
+    ops: await encrypted(L, KL, [
+      [o1, init("list")],
+      [o2, op({ t: "drop" }, 3)],
+    ]),
+    head: 2,
+  });
+  await vi.waitFor(() => expect(engine.docs.has(L)).toBe(false));
+  await engine.flush();
+  expect(engine.tombstones.get(L)).toBe("dropped");
+  expect((await store.load()).tombstones.get(L)).toBe("dropped");
+});
+
 test("drop removes the list, tombstones it, and a later link does not bring it back", async () => {
   const { engine, store, ws } = await startEngine({
     docs: [labelDoc(A, [[L, KL]], "link", KA), listDoc(L, "label", KL)],
@@ -271,7 +327,7 @@ test("docStatus reports loading, list, label, missing and gone", async () => {
       { ...listDoc(L1, "link"), missing: true },
     ],
   });
-  await store.commit({ addTombstones: [L2] });
+  await store.commit({ addTombstones: [{ id: L2, kind: "dropped" }] });
   const e = (await startEngine({ store })).engine;
   expect(e.docStatus(D)).toBe("loading");
   expect(e.docStatus(L)).toBe("list");

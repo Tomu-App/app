@@ -20,6 +20,8 @@ export type DocBase = {
   folder: string | null;
   /** Position in the overview, local only: smaller is higher up. Lists only (other records hold 0). */
   rank: number;
+  /** Local only: purge time in ms since the epoch. Absent means the list is not in the bin. Lists only. */
+  binUntil?: number;
 };
 
 export type DocRecord = DocBase &
@@ -31,10 +33,16 @@ export type OutboxEntry = { n: number; doc: string; env: Envelope };
 /** Private label; id from newDocId(). */
 export type LocalLabel = { id: string; name: string };
 export type Folder = { id: string; name: string };
+/** How many days a deleted list stays in the local bin; 0 = bin off. */
+export type BinDays = 0 | 7 | 30;
+/** dropped: deleted for everyone; forgotten: removed on this device only (a link may bring it back). */
+export type TombstoneKind = "dropped" | "forgotten";
+export type Tombstone = { id: string; kind: TombstoneKind };
 export type Settings = {
   clientId: string;
   displayName: string;
   largeView: boolean;
+  binDays: BinDays;
   clockLast: number;
   onboarded: boolean;
   /** Version of the derived list state, see `STATE_VERSION`. Missing in records from before it existed. */
@@ -47,7 +55,8 @@ export type Change = {
   addOutbox?: { doc: string; env: Envelope }[];
   removeOutbox?: { doc: string; id: string }[];
   clearOutbox?: string[];
-  addTombstones?: string[];
+  addTombstones?: Tombstone[];
+  deleteTombstones?: string[];
   putLabels?: LocalLabel[];
   deleteLabels?: string[];
   putFolders?: Folder[];
@@ -58,7 +67,7 @@ export type Change = {
 export type Snapshot = {
   docs: DocRecord[];
   outbox: OutboxEntry[];
-  tombstones: Set<string>;
+  tombstones: Map<string, TombstoneKind>;
   labels: LocalLabel[];
   folders: Folder[];
   settings: Settings;

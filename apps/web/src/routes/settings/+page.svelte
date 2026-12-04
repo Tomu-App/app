@@ -12,6 +12,7 @@
   import { canRename, labelText } from "#lib/app/lists.ts";
   import { pageTitle } from "#lib/app/title.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import type { BinDays } from "#lib/tomu/index.js";
   import { getLocale, setLocale } from "#lib/paraglide/runtime.js";
 
   const tomu = getTomu();
@@ -50,6 +51,26 @@
       largeFailed = false;
     } catch {
       largeFailed = true;
+    }
+  }
+
+  // wastebin; Tomu rolls the value back itself when the save fails
+  const binChoices = [
+    { days: 0, label: () => m.settings_bin_off() },
+    { days: 7, label: () => m.settings_bin_7() },
+    { days: 30, label: () => m.settings_bin_30() },
+  ] as const;
+  let binFailed = $state(false);
+  const binInputs: Partial<Record<BinDays, HTMLInputElement>> = {};
+  async function chooseBin(days: BinDays): Promise<void> {
+    try {
+      await tomu.setBinDays(days);
+      binFailed = false;
+    } catch {
+      binFailed = true;
+      // The native radio keeps what was clicked even though nothing was saved: show the saved choice again.
+      const saved = binInputs[tomu.binDays];
+      if (saved) saved.checked = true;
     }
   }
 
@@ -178,6 +199,29 @@
         <span aria-hidden="true">{m.settings_large_label()}</span>
       </button>
       {#if largeFailed}<p class="note" role="alert">{m.save_failed()}</p>{/if}
+    </section>
+
+    <section>
+      <h2>{m.settings_bin_heading()}</h2>
+      <p class="hint">{m.settings_bin_hint()}</p>
+      <div class="langs" role="radiogroup" aria-label={m.settings_bin_heading()}>
+        {#each binChoices as choice (choice.days)}
+          <label class="opt">
+            <input
+              bind:this={binInputs[choice.days]}
+              type="radio"
+              name="bin"
+              checked={tomu.binDays === choice.days}
+              onchange={() => chooseBin(choice.days)}
+            />
+            <span>{choice.label()}</span>
+          </label>
+        {/each}
+      </div>
+      {#if binFailed}<p class="note" role="alert">{m.save_failed()}</p>{/if}
+      {#if tomu.bin.length > 0}
+        <a class="open-bin" href="/bin">{m.settings_bin_open({ count: tomu.bin.length })}</a>
+      {/if}
     </section>
 
     <section>
@@ -446,6 +490,14 @@
   }
   .switch[aria-checked="true"] .knob {
     background: var(--sheet);
+  }
+  .open-bin {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    margin-top: 0.5rem;
+    color: var(--ink);
+    font-weight: 700;
   }
   .langs {
     display: flex;

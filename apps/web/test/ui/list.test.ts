@@ -508,3 +508,57 @@ test("the edit button sits on a filled square; the grip stays bare", async () =>
   expect(css.match(/\}\s*\.grip\s*\{/)).toBeNull();
   expect(css.match(/\.edit,\s*\.grip\s*\{([^}]*)\}/)?.[1]).not.toContain("background");
 });
+
+// jsdom has no `inert`: Svelte sets the property, a browser reflects it as the attribute.
+const inert = (el: HTMLElement): boolean => (el as HTMLElement & { inert?: boolean }).inert === true;
+
+test("a binned list opens read-only with a banner and restores on request", async () => {
+  const t = await start();
+  await t.setBinDays(7);
+  const id = await open(t, "Einkauf", ["Milch"]);
+  await t.binList(id);
+  await waitFor(() => expect(screen.getByText(m.list_binned())).toBeTruthy());
+  expect(screen.getByText(m.list_binned()).closest("[role='status']")).not.toBeNull();
+  expect(screen.queryByPlaceholderText(m.add_placeholder())).toBeNull();
+  expect(screen.queryByRole("button", { name: m.menu_open() })).toBeNull();
+  expect(screen.queryByRole("button", { name: m.rename_list_named({ title: "Einkauf" }) })).toBeNull();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Einkauf");
+  expect(inert(screen.getByRole("list", { name: m.open_label() }))).toBe(true);
+
+  await fireEvent.click(screen.getByRole("button", { name: m.bin_restore() }));
+  await waitFor(() => expect(screen.queryByText(m.list_binned())).toBeNull());
+  expect(field()).toBeTruthy();
+  expect(screen.getByRole("button", { name: m.menu_open() })).toBeTruthy();
+  expect(inert(screen.getByRole("list", { name: m.open_label() }))).toBe(false);
+  expect(t.bin).toEqual([]);
+});
+
+test("a failing restore on a binned list shows the save error", async () => {
+  const t = await start();
+  await t.setBinDays(7);
+  const id = await open(t, "Einkauf", ["Milch"]);
+  await t.binList(id);
+  await waitFor(() => expect(screen.getByText(m.list_binned())).toBeTruthy());
+  vi.spyOn(t, "restoreList").mockRejectedValue(new Error("boom"));
+  await fireEvent.click(screen.getByRole("button", { name: m.bin_restore() }));
+  await waitFor(() => expect(screen.getByText(m.save_failed())).toBeTruthy());
+  expect(screen.getByText(m.list_binned())).toBeTruthy();
+});
+
+test("a list removed from my lists says so", async () => {
+  const opts = offlineOpts();
+  const L = id22("listR");
+  const list = listDoc(L, "link", newDocKey());
+  applyToDoc(list, id22("i1"), op({ t: "init", kind: "list" }, 1));
+  applyToDoc(list, id22("i2"), op({ t: "title", text: "Von Lisa" }, 2));
+  const store = await LocalStore.open(opts.dbName!);
+  await store.commit({ putDocs: [list] });
+  await store.close();
+  const t = await startTomu(opts);
+  started.push(t);
+  await t.forgetList(L);
+  route.id = L;
+  renderWithTomu(Page, {}, t);
+  expect(await screen.findByText(m.list_removed())).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: new RegExp(m.back_to_lists()) }).length).toBeGreaterThan(0);
+});

@@ -9,6 +9,7 @@
   } from "@lukez/svelte-dnd";
   import { flip } from "svelte/animate";
   import Board from "#lib/app/components/Board.svelte";
+  import ListMenuDialog from "#lib/app/components/ListMenuDialog.svelte";
   import ListRow from "#lib/app/components/ListRow.svelte";
   import Logo from "#lib/app/components/Logo.svelte";
   import NewListDialog from "#lib/app/components/NewListDialog.svelte";
@@ -24,6 +25,14 @@
 
   const tomu = getTomu();
   let creating = $state(false);
+  // The list whose menu is open. `menuList` keeps the last one, so its delete question can still be
+  // answered after the menu itself closed.
+  let menuFor = $state<string | null>(null);
+  let menuList = $state<string | null>(null);
+  const openMenu = (id: string): void => {
+    menuList = id;
+    menuFor = id;
+  };
   const groups = $derived(groupLists(tomu.lists, tomu.folders, getLocale()));
 
   // One drag zone per group, so a list never changes its folder by dragging.
@@ -163,7 +172,7 @@
               class:drop-slot={isSlot(list)}
               animate:flip={{ duration: reduceMotion() ? 0 : FLIP_MS }}
             >
-              <ListRow {list} handle={dragHandle} />
+              <ListRow {list} handle={dragHandle} onMenu={() => openMenu(list.id)} />
             </li>
           {/each}
         </ul>
@@ -174,6 +183,17 @@
 </Sheet>
 
 <NewListDialog bind:open={creating} />
+{#if menuList !== null}
+  <ListMenuDialog
+    listId={menuList}
+    bind:open={
+      () => menuFor !== null,
+      (v) => {
+        if (!v) menuFor = null;
+      }
+    }
+  />
+{/if}
 
 <style>
   .icon {

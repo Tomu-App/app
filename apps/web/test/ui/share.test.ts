@@ -5,7 +5,11 @@ import { m } from "#lib/paraglide/messages.js";
 import type { Tomu } from "#lib/tomu/index.js";
 import LabelSharePage from "../../src/routes/labels/[id]/share/+page.svelte";
 import ListSharePage from "../../src/routes/list/[id]/share/+page.svelte";
-import { offlineTomu } from "../helpers.ts";
+import { newDocKey } from "@tomu/shared";
+import { startTomu } from "#lib/tomu/index.js";
+import { LocalStore } from "../../src/lib/tomu/db.ts";
+import { applyToDoc } from "../../src/lib/tomu/docs.ts";
+import { id22, listDoc, offlineOpts, offlineTomu, op } from "../helpers.ts";
 import { renderWithTomu } from "./render.ts";
 
 const route = vi.hoisted(() => ({ id: "" }));
@@ -180,4 +184,20 @@ test("label share page goes back to the labels page", async () => {
   route.id = await t.createLabel("Familie");
   renderWithTomu(LabelSharePage, {}, t);
   expect(screen.getByRole("link", { name: m.menu_back() }).getAttribute("href")).toBe("/labels");
+});
+
+test("the share page of a list removed from my lists says so", async () => {
+  const opts = offlineOpts();
+  const L = id22("listS");
+  const list = listDoc(L, "link", newDocKey());
+  applyToDoc(list, id22("i1"), op({ t: "init", kind: "list" }, 1));
+  const store = await LocalStore.open(opts.dbName!);
+  await store.commit({ putDocs: [list] });
+  await store.close();
+  const t = await startTomu(opts);
+  started.push(t);
+  await t.forgetList(L);
+  route.id = L;
+  renderWithTomu(ListSharePage, {}, t);
+  expect(await screen.findByText(m.list_removed())).toBeTruthy();
 });

@@ -32,7 +32,9 @@
   const pending = getPending();
   const view = $derived(tomu.list(id));
   const status = $derived(tomu.docStatus(id));
-  const info = $derived(tomu.lists.find((l) => l.id === id));
+  const info = $derived(tomu.listInfo(id));
+  // A binned list is only looked at: it can be restored, nothing else.
+  const binned = $derived(info?.binUntil != null);
   const labels = $derived(info ? tomu.labels.filter((l) => info.labelIds.includes(l.id)) : []);
   // Entries waiting for their undo window are not shown.
   const hidden = $derived(pending.hidden(id));
@@ -55,9 +57,9 @@
     if (view) fresh.see(view.items.map((i) => i.id));
   });
 
-  // A list deleted elsewhere takes its waiting undo with it.
+  // A list deleted or removed elsewhere takes its waiting undo with it.
   $effect(() => {
-    if (status === "gone") pending.drop(id);
+    if (status === "gone" || status === "removed") pending.drop(id);
   });
 
   let addField = $state<AddField>();
@@ -92,6 +94,17 @@
   const isSlot = (item: Item): boolean =>
     (item as Item & { [SHADOW_ITEM_MARKER_PROPERTY_NAME]?: boolean })[SHADOW_ITEM_MARKER_PROPERTY_NAME] ===
     true;
+
+  // Taking the list out of the wastebin failed: a note next to the button says so.
+  let restoreFailed = $state(false);
+  async function restore(): Promise<void> {
+    try {
+      await tomu.restoreList(id);
+      restoreFailed = false;
+    } catch {
+      restoreFailed = true;
+    }
+  }
 
   // A drop that could not be saved: the entry goes back to its place and a note says so.
   let moveFailed = $state(false);
@@ -227,12 +240,19 @@
   {/snippet}
   {#snippet end()}
     <StatusBadge status={tomu.status} />
-    {#if info}<ListMenu bind:this={listMenu} listId={id} />{/if}
+    {#if info && !binned}<ListMenu bind:this={listMenu} listId={id} />{/if}
   {/snippet}
 </Board>
 
 <Sheet offline={tomu.status === "offline"}>
   {#if view}
+    {#if binned}
+      <div class="binned" role="status">
+        <span>{m.list_binned()}</span>
+        <button type="button" class="restore" onclick={() => void restore()}>{m.bin_restore()}</button>
+        {#if restoreFailed}<span role="alert">{m.save_failed()}</span>{/if}
+      </div>
+    {/if}
     {#if labels.length > 0}
       <div class="labels">
         {#each labels as label (label.id)}<LabelTag {label} plain />{/each}
@@ -240,7 +260,7 @@
     {/if}
     <div class="head">
       <h1 class="title">
-        {#if info}
+        {#if info && !binned}
           <button
             type="button"
             class="rename"
@@ -257,10 +277,12 @@
       </p>
     </div>
     <div class="rule"></div>
-    <AddField bind:this={addField} listId={id} {fresh} />
-    <InstallHint />
+    {#if !binned}
+      <AddField bind:this={addField} listId={id} {fresh} />
+      <InstallHint />
+    {/if}
     {#if moveFailed}<p class="failed" role="alert">{m.save_failed()}</p>{/if}
-    <ul bind:this={openEl} aria-label={m.open_label()} {@attach zone("open")}>
+    <ul bind:this={openEl} aria-label={m.open_label()} inert={binned} {@attach zone("open")}>
       {#each shown.open as item (item.id)}
         <li
           data-item={item.id}
@@ -278,7 +300,12 @@
       <div class="perf" out:tear={{ duration: motion.tearing ? tearDuration : 0 }}>
         <span>{m.done_count({ count: doneCount })}</span>
       </div>
-      <ul bind:this={doneEl} aria-label={m.done_count({ count: doneCount })} {@attach zone("done")}>
+      <ul
+        bind:this={doneEl}
+        aria-label={m.done_count({ count: doneCount })}
+        inert={binned}
+        {@attach zone("done")}
+      >
         {#each shown.done as item (item.id)}
           <li
             data-item={item.id}
@@ -293,13 +320,15 @@
         {/each}
       </ul>
     {/if}
-    {#if doneCount > 0}
+    {#if doneCount > 0 && !binned}
       <button type="button" class="tear" onclick={tearOff}>{m.tear_off()}</button>
     {/if}
   {:else if status === "loading"}
     <p class="note">{tomu.status === "offline" ? m.list_waiting_offline() : m.list_loading()}</p>
   {:else}
-    <p class="note">{status === "gone" ? m.list_gone() : m.list_missing()}</p>
+    <p class="note">
+      {status === "gone" ? m.list_gone() : status === "removed" ? m.list_removed() : m.list_missing()}
+    </p>
     <a class="home" href="/">{m.back_to_lists()}</a>
   {/if}
 </Sheet>
@@ -454,6 +483,30 @@
     margin: 1rem 0 0;
     padding: 0 1.25rem;
     text-align: center;
+    border: 3px solid var(--rule);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .binned {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 3px solid var(--rule);
+    border-radius: var(--radius);
+    font-weight: 700;
+  }
+  .restore {
+    min-height: var(--tap);
+    padding: 0 1.25rem;
     border: 3px solid var(--rule);
     border-radius: var(--radius);
     background: transparent;

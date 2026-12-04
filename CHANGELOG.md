@@ -6,6 +6,13 @@ Every user-facing change adds an entry under `[Unreleased]` in the matching cate
 
 ## [Unreleased]
 
+### Added
+
+- Long-press (touch) or right-click a list on the overview to open its menu.
+- Lists from others can be removed from your own lists without deleting them for everyone. Opening the list's link brings it back; lists that came through a shared label only come back through their link.
+- Optional wastebin in Settings (off, 7 or 30 days, off by default). Deleted and removed lists wait there and can be restored, with an undo right after deleting. Nothing is sent while a list is in the wastebin; it is deleted for everyone (or removed) only when its time runs out or you choose "Delete now". The wastebin lives only on this device.
+- A list in the wastebin opens read-only with a restore button.
+
 ## [0.3.0] - 2026-11-25
 
 ### Added

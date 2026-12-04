@@ -1,15 +1,20 @@
 <script lang="ts">
-  import { getPending } from "#lib/app/context.ts";
+  import { getBinUndo, getPending } from "#lib/app/context.ts";
   import { m } from "#lib/paraglide/messages.js";
 
   const pending = getPending();
   const current = $derived(pending.current);
+  const binUndo = getBinUndo();
+  const binned = $derived(binUndo.current);
 </script>
 
 <div class="bar" role="status">
   {#if current}
     <span class="text">{m.undo_text({ count: current.count })}</span>
     <button type="button" onclick={() => pending.undo()}>{m.undo_button()}</button>
+  {:else if binned}
+    <span class="text">{m.bin_undo_text()}</span>
+    <button type="button" onclick={() => binUndo.undo()}>{m.undo_button()}</button>
   {/if}
 </div>
 

@@ -168,3 +168,21 @@ test("without the key and without a stored document the link is gone", async () 
   renderWithTomu(Page, {}, t);
   expect(await screen.findByText(m.link_not_found())).toBeTruthy();
 });
+
+test("reload of /share/<id> without the key for a removed list shows not found", async () => {
+  const opts = offlineOpts();
+  const id = id22("listG");
+  const list = listDoc(id, "link", newDocKey());
+  applyToDoc(list, id22("i1"), op({ t: "init", kind: "list" }, 1));
+  const store = await LocalStore.open(opts.dbName!);
+  await store.commit({ putDocs: [list] });
+  await store.close();
+  const t = await startTomu(opts);
+  started.push(t);
+  await t.forgetList(id);
+  history.replaceState(null, "", `/share/${id}`);
+  route.id = id;
+  renderWithTomu(Page, {}, t);
+  expect(await screen.findByText(m.link_not_found())).toBeTruthy();
+  expect(nav.goto).not.toHaveBeenCalled();
+});
