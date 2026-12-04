@@ -12,6 +12,7 @@
   import { canRename, labelText } from "#lib/app/lists.ts";
   import { pageTitle } from "#lib/app/title.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import type { BinDays } from "#lib/tomu/index.js";
   import { getLocale, setLocale } from "#lib/paraglide/runtime.js";
 
   const tomu = getTomu();
@@ -50,6 +51,22 @@
       largeFailed = false;
     } catch {
       largeFailed = true;
+    }
+  }
+
+  // wastebin; Tomu rolls the value back itself when the save fails
+  const binChoices = [
+    { days: 0, label: () => m.settings_bin_off() },
+    { days: 7, label: () => m.settings_bin_7() },
+    { days: 30, label: () => m.settings_bin_30() },
+  ] as const;
+  let binFailed = $state(false);
+  async function chooseBin(days: BinDays): Promise<void> {
+    try {
+      await tomu.setBinDays(days);
+      binFailed = false;
+    } catch {
+      binFailed = true;
     }
   }
 
@@ -178,6 +195,28 @@
         <span aria-hidden="true">{m.settings_large_label()}</span>
       </button>
       {#if largeFailed}<p class="note" role="alert">{m.save_failed()}</p>{/if}
+    </section>
+
+    <section>
+      <h2>{m.settings_bin_heading()}</h2>
+      <p class="hint">{m.settings_bin_hint()}</p>
+      <div class="choices" role="radiogroup" aria-label={m.settings_bin_heading()}>
+        {#each binChoices as choice (choice.days)}
+          <button
+            type="button"
+            class="choice"
+            role="radio"
+            aria-checked={tomu.binDays === choice.days}
+            onclick={() => chooseBin(choice.days)}
+          >
+            {choice.label()}
+          </button>
+        {/each}
+      </div>
+      {#if binFailed}<p class="note" role="alert">{m.save_failed()}</p>{/if}
+      {#if tomu.bin.length > 0}
+        <a class="open-bin" href="/bin">{m.settings_bin_open({ count: tomu.bin.length })}</a>
+      {/if}
     </section>
 
     <section>
@@ -446,6 +485,28 @@
   }
   .switch[aria-checked="true"] .knob {
     background: var(--sheet);
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .choice {
+    background: transparent;
+    color: var(--ink);
+  }
+  /* Filled when chosen: the fill, not colour alone, tells the state. */
+  .choice[aria-checked="true"] {
+    background: var(--rule);
+    color: var(--sheet);
+  }
+  .open-bin {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    margin-top: 0.5rem;
+    color: var(--ink);
+    font-weight: 700;
   }
   .langs {
     display: flex;

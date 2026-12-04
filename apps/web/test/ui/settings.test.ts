@@ -157,3 +157,34 @@ test("about links to the legal pages", async () => {
     "https://tomu.foo/en/privacy",
   );
 });
+
+test("the wastebin choice saves and the bin link shows only while it holds lists", async () => {
+  const t = await start();
+  renderWithTomu(Page, {}, t);
+  const seven = screen.getByRole("radio", { name: m.settings_bin_7() });
+  expect(screen.getByRole("radio", { name: m.settings_bin_off() }).getAttribute("aria-checked")).toBe("true");
+  await fireEvent.click(seven);
+  await waitFor(() => expect(t.binDays).toBe(7));
+  await waitFor(() => expect(seven.getAttribute("aria-checked")).toBe("true"));
+  expect(document.querySelector('a[href="/bin"]')).toBeNull();
+
+  const id = await t.createList("Einkauf");
+  await t.binList(id);
+  const link = await screen.findByRole("link", { name: m.settings_bin_open({ count: 1 }) });
+  expect(link.getAttribute("href")).toBe("/bin");
+
+  await fireEvent.click(screen.getByRole("radio", { name: m.settings_bin_off() }));
+  await waitFor(() => expect(t.binDays).toBe(0));
+  expect(screen.getByRole("link", { name: m.settings_bin_open({ count: 1 }) })).toBeTruthy();
+});
+
+test("a failed wastebin save shows an error", async () => {
+  const t = await start();
+  vi.spyOn(t, "setBinDays").mockRejectedValueOnce(new Error("write failed"));
+  renderWithTomu(Page, {}, t);
+  await fireEvent.click(screen.getByRole("radio", { name: m.settings_bin_30() }));
+  expect(await screen.findByText(m.save_failed())).toBeTruthy();
+  await fireEvent.click(screen.getByRole("radio", { name: m.settings_bin_30() }));
+  await waitFor(() => expect(t.binDays).toBe(30));
+  await waitFor(() => expect(screen.queryByText(m.save_failed())).toBeNull());
+});

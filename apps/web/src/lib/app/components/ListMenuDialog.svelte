@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MAX_TITLE } from "@tomu/shared";
   import { getBinUndo, getTomu } from "#lib/app/context.ts";
+  import { finalRemovalText } from "#lib/app/lists.ts";
   import { m } from "#lib/paraglide/messages.js";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import Dialog from "./Dialog.svelte";
@@ -52,14 +53,7 @@
   // Own lists are deleted for everyone; lists from others only leave this device. Fixed when the question
   // opens, so the text does not change while the dialog closes over a list that is already gone.
   let confirmText = $state({ title: "", body: "", confirm: "" });
-  const askText = (): typeof confirmText =>
-    own
-      ? { title: m.delete_list_title(), body: m.delete_list_body(), confirm: m.delete_list_confirm() }
-      : {
-          title: m.remove_list_title(),
-          body: info?.origin === "label" ? m.remove_list_body_label() : m.remove_list_body_link(),
-          confirm: m.remove_list_confirm(),
-        };
+  const askText = (): typeof confirmText => finalRemovalText(info?.origin ?? "link");
 
   function show(next: "rename" | "labels" | "folder"): void {
     if (next === "rename") title = info?.title ?? "";
