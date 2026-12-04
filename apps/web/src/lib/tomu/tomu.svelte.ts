@@ -24,9 +24,19 @@ import { LocalStore } from "./db.ts";
 import { newDocRecord } from "./docs.ts";
 import { cleanMultiline } from "./items.ts";
 import { SyncEngine } from "./sync.ts";
-import type { Change, DocRecord, Folder, LocalLabel, Origin, Snapshot, SyncStatus } from "./types.ts";
+import type {
+  BinDays,
+  Change,
+  DocRecord,
+  Folder,
+  LocalLabel,
+  Origin,
+  Snapshot,
+  SyncStatus,
+} from "./types.ts";
 
 const LOCK_NAME = "tomu";
+const DAY_MS = 86_400_000;
 
 /** owner is null for private labels and for labels this device shares. */
 export type LabelInfo = { id: string; name: string; shared: boolean; owner: string | null };
@@ -36,6 +46,8 @@ export type ListInfo = {
   labelIds: string[];
   folderId: string | null;
   origin: Origin;
+  /** When the wastebin purges the list (ms); null: not in the bin. */
+  binUntil: number | null;
 };
 
 export type TomuOptions = {
@@ -105,8 +117,10 @@ export class Tomu {
   #status = $state.raw<SyncStatus>("offline");
   #displayName = $state.raw("");
   #largeView = $state.raw(false);
+  #binDays = $state.raw<BinDays>(0);
   #onboarded = $state.raw(false);
   #lists = $state.raw<ListInfo[]>([]);
+  #bin = $state.raw<ListInfo[]>([]);
   #labels = $state.raw<LabelInfo[]>([]);
   #folders = $state.raw<Folder[]>([]);
   #views = $state.raw<Map<string, ListView>>(new Map());
@@ -134,6 +148,7 @@ export class Tomu {
     const { snapshot, opts, store } = parts;
     this.#displayName = snapshot.settings.displayName;
     this.#largeView = snapshot.settings.largeView;
+    this.#binDays = snapshot.settings.binDays;
     this.#onboarded = snapshot.settings.onboarded;
     this.#privLabels = [...snapshot.labels];
     this.#folders = [...snapshot.folders];
@@ -193,8 +208,16 @@ export class Tomu {
   get onboarded(): boolean {
     return this.#onboarded;
   }
+  get binDays(): BinDays {
+    return this.#binDays;
+  }
+  /** Lists that are not in the wastebin, in overview order. */
   get lists(): ListInfo[] {
     return this.#lists;
+  }
+  /** Lists in the wastebin, the one purged first at the top. */
+  get bin(): ListInfo[] {
+    return this.#bin;
   }
   get labels(): LabelInfo[] {
     return this.#labels;
@@ -207,7 +230,13 @@ export class Tomu {
     return this.#views.get(id) ?? null;
   }
 
-  docStatus(id: string): "loading" | "missing" | "list" | "label" | "gone" {
+  /** Any visible list, binned or not. */
+  listInfo(id: string): ListInfo | null {
+    return this.#lists.find((l) => l.id === id) ?? this.#bin.find((l) => l.id === id) ?? null;
+  }
+
+  /** "gone": deleted for everyone. "removed": this device forgot a list from others. */
+  docStatus(id: string): "loading" | "missing" | "list" | "label" | "gone" | "removed" {
     void this.#rev;
     return this.#engine ? this.#engine.docStatus(id) : "missing";
   }
@@ -271,6 +300,37 @@ export class Tomu {
       // The drop is out: a failed unlink must not leave a dropped record behind.
       await eng.removeDoc(id, { tombstone: "dropped" });
     }
+  }
+
+  /** Moves the list into the wastebin; it is purged at `now + binDays`. The deadline is fixed from here on. */
+  async binList(id: string): Promise<void> {
+    const eng = this.#eng();
+    const list = this.#list(id);
+    if (this.#binDays === 0) throw new Error("the wastebin is off");
+    if (list.binUntil !== undefined) return;
+    await eng.updateDocs([{ ...list, binUntil: this.#now() + this.#binDays * DAY_MS }]);
+  }
+
+  /** Takes the list out of the wastebin; rank, folder and labels stay as they were. */
+  async restoreList(id: string): Promise<void> {
+    const eng = this.#eng();
+    const { binUntil, ...rest } = this.#list(id);
+    if (binUntil === undefined) return;
+    await eng.updateDocs([rest as DocRecord]);
+  }
+
+  /** Removes a list from others on this device only: nothing is sent, queued ops stay. */
+  async forgetList(id: string): Promise<void> {
+    const eng = this.#eng();
+    const list = this.#list(id);
+    if (list.origin === "own") throw new Error("own lists are deleted, not removed");
+    await eng.removeDoc(id, { tombstone: "forgotten" });
+  }
+
+  /** Final removal: own lists are deleted for everyone, lists from others are forgotten. Binned or not. */
+  async purgeList(id: string): Promise<void> {
+    if (this.#list(id).origin === "own") await this.deleteList(id);
+    else await this.forgetList(id);
   }
 
   /**
@@ -590,6 +650,20 @@ export class Tomu {
     }
   }
 
+  async setBinDays(days: BinDays): Promise<void> {
+    if (days !== 0 && days !== 7 && days !== 30) throw new RangeError("binDays must be 0, 7 or 30");
+    const eng = this.#eng();
+    const before = this.#binDays;
+    // Flip at once, like `setLargeView`.
+    this.#binDays = days;
+    try {
+      await eng.commitLocal({ settings: { binDays: days } });
+    } catch (err) {
+      if (this.#binDays === days) this.#binDays = before;
+      throw err;
+    }
+  }
+
   async completeOnboarding(): Promise<void> {
     await this.#eng().commitLocal({ settings: { onboarded: true } });
     this.#onboarded = true;
@@ -616,6 +690,10 @@ export class Tomu {
     if (!this.#engine || this.#stopped)
       throw new Error(this.#parts ? "Tomu is stopped" : "Tomu is blocked by another tab");
     return this.#engine;
+  }
+
+  #now(): number {
+    return (this.#parts?.opts.now ?? Date.now)();
   }
 
   #list(id: string): DocRecord & { kind: "list" } {
@@ -658,26 +736,28 @@ export class Tomu {
       }
     }
     const ranked: { rank: number; info: ListInfo }[] = [];
+    const binned: ListInfo[] = [];
     const views = new Map(this.#views);
     const visible = new Set<string>();
     for (const rec of eng.docs.values()) {
       if (rec.kind !== "list" || !rec.state.initialized || rec.state.dropped) continue;
       visible.add(rec.id);
-      ranked.push({
-        rank: rec.rank,
-        info: {
-          id: rec.id,
-          title: rec.state.title,
-          labelIds: [...rec.labels.filter((l) => privIds.has(l)), ...(labelsOfList.get(rec.id) ?? [])],
-          folderId: rec.folder,
-          origin: rec.origin,
-        },
-      });
+      const info: ListInfo = {
+        id: rec.id,
+        title: rec.state.title,
+        labelIds: [...rec.labels.filter((l) => privIds.has(l)), ...(labelsOfList.get(rec.id) ?? [])],
+        folderId: rec.folder,
+        origin: rec.origin,
+        binUntil: rec.binUntil ?? null,
+      };
+      if (info.binUntil === null) ranked.push({ rank: rec.rank, info });
+      else binned.push(info);
       if (changed === null || changed.has(rec.id) || !views.has(rec.id))
         views.set(rec.id, listView(rec.state));
     }
     for (const id of [...views.keys()]) if (!visible.has(id)) views.delete(id);
     this.#lists = ranked.toSorted((a, b) => a.rank - b.rank).map((r) => r.info);
+    this.#bin = binned.toSorted((a, b) => a.binUntil! - b.binUntil!);
     this.#labels = [
       ...this.#privLabels.map((l) => ({ id: l.id, name: l.name, shared: false, owner: null })),
       ...shared,

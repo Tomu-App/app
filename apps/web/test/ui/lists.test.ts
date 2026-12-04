@@ -8,6 +8,7 @@ const info = (id: string, title: string, folderId: string | null = null): ListIn
   labelIds: [],
   folderId,
   origin: "own",
+  binUntil: null,
 });
 const label = (name: string, owner: string | null): LabelInfo => ({
   id: "l",

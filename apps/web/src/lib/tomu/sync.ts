@@ -222,8 +222,9 @@ export class SyncEngine {
     }
   }
 
-  docStatus(id: string): "loading" | "missing" | "list" | "label" | "gone" {
-    if (this.tombstones.has(id)) return "gone";
+  docStatus(id: string): "loading" | "missing" | "list" | "label" | "gone" | "removed" {
+    const tomb = this.tombstones.get(id);
+    if (tomb) return tomb === "forgotten" ? "removed" : "gone";
     const rec = this.docs.get(id);
     if (!rec || rec.missing) return "missing";
     if (rec.kind === "list") return "list";

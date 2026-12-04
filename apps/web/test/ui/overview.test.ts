@@ -74,7 +74,10 @@ test("lists still loading show a calm loading row", async () => {
   // Tomu.lists only holds lists with known content, so the row is rendered for a known ListInfo directly.
   renderWithTomu(
     ListRow,
-    { list: { id, title: "Grillen", labelIds: [], folderId: null, origin: "link" }, handle: () => {} },
+    {
+      list: { id, title: "Grillen", labelIds: [], folderId: null, origin: "link", binUntil: null },
+      handle: () => {},
+    },
     t,
   );
   expect(screen.getByText(m.list_loading())).toBeTruthy();
