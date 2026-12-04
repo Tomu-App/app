@@ -533,6 +533,18 @@ test("a binned list opens read-only with a banner and restores on request", asyn
   expect(t.bin).toEqual([]);
 });
 
+test("a failing restore on a binned list shows the save error", async () => {
+  const t = await start();
+  await t.setBinDays(7);
+  const id = await open(t, "Einkauf", ["Milch"]);
+  await t.binList(id);
+  await waitFor(() => expect(screen.getByText(m.list_binned())).toBeTruthy());
+  vi.spyOn(t, "restoreList").mockRejectedValue(new Error("boom"));
+  await fireEvent.click(screen.getByRole("button", { name: m.bin_restore() }));
+  await waitFor(() => expect(screen.getByText(m.save_failed())).toBeTruthy());
+  expect(screen.getByText(m.list_binned())).toBeTruthy();
+});
+
 test("a list removed from my lists says so", async () => {
   const opts = offlineOpts();
   const L = id22("listR");

@@ -96,3 +96,28 @@ test("remove now for a list from others uses the remove text", async () => {
   await fireEvent.click(within(dialog).getByRole("button", { name: m.remove_list_confirm() }));
   await waitFor(() => expect(t.docStatus(L)).toBe("removed"));
 });
+
+test("a failing restore shows the save error", async () => {
+  const t = await start();
+  await t.setBinDays(7);
+  const id = await t.createList("Einkauf");
+  await t.binList(id);
+  vi.spyOn(t, "restoreList").mockRejectedValue(new Error("boom"));
+  renderWithTomu(Page, {}, t);
+  await fireEvent.click(screen.getByRole("button", { name: m.bin_restore_named({ title: "Einkauf" }) }));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(m.save_failed()));
+  expect(screen.getByText("Einkauf")).toBeTruthy();
+});
+
+test("a failing delete now shows the save error and closes the question", async () => {
+  const t = await start();
+  await t.setBinDays(7);
+  const id = await t.createList("Einkauf");
+  await t.binList(id);
+  vi.spyOn(t, "purgeList").mockRejectedValue(new Error("boom"));
+  renderWithTomu(Page, {}, t);
+  await fireEvent.click(screen.getByRole("button", { name: m.bin_delete_named({ title: "Einkauf" }) }));
+  await fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: m.delete_list_confirm() }));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(m.save_failed()));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});

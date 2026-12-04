@@ -95,6 +95,17 @@
     (item as Item & { [SHADOW_ITEM_MARKER_PROPERTY_NAME]?: boolean })[SHADOW_ITEM_MARKER_PROPERTY_NAME] ===
     true;
 
+  // Taking the list out of the wastebin failed: a note next to the button says so.
+  let restoreFailed = $state(false);
+  async function restore(): Promise<void> {
+    try {
+      await tomu.restoreList(id);
+      restoreFailed = false;
+    } catch {
+      restoreFailed = true;
+    }
+  }
+
   // A drop that could not be saved: the entry goes back to its place and a note says so.
   let moveFailed = $state(false);
 
@@ -238,9 +249,8 @@
     {#if binned}
       <div class="binned" role="status">
         <span>{m.list_binned()}</span>
-        <button type="button" class="restore" onclick={() => void tomu.restoreList(id)}
-          >{m.bin_restore()}</button
-        >
+        <button type="button" class="restore" onclick={() => void restore()}>{m.bin_restore()}</button>
+        {#if restoreFailed}<span role="alert">{m.save_failed()}</span>{/if}
       </div>
     {/if}
     {#if labels.length > 0}

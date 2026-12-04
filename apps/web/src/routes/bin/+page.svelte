@@ -21,8 +21,23 @@
     ask = finalRemovalText(list.origin);
     askOpen = true;
   }
+  // A failure shows one message above the list; the question closes either way.
+  let failed = $state(false);
   async function confirmPurge(): Promise<void> {
-    await tomu.purgeList(askId);
+    try {
+      await tomu.purgeList(askId);
+      failed = false;
+    } catch {
+      failed = true;
+    }
+  }
+  async function restore(id: string): Promise<void> {
+    try {
+      await tomu.restoreList(id);
+      failed = false;
+    } catch {
+      failed = true;
+    }
   }
 </script>
 
@@ -53,6 +68,7 @@
 
 <Sheet offline={tomu.status === "offline"}>
   <h1>{m.bin_title()}</h1>
+  {#if failed}<p class="failed" role="alert">{m.save_failed()}</p>{/if}
   {#if tomu.bin.length === 0}
     <p class="hint">{m.bin_empty()}</p>
   {:else}
@@ -72,7 +88,7 @@
               type="button"
               class="ghost"
               aria-label={m.bin_restore_named({ title: list.title })}
-              onclick={() => void tomu.restoreList(list.id)}
+              onclick={() => void restore(list.id)}
             >
               {m.bin_restore()}
             </button>
@@ -121,6 +137,10 @@
   .hint {
     margin: 0 0 0.75rem;
     color: var(--ink-soft);
+  }
+  .failed {
+    margin: 0 0 0.75rem;
+    font-weight: 700;
   }
   ul {
     margin: 0;
