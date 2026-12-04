@@ -8,7 +8,7 @@ import type { DocRecord } from "./types.ts";
  */
 export function reconcile(
   docs: Iterable<DocRecord>,
-  tombstones: ReadonlySet<string>,
+  tombstones: { has(id: string): boolean },
 ): { add: { id: string; key: string }[]; remove: string[] } {
   const all = [...docs];
   const members = new Map<string, string>();

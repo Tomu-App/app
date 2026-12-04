@@ -13,7 +13,7 @@ import type { LocalStore } from "./db.ts";
 import { applyToDoc, isDropped, newDocRecord } from "./docs.ts";
 import { Pacer, SEND_BURST, SEND_RATE } from "./pacer.ts";
 import { reconcile } from "./reconcile.ts";
-import type { Change, DocRecord, Snapshot, SyncStatus } from "./types.ts";
+import type { Change, DocRecord, Snapshot, SyncStatus, TombstoneKind } from "./types.ts";
 
 /** Delay before changed state + lastSeq pairs are written to IndexedDB (one commit for all waiting docs). */
 export const STATE_FLUSH_MS = 250;
@@ -48,6 +48,7 @@ const LIST_KEYS = [
   "removeOutbox",
   "clearOutbox",
   "addTombstones",
+  "deleteTombstones",
   "putLabels",
   "deleteLabels",
   "putFolders",
@@ -87,7 +88,7 @@ const chunks = <T>(items: T[]): T[][] => {
  */
 export class SyncEngine {
   readonly docs = new Map<string, DocRecord>();
-  readonly tombstones = new Set<string>();
+  readonly tombstones = new Map<string, TombstoneKind>();
   readonly clock: Clock;
 
   private readonly opts: EngineOptions;
@@ -123,7 +124,7 @@ export class SyncEngine {
     this.opts = opts;
     const s = opts.snapshot;
     for (const d of s.docs) this.docs.set(d.id, d);
-    for (const t of s.tombstones) this.tombstones.add(t);
+    for (const [id, kind] of s.tombstones) this.tombstones.set(id, kind);
     this.clock = new Clock(s.settings.clientId, opts.now, s.settings.clockLast);
     this.outbox = s.outbox.map((e) => ({ doc: e.doc, env: e.env, stored: true }));
     this.pacer = new Pacer(SEND_RATE, SEND_BURST, () => (opts.now ?? Date.now)());
@@ -178,7 +179,7 @@ export class SyncEngine {
       const rec = this.docs.get(id);
       if (!rec) continue;
       // A local drop that was not finished before the app died: finish it, the drop op itself is still sent.
-      if (isDropped(rec)) await this.dispose(rec, true, changed, true);
+      if (isDropped(rec)) await this.dispose(rec, "dropped", changed, true);
       else this.markDirty(id);
     }
     if (changed.size > 0) this.opts.onChange(changed);
@@ -297,14 +298,14 @@ export class SyncEngine {
    * Deletes the record and unsubscribes. The outbox entries stay, so that a `drop` still goes out
    * (entries of docs without a record are sent as well).
    */
-  async removeDoc(id: string, opts: { tombstone: boolean }): Promise<void> {
+  async removeDoc(id: string, opts: { tombstone: TombstoneKind | null }): Promise<void> {
     const rec = this.docs.get(id);
     const changed = new Set<string>();
     if (rec) {
       await this.dispose(rec, opts.tombstone, changed, true);
     } else if (opts.tombstone) {
-      this.tombstones.add(id);
-      await this.opts.store.commit({ addTombstones: [id] });
+      this.tombstones.set(id, opts.tombstone);
+      await this.opts.store.commit({ addTombstones: [{ id, kind: opts.tombstone }] });
     }
     this.opts.onChange(new Set([id]));
     this.emitStatus();
@@ -519,7 +520,7 @@ export class SyncEngine {
       }
     }
     if (label && changed.size > 0) this.reconcileDue = true;
-    if (isDropped(rec)) await this.dispose(rec, true, changed, false);
+    if (isDropped(rec)) await this.dispose(rec, "dropped", changed, false);
     await this.maybeReconcile(changed);
     if (changed.size > 0) this.opts.onChange(changed);
   }
@@ -547,7 +548,7 @@ export class SyncEngine {
       const rec = this.docs.get(id);
       // The list disappears locally (spec), but unsent edits stay in the outbox: pump sends entries of docs
       // without a record, so e.g. an offline edit still reaches the other members. Acks remove them.
-      if (rec) await this.dispose(rec, false, changed, true);
+      if (rec) await this.dispose(rec, null, changed, true);
     }
   }
 
@@ -557,7 +558,7 @@ export class SyncEngine {
    */
   private async dispose(
     rec: DocRecord,
-    tombstone: boolean,
+    tombstone: TombstoneKind | null,
     changed: Set<string>,
     keepOutbox: boolean,
   ): Promise<void> {
@@ -566,7 +567,7 @@ export class SyncEngine {
     this.keys.delete(id);
     this.pending.delete(id);
     this.catchingUp.delete(id);
-    if (tombstone) this.tombstones.add(id);
+    if (tombstone) this.tombstones.set(id, tombstone);
     changed.add(id);
     const change: Change = { deleteDocs: [id] };
     // An own doc the server never had: nothing to tell it, so its queued ops go too.
@@ -574,7 +575,7 @@ export class SyncEngine {
       change.clearOutbox = [id];
       this.dropOutbox(id);
     }
-    if (tombstone) change.addTombstones = [id];
+    if (tombstone) change.addTombstones = [{ id, kind: tombstone }];
     this.conn.send({ type: "unsubscribe", docs: [id] });
     await this.opts.store.commit(change);
   }

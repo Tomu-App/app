@@ -1,7 +1,16 @@
 import { newClientId } from "@tomu/shared";
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { rankLists, rebuildLists, STATE_VERSION } from "./migrate.ts";
-import type { Change, DocRecord, Folder, LocalLabel, OutboxEntry, Settings, Snapshot } from "./types.ts";
+import type {
+  Change,
+  DocRecord,
+  Folder,
+  LocalLabel,
+  OutboxEntry,
+  Settings,
+  Snapshot,
+  TombstoneKind,
+} from "./types.ts";
 
 export const DB_NAME = "tomu";
 
@@ -12,7 +21,7 @@ interface TomuDB extends DBSchema {
     value: OutboxEntry;
     indexes: { byOp: [string, string]; byDoc: string };
   };
-  tombstones: { key: string; value: { id: string } };
+  tombstones: { key: string; value: { id: string; kind?: TombstoneKind } };
   labels: { key: string; value: LocalLabel };
   folders: { key: string; value: Folder };
   settings: { key: string; value: Settings };
@@ -49,6 +58,7 @@ export class LocalStore {
         clientId: newClientId(),
         displayName: "",
         largeView: false,
+        binDays: 0,
         clockLast: 0,
         onboarded: false,
         stateVersion: STATE_VERSION,
@@ -64,7 +74,7 @@ export class LocalStore {
     const [stored, outbox, tombstones, labels, folders, settings] = await Promise.all([
       tx.objectStore("docs").getAll(),
       tx.objectStore("outbox").getAll(),
-      tx.objectStore("tombstones").getAllKeys(),
+      tx.objectStore("tombstones").getAll(),
       tx.objectStore("labels").getAll(),
       tx.objectStore("folders").getAll(),
       tx.objectStore("settings").get(SETTINGS_KEY),
@@ -83,10 +93,15 @@ export class LocalStore {
     const snapshot: Snapshot = {
       docs,
       outbox,
-      tombstones: new Set(tombstones),
+      tombstones: new Map(tombstones.map((t) => [t.id, t.kind ?? "dropped"])),
       labels,
       folders,
-      settings: { ...settings, onboarded, stateVersion: settings.stateVersion ?? 0 },
+      settings: {
+        ...settings,
+        onboarded,
+        binDays: settings.binDays ?? 0,
+        stateVersion: settings.stateVersion ?? 0,
+      },
     };
     if (snapshot.settings.stateVersion >= STATE_VERSION) return snapshot;
     // Older clients dropped ops they could not parse but still advanced lastSeq: fetch every list op again, once.
@@ -129,7 +144,9 @@ export class LocalStore {
       for (const doc of c.clearOutbox ?? []) {
         for (const key of await outbox.index("byDoc").getAllKeys(doc)) await outbox.delete(key);
       }
-      for (const id of c.addTombstones ?? []) await tx.objectStore("tombstones").put({ id });
+      for (const t of c.addTombstones ?? [])
+        await tx.objectStore("tombstones").put({ id: t.id, kind: t.kind });
+      for (const id of c.deleteTombstones ?? []) await tx.objectStore("tombstones").delete(id);
       for (const l of c.putLabels ?? []) await tx.objectStore("labels").put(l);
       for (const id of c.deleteLabels ?? []) await tx.objectStore("labels").delete(id);
       for (const f of c.putFolders ?? []) await tx.objectStore("folders").put(f);

@@ -271,7 +271,7 @@ test("docStatus reports loading, list, label, missing and gone", async () => {
       { ...listDoc(L1, "link"), missing: true },
     ],
   });
-  await store.commit({ addTombstones: [L2] });
+  await store.commit({ addTombstones: [{ id: L2, kind: "dropped" }] });
   const e = (await startEngine({ store })).engine;
   expect(e.docStatus(D)).toBe("loading");
   expect(e.docStatus(L)).toBe("list");

@@ -269,7 +269,7 @@ export class Tomu {
       for (const u of unlinks) await eng.localOps(u.label, [u.op]);
     } finally {
       // The drop is out: a failed unlink must not leave a dropped record behind.
-      await eng.removeDoc(id, { tombstone: true });
+      await eng.removeDoc(id, { tombstone: "dropped" });
     }
   }
 
