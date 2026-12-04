@@ -18,6 +18,9 @@ export default defineConfig(({ mode }) => {
           runes: ({ filename }) => (filename.split(/[/\\]/).includes("node_modules") ? undefined : true),
         },
         adapter: adapter({ fallback: "index.html" }),
+        // Checks _app/version.json every 30 minutes, on top of the checks on focus and visibility.
+        // The root layout turns the next navigation into a full page load once a newer build is live.
+        version: { pollInterval: 30 * 60 * 1000 },
         csp: {
           mode: "hash",
           directives: {

@@ -2,12 +2,14 @@
   import "./app.css";
   import type { Snippet } from "svelte";
   import { PUBLIC_API_URL } from "$app/env/public";
-  import { onNavigate } from "$app/navigation";
+  import { beforeNavigate, onNavigate } from "$app/navigation";
+  import { updated } from "$app/state";
   import DocumentTitle from "#lib/app/components/DocumentTitle.svelte";
   import Shell from "#lib/app/components/Shell.svelte";
   import Sheet from "#lib/app/components/Sheet.svelte";
   import { viewTransition } from "#lib/app/motion.ts";
   import { pageTitle } from "#lib/app/title.ts";
+  import { fullReloadTarget } from "#lib/app/update.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { startTomu, type Tomu } from "#lib/tomu/index.js";
 
@@ -19,6 +21,12 @@
 
   // Pages cross-fade (the look is in app.css); the header stays put.
   onNavigate(viewTransition);
+
+  // A newer build is live (checked on focus, on becoming visible and on a poll): the next navigation loads it fully.
+  beforeNavigate((navigation) => {
+    const target = fullReloadTarget(updated.current, navigation);
+    if (target) location.href = target;
+  });
 
   $effect(() => {
     void attempt;
