@@ -37,6 +37,7 @@ import type {
 
 const LOCK_NAME = "tomu";
 const DAY_MS = 86_400_000;
+const PURGE_EVERY_MS = 3_600_000;
 
 /** owner is null for private labels and for labels this device shares. */
 export type LabelInfo = { id: string; name: string; shared: boolean; owner: string | null };
@@ -131,6 +132,8 @@ export class Tomu {
   #engine: SyncEngine | null = null;
   #privLabels: LocalLabel[] = [];
   #stopped = false;
+  #purging: Promise<void> | null = null;
+  #purgeTimer: ReturnType<typeof setInterval> | null = null;
   #onlineTarget: EventTarget | null = null;
   #visibilityTarget: EventTarget | null = null;
   readonly #onOnline = (): void => this.#engine?.nudge();
@@ -185,10 +188,14 @@ export class Tomu {
       visibility.addEventListener("visibilitychange", this.#onVisibility);
     }
     await this.#engine.start();
+    this.#purgeTimer = setInterval(() => void this.purgeDue().catch(() => {}), PURGE_EVERY_MS);
+    await this.purgeDue().catch(() => {});
   }
 
   /** @internal Removes the browser event listeners (stop and failed start). */
   _detach(): void {
+    if (this.#purgeTimer !== null) clearInterval(this.#purgeTimer);
+    this.#purgeTimer = null;
     this.#onlineTarget?.removeEventListener("online", this.#onOnline);
     this.#onlineTarget?.removeEventListener("focus", this.#onOnline);
     this.#visibilityTarget?.removeEventListener("visibilitychange", this.#onVisibility);
@@ -331,6 +338,30 @@ export class Tomu {
   async purgeList(id: string): Promise<void> {
     if (this.#list(id).origin === "own") await this.deleteList(id);
     else await this.forgetList(id);
+  }
+
+  /**
+   * Purges every list in the wastebin whose time has come, one by one. A failing purge is logged and the rest
+   * still run. Overlapping calls share one run.
+   */
+  purgeDue(): Promise<void> {
+    this.#purging ??= this.#purgeDue().finally(() => {
+      this.#purging = null;
+    });
+    return this.#purging;
+  }
+
+  async #purgeDue(): Promise<void> {
+    this.#eng();
+    const now = this.#now();
+    const due = this.#bin.filter((l) => l.binUntil! <= now).map((l) => l.id);
+    for (const id of due) {
+      try {
+        await this.purgeList(id);
+      } catch (err) {
+        console.warn(`purging list ${id} failed`, err);
+      }
+    }
   }
 
   /**
@@ -549,18 +580,35 @@ export class Tomu {
     return buildLink(listId, this.#list(listId).key);
   }
 
-  /** null: not a Tomu link, or a list this device deleted. */
+  /**
+   * null: not a Tomu link, or a list this device deleted for everyone (tombstone "dropped").
+   * A list this device only removed from others (tombstone "forgotten") comes back as a link list,
+   * and a binned list comes out of the wastebin.
+   */
   async openLink(url: string): Promise<{ id: string } | null> {
     const eng = this.#eng();
     const parsed = parseLink(url);
     if (!parsed) return null;
     const { docId, key } = parsed;
-    if (eng.tombstones.has(docId)) return null;
+    const tomb = eng.tombstones.get(docId);
+    if (tomb === "dropped") return null;
     const known = eng.docs.get(docId);
-    if (!known) {
+    if (tomb === "forgotten") {
+      // Tombstone and record change in one commit. The in-memory tombstone goes first; it returns if the commit fails.
+      eng.tombstones.delete(docId);
+      try {
+        await eng.addDoc(newDocRecord(docId, key, "link", null, eng.topRank()), {
+          deleteTombstones: [docId],
+        });
+      } catch (err) {
+        eng.tombstones.set(docId, tomb);
+        throw err;
+      }
+    } else if (!known) {
       await eng.addDoc(newDocRecord(docId, key, "link", null, eng.topRank()));
-    } else if (known.origin === "label") {
-      await eng.updateDocs([{ ...known, origin: "link" }]);
+    } else if (known.origin === "label" || known.binUntil !== undefined) {
+      const origin = known.origin === "label" ? "link" : known.origin;
+      await eng.updateDocs([{ ...known, origin, binUntil: undefined }]);
     }
     return { id: docId };
   }

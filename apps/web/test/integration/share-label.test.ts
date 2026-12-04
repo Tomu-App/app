@@ -67,6 +67,21 @@ test("deleting a list removes it everywhere", async () => {
   expect(mike.lists.some((l) => l.title === "Geburtstag")).toBe(false);
 });
 
+test("removing a shared list at Mike keeps it at Lisa and the label does not bring it back", async () => {
+  const ausflug = await lisa.createList("Ausflug", [label]);
+  await waitFor(() => mike.lists.some((l) => l.id === ausflug), 3000);
+  await mike.forgetList(ausflug);
+  expect(mike.lists.some((l) => l.id === ausflug)).toBe(false);
+  expect(mike.docStatus(ausflug)).toBe("removed");
+  expect(lisa.lists.some((l) => l.id === ausflug)).toBe(true);
+  await lisa.addItem(ausflug, "Rucksack");
+  expect(lisa.list(ausflug)!.items.map((i) => i.text)).toEqual(["Rucksack"]);
+  await waitFor(() => lisa.status === "synced", 3000);
+  await waitFor(() => mike.status === "synced", 3000);
+  expect(mike.lists.some((l) => l.id === ausflug)).toBe(false);
+  expect(mike.docStatus(ausflug)).toBe("removed");
+});
+
 test("the server stores only ciphertext", async () => {
   for (const id of [label, wochenende]) {
     const res = await fetch(`${server.url}/api/docs/${id}/ops`, { headers: { Origin: TEST_ORIGIN } });

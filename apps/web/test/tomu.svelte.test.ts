@@ -1046,3 +1046,124 @@ test("purgeList deletes own lists for everyone and forgets lists from others", a
   );
   await t.stop();
 });
+
+// ---- purge and links that bring lists back ----
+
+/** Stores an initialised list with a bin time. `key` defaults to a valid one. */
+async function seedBinned(
+  opts: ReturnType<typeof offlineOpts>,
+  id: string,
+  origin: "own" | "link" | "label",
+  binUntil: number,
+  { key = newDocKey(), dropped = false }: { key?: string; dropped?: boolean } = {},
+): Promise<string> {
+  const rec = listDoc(id, origin, key);
+  applyToDoc(rec, id22("i1"), op({ t: "init", kind: "list" }, 1));
+  applyToDoc(rec, id22("i2"), op({ t: "title", text: id.slice(0, 4) }, 2));
+  if (dropped) applyToDoc(rec, id22("i3"), op({ t: "drop" }, 3));
+  rec.binUntil = binUntil;
+  const store = await LocalStore.open(opts.dbName!);
+  await store.commit({ putDocs: [rec] });
+  await store.close();
+  return key;
+}
+
+test("a list whose bin time has passed is purged on start", async () => {
+  const opts = offlineOpts({ now: () => 10 });
+  const own = id22("ownbin");
+  const link = id22("linkbin");
+  await seedBinned(opts, own, "own", 5);
+  await seedBinned(opts, link, "link", 5);
+  const t = await startTomu(opts);
+  expect(t.lists).toEqual([]);
+  expect(t.bin).toEqual([]);
+  expect(t.docStatus(own)).toBe("gone");
+  expect(t.docStatus(link)).toBe("removed");
+  await t.stop();
+});
+
+test("purgeDue leaves lists whose time has not come", async () => {
+  const clock = fakeClock(10);
+  const opts = offlineOpts({ now: clock.now });
+  const link = id22("linkbin");
+  await seedBinned(opts, link, "link", 20);
+  const t = await startTomu(opts);
+  expect(t.bin.map((l) => l.id)).toEqual([link]);
+  await t.purgeDue();
+  expect(t.bin.map((l) => l.id)).toEqual([link]);
+  clock.advance(10);
+  await t.purgeDue();
+  expect(t.bin).toEqual([]);
+  expect(t.docStatus(link)).toBe("removed");
+  await t.stop();
+});
+
+test("one failing purge does not stop the others or the start", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const opts = offlineOpts({ now: () => 10 });
+  const bad = id22("badbin");
+  const link = id22("linkbin");
+  await seedBinned(opts, bad, "own", 5, { key: "x" });
+  await seedBinned(opts, link, "link", 5);
+  const t = await startTomu(opts);
+  expect(t.docStatus(link)).toBe("removed");
+  expect(t.bin.map((l) => l.id)).toEqual([bad]);
+  expect(warn).toHaveBeenCalled();
+  warn.mockRestore();
+  await t.stop();
+});
+
+test("a binned own list dropped elsewhere leaves the bin and purgeDue does not throw", async () => {
+  const opts = offlineOpts({ now: () => 10 });
+  await seedBinned(opts, id22("dropbin"), "own", 5, { dropped: true });
+  const t = await startTomu(opts);
+  expect(t.bin).toEqual([]);
+  await expect(t.purgeDue()).resolves.toBeUndefined();
+  await t.stop();
+});
+
+test("opening the link of a forgotten list brings it back as a link list; a deleted list stays blocked", async () => {
+  const opts = offlineOpts();
+  const L = id22("labell");
+  const key = newDocKey();
+  const rec = listDoc(L, "label", key);
+  applyToDoc(rec, id22("i1"), op({ t: "init", kind: "list" }, 1));
+  applyToDoc(rec, id22("i2"), op({ t: "title", text: "Von Lisa" }, 2));
+  const store = await LocalStore.open(opts.dbName!);
+  await store.commit({ putDocs: [rec] });
+  await store.close();
+  const t = await startTomu(opts);
+  await t.forgetList(L);
+  expect(t.docStatus(L)).toBe("removed");
+  expect(await t.openLink(buildLink(L, key))).toEqual({ id: L });
+  expect(t.docStatus(L)).toBe("loading");
+  await t.stop();
+  const check = await LocalStore.open(opts.dbName!);
+  const snap = await check.load();
+  await check.close();
+  expect(snap.tombstones.has(L)).toBe(false);
+  expect(snap.docs.find((d) => d.id === L)!.origin).toBe("link");
+
+  const again = await startTomu(opts);
+  const mine = await again.createList("Weg");
+  const link = again.shareList(mine);
+  await again.deleteList(mine);
+  expect(await again.openLink(link)).toBeNull();
+  expect(again.docStatus(mine)).toBe("gone");
+  await again.stop();
+});
+
+test("opening the link of a binned list restores it", async () => {
+  const opts = offlineOpts();
+  const L = id22("listL");
+  const key = newDocKey();
+  await seedLinkList(opts, L, key);
+  const t = await startTomu(opts);
+  await t.setBinDays(7);
+  await t.binList(L);
+  expect(t.bin.map((l) => l.id)).toEqual([L]);
+  expect(await t.openLink(buildLink(L, key))).toEqual({ id: L });
+  expect(t.bin).toEqual([]);
+  expect(t.lists.map((l) => l.id)).toEqual([L]);
+  await t.stop();
+});
