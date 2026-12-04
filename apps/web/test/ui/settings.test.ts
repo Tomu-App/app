@@ -161,11 +161,13 @@ test("about links to the legal pages", async () => {
 test("the wastebin choice saves and the bin link shows only while it holds lists", async () => {
   const t = await start();
   renderWithTomu(Page, {}, t);
-  const seven = screen.getByRole("radio", { name: m.settings_bin_7() });
-  expect(screen.getByRole("radio", { name: m.settings_bin_off() }).getAttribute("aria-checked")).toBe("true");
+  const seven = screen.getByRole("radio", { name: m.settings_bin_7() }) as HTMLInputElement;
+  expect((screen.getByRole("radio", { name: m.settings_bin_off() }) as HTMLInputElement).checked).toBe(true);
+  expect(seven.type).toBe("radio");
+  expect(seven.name).toBe("bin"); // one native group: the arrow keys move between the choices
   await fireEvent.click(seven);
   await waitFor(() => expect(t.binDays).toBe(7));
-  await waitFor(() => expect(seven.getAttribute("aria-checked")).toBe("true"));
+  await waitFor(() => expect(seven.checked).toBe(true));
   expect(document.querySelector('a[href="/bin"]')).toBeNull();
 
   const id = await t.createList("Einkauf");
@@ -184,6 +186,9 @@ test("a failed wastebin save shows an error", async () => {
   renderWithTomu(Page, {}, t);
   await fireEvent.click(screen.getByRole("radio", { name: m.settings_bin_30() }));
   expect(await screen.findByText(m.save_failed())).toBeTruthy();
+  // The unsaved click is not left on the screen.
+  expect((screen.getByRole("radio", { name: m.settings_bin_off() }) as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByRole("radio", { name: m.settings_bin_30() }) as HTMLInputElement).checked).toBe(false);
   await fireEvent.click(screen.getByRole("radio", { name: m.settings_bin_30() }));
   await waitFor(() => expect(t.binDays).toBe(30));
   await waitFor(() => expect(screen.queryByText(m.save_failed())).toBeNull());

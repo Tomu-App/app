@@ -61,12 +61,16 @@
     { days: 30, label: () => m.settings_bin_30() },
   ] as const;
   let binFailed = $state(false);
+  const binInputs: Partial<Record<BinDays, HTMLInputElement>> = {};
   async function chooseBin(days: BinDays): Promise<void> {
     try {
       await tomu.setBinDays(days);
       binFailed = false;
     } catch {
       binFailed = true;
+      // The native radio keeps what was clicked even though nothing was saved: show the saved choice again.
+      const saved = binInputs[tomu.binDays];
+      if (saved) saved.checked = true;
     }
   }
 
@@ -200,17 +204,18 @@
     <section>
       <h2>{m.settings_bin_heading()}</h2>
       <p class="hint">{m.settings_bin_hint()}</p>
-      <div class="choices" role="radiogroup" aria-label={m.settings_bin_heading()}>
+      <div class="langs" role="radiogroup" aria-label={m.settings_bin_heading()}>
         {#each binChoices as choice (choice.days)}
-          <button
-            type="button"
-            class="choice"
-            role="radio"
-            aria-checked={tomu.binDays === choice.days}
-            onclick={() => chooseBin(choice.days)}
-          >
-            {choice.label()}
-          </button>
+          <label class="opt">
+            <input
+              bind:this={binInputs[choice.days]}
+              type="radio"
+              name="bin"
+              checked={tomu.binDays === choice.days}
+              onchange={() => chooseBin(choice.days)}
+            />
+            <span>{choice.label()}</span>
+          </label>
         {/each}
       </div>
       {#if binFailed}<p class="note" role="alert">{m.save_failed()}</p>{/if}
@@ -485,20 +490,6 @@
   }
   .switch[aria-checked="true"] .knob {
     background: var(--sheet);
-  }
-  .choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .choice {
-    background: transparent;
-    color: var(--ink);
-  }
-  /* Filled when chosen: the fill, not colour alone, tells the state. */
-  .choice[aria-checked="true"] {
-    background: var(--rule);
-    color: var(--sheet);
   }
   .open-bin {
     display: inline-flex;
