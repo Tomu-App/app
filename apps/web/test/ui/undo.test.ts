@@ -2,12 +2,15 @@
 import { cleanup, fireEvent, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { BinUndo } from "#lib/app/bin-undo.svelte.ts";
+import { InstallHint } from "#lib/app/install.svelte.ts";
 import { PendingDeletes } from "#lib/app/undo.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { startTomu, type Tomu } from "#lib/tomu/index.js";
 import { addAll, freshDbName, offlineOpts, offlineTomu } from "../helpers.ts";
 import { renderWithTomu } from "./render.ts";
 import ShellPage from "./ShellPage.svelte";
+import UndoBar from "#lib/app/components/UndoBar.svelte";
 import UndoPage from "./UndoPage.svelte";
 
 const route = vi.hoisted(() => ({ id: "" }));
@@ -275,4 +278,41 @@ test("leaving the page inside the window still deletes from the original list", 
   expect(pending.current).toEqual({ listId: id, count: 1 });
   await vi.advanceTimersByTimeAsync(6100);
   await vi.waitFor(() => expect(itemTexts(t, id)).toEqual(["Brot", "Milch"]));
+});
+
+test("bin undo shows, restores on undo and clears after the delay", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const restore = vi.fn(async (_id: string) => {});
+  const b = new BinUndo(restore);
+  expect(b.current).toBeNull();
+  b.show("L");
+  expect(b.current).toEqual({ listId: "L" });
+  await b.undo();
+  expect(restore).toHaveBeenCalledWith("L");
+  expect(b.current).toBeNull();
+  b.show("L");
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(b.current).toBeNull();
+  expect(restore).toHaveBeenCalledTimes(1);
+});
+
+test("bin undo swallows a failing restore", async () => {
+  const b = new BinUndo(() => Promise.reject(new Error("purged")));
+  b.show("L");
+  await expect(b.undo()).resolves.toBeUndefined();
+  expect(b.current).toBeNull();
+});
+
+test("the undo bar shows the bin message and undoes it", async () => {
+  const t = await start();
+  const restore = vi.fn(async (_id: string) => {});
+  const b = new BinUndo(restore);
+  renderWithTomu(UndoBar, {}, t, new PendingDeletes(), new InstallHint(), b);
+  b.show("L");
+  await tick();
+  expect(screen.getByText(m.bin_undo_text())).toBeTruthy();
+  await fireEvent.click(screen.getByRole("button", { name: m.undo_button() }));
+  expect(restore).toHaveBeenCalledWith("L");
+  await tick();
+  expect(bar().textContent).toBe("");
 });
