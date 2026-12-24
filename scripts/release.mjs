@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Publishes the GitHub release for the app version in apps/web/package.json, if it has none yet.
 //
-// Runs in CI (job "release" in .github/workflows/ci.yml) on main when no changesets are pending,
-// which is right after a "chore: release" PR from Changesets was merged. `gh release create`
+// Runs in CI (job "release" in .github/workflows/ci.yml) on every push to main; there is
+// something to release right after a "chore: release" PR from Changesets was merged. `gh release create`
 // also creates the tag vX.Y.Z on the current commit. The release notes are that version's
 // section of CHANGELOG.md. Needs GH_TOKEN with contents: write.
 // In CI it sets the step output "version" (X.Y.Z), from which the "image" job tags the server image.

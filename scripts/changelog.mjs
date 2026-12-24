@@ -12,10 +12,11 @@
 //
 //   node scripts/changelog.mjs version  moves that release into the root CHANGELOG.md as
 //                                       "## [x.y.z] - <today>", grouped by category, adds its
-//                                       compare link and deletes apps/web/CHANGELOG.md
+//                                       compare link. apps/web/CHANGELOG.md stays on disk
+//                                       (git-ignored): changesets/action reads it for the PR text
 //   node scripts/changelog.mjs check    validates every pending changeset (also run by the tests)
 
-import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -65,14 +66,16 @@ export function checkChangeset(text) {
   const match = text.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n?---\n([\s\S]*)$/);
   if (!match) throw new ChangelogError("It has no front matter between --- lines.");
   const [, frontMatter, summary] = match;
-  const names = frontMatter
-    .split("\n")
-    .filter((l) => l.trim() !== "")
-    .map((l) => l.match(/^\s*["']?([^"':]+)["']?\s*:/)?.[1] ?? l);
+  const lines = frontMatter.split("\n").filter((l) => l.trim() !== "");
+  const names = lines.map((l) => l.match(/^\s*["']?([^"':]+)["']?\s*:/)?.[1] ?? l);
   if (names.length !== 1 || names[0] !== APP_PACKAGE) {
     throw new ChangelogError(
       `It must name only "${APP_PACKAGE}" (the app version). Got: ${names.join(", ")}`,
     );
+  }
+  // Changesets rejects any other value, but only in the release job, after the merge.
+  if (!/^(["']?)@tomu\/web\1:\s+(patch|minor|major)\s*$/.test(lines[0])) {
+    throw new ChangelogError(`The bump must be patch, minor or major. Got: ${lines[0].trim()}`);
   }
   return parseSummary(summary);
 }
@@ -92,10 +95,13 @@ export function checkChangesets(dir) {
   if (problems.length > 0) throw new ChangelogError(problems.join("\n"));
 }
 
-/** Groups the "- Category: text" lines Changesets wrote into a Keep a Changelog section. */
+/** Groups the "- Category: text" lines Changesets wrote for `version` into a Keep a Changelog section. */
 export function buildSection(generated, version, date) {
   const groups = new Map(CATEGORIES.map((c) => [c, []]));
+  let inVersion = false;
   for (const line of generated.replace(/\r\n/g, "\n").split("\n")) {
+    if (line.startsWith("## ")) inVersion = line.slice(3).trim() === version;
+    if (!inVersion) continue;
     const match = line.match(/^- (\w+): (.+)$/);
     if (match && groups.has(match[1])) groups.get(match[1]).push(`- ${match[2]}`);
   }
@@ -145,7 +151,6 @@ export function moveRelease(root, date = today()) {
   const section = buildSection(readFileSync(generatedPath, "utf8"), version, date);
   const changelogPath = join(root, "CHANGELOG.md");
   writeFileSync(changelogPath, insertRelease(readFileSync(changelogPath, "utf8"), section, version));
-  unlinkSync(generatedPath);
   return version;
 }
 

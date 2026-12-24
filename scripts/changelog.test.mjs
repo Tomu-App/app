@@ -115,6 +115,15 @@ describe("checkChangeset", () => {
     );
   });
 
+  test("refuses an unknown or missing bump", () => {
+    for (const bump of [" patc", " none", "", "patch"]) {
+      assert.throws(
+        () => checkChangeset(`---\n"@tomu/web":${bump}\n---\n\nFixed: X.\n`),
+        /patch, minor or major/,
+      );
+    }
+  });
+
   test("refuses a file without front matter", () => {
     assert.throws(() => checkChangeset("Added: X.\n"), /front matter/);
   });
@@ -126,6 +135,11 @@ describe("buildSection", () => {
       buildSection(GENERATED, "0.3.0", "2026-12-09"),
       "## [0.3.0] - 2026-12-09\n\n### Added\n\n- New thing.\n- Second thing.\n\n### Fixed\n\n- A bug.\n- Another bug.",
     );
+  });
+
+  test("takes only the entries of the given version", () => {
+    const generated = `${GENERATED}\n## 0.2.0\n\n### Minor Changes\n\n- Added: Old thing.\n`;
+    assert.doesNotMatch(buildSection(generated, "0.3.0", "2026-12-09"), /Old thing/);
   });
 
   test("refuses a release without entries", () => {
@@ -181,7 +195,8 @@ describe("files", () => {
 
     assert.equal(moveRelease(root, "2026-12-09"), "0.3.0");
     assert.match(readFileSync(join(root, "CHANGELOG.md"), "utf8"), /## \[0\.3\.0\] - 2026-12-09/);
-    assert.ok(!existsSync(join(root, "apps", "web", "CHANGELOG.md")));
+    // changesets/action reads it afterwards and fails without it.
+    assert.ok(existsSync(join(root, "apps", "web", "CHANGELOG.md")));
   });
 
   test("moveRelease refuses when nothing was generated", () => {

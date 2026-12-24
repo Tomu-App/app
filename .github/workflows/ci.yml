@@ -53,8 +53,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
-  # Changesets pending: opens or updates the "chore: release" PR. None pending (that PR was just merged):
-  # creates the GitHub release and tag vx.y.z, unless it exists. Only after CI passed. See CONTRIBUTING.md.
+  # Creates the GitHub release and tag vx.y.z for the version on main, unless it exists (right after the
+  # "chore: release" PR was merged). Then, if changesets are pending, opens or updates that PR.
+  # Only after CI passed. See CONTRIBUTING.md.
   release:
     needs: ci
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -76,17 +77,16 @@ jobs:
           node-version-file: .node-version
           cache: true
           require-lockfile: true
-      - id: changesets
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      # First and even with changesets pending, so a version whose own run failed is still released.
+      - id: release
+        run: node scripts/release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           version-script: pnpm changeset:version
           commit-message: "chore: release"
           pr-title: "chore: release"
-      - id: release
-        if: steps.changesets.outputs.has-changesets == 'false'
-        run: node scripts/release.mjs
-        env:
-          GH_TOKEN: ${{ github.token }}
 
   # Tells the image job whether this push to main touched anything that ends up in the server image.
   changes:
@@ -148,15 +148,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # "latest" follows main only, so tagging an older commit never moves it back.
+      # "latest" follows main only, so tagging an older commit never moves it back. A release that did not
+      # change the image leaves it alone too.
       # A version tag v1.2.3, pushed or created by the "release" job, publishes ghcr.io/tomu-app/server:1.2.3.
       - id: tags
         env:
           RELEASED: ${{ needs.release.outputs.version }}
+          SERVER_CHANGED: ${{ needs.changes.outputs.server }}
         run: |
           {
             echo "list<<EOF"
-            if [[ "$GITHUB_REF" == refs/heads/main ]]; then echo "ghcr.io/tomu-app/server:latest"; fi
+            if [[ "$GITHUB_REF" == refs/heads/main && "$SERVER_CHANGED" == true ]]; then echo "ghcr.io/tomu-app/server:latest"; fi
             echo "ghcr.io/tomu-app/server:sha-$GITHUB_SHA"
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "ghcr.io/tomu-app/server:${GITHUB_REF_NAME#v}"; fi
             if [[ -n "$RELEASED" ]]; then echo "ghcr.io/tomu-app/server:$RELEASED"; fi

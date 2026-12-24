@@ -46,7 +46,7 @@ Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before y
 Releases run in CI with [Changesets](https://changesets.dev). The `release` job in `.github/workflows/ci.yml` runs on every push to `main`, after the `ci` job passed:
 
 - **Changesets pending:** it opens or updates the PR "chore: release". That PR bumps `apps/web/package.json` (the app version) by the highest bump of the pending changesets, moves their entries into `CHANGELOG.md` as `[x.y.z] - <date>`, grouped by category, with a compare link, and deletes them.
-- **None pending** (right after that PR was merged): it creates the GitHub release `vx.y.z` with that section as notes, which also creates the tag. The `image` job of the same run then publishes the server image `x.y.z` (a tag created by the workflow's `GITHUB_TOKEN` starts no CI run of its own). If the tag already exists, it releases nothing.
+- **Version not released yet** (right after that PR was merged): it creates the GitHub release `vx.y.z` with that section as notes, which also creates the tag. The `image` job of the same run then publishes the server image `x.y.z` (a tag created by the workflow's `GITHUB_TOKEN` starts no CI run of its own). If the tag already exists, it releases nothing. If the `image` job fails, re-run the failed jobs of that run; later runs do not build that version again.
 
 To release, merge the "chore: release" PR. To see what it would contain locally: `pnpm changeset status`, or run `pnpm changeset:version` and discard the result.
 
