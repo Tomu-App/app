@@ -102,6 +102,10 @@ export class SyncEngine {
   private inbox: Promise<void> = Promise.resolve();
   private reconcileDue = false;
   private started = false;
+  /** Set by `stop()` once running local ops are done: the database closes next, so nothing may write any more. */
+  private stopped = false;
+  /** Local ops that are being encrypted or stored. `stop()` waits for them. */
+  private readonly localRuns = new Set<Promise<void>>();
 
   private outbox: Pending[];
   /** Op ids sent on the current connection (not yet acked). Reset on every close and open. */
@@ -185,7 +189,7 @@ export class SyncEngine {
     if (changed.size > 0) this.opts.onChange(changed);
   }
 
-  /** Stops the socket and writes pending state. */
+  /** Stops the socket, lets running local ops finish and writes pending state. */
   async stop(): Promise<void> {
     this.started = false;
     this.gen++;
@@ -196,6 +200,8 @@ export class SyncEngine {
     this.conn.stop();
     // Cleared in queue order: messages already queued must still see the catch-up state they arrived under.
     this.run(() => this.catchingUp.clear());
+    while (this.localRuns.size > 0) await Promise.allSettled(this.localRuns);
+    this.stopped = true;
     await this.flush();
     this.emitStatus();
   }
@@ -266,6 +272,17 @@ export class SyncEngine {
    * Encrypting comes first (async, may throw for an invalid or too large op): nothing changes then.
    */
   async localOps(docId: string, ops: Op[], extra?: Change): Promise<void> {
+    if (this.stopped) throw new Error("sync engine is stopped");
+    const run = this.runLocalOps(docId, ops, extra);
+    this.localRuns.add(run);
+    try {
+      await run;
+    } finally {
+      this.localRuns.delete(run);
+    }
+  }
+
+  private async runLocalOps(docId: string, ops: Op[], extra?: Change): Promise<void> {
     const rec = this.docs.get(docId);
     if (!rec) throw new Error(`unknown document ${docId}`);
     if (rec.full) throw new Error(`document ${docId} is full`);
@@ -727,7 +744,7 @@ export class SyncEngine {
   }
 
   private scheduleFlush(): void {
-    if (this.flushTimer) return;
+    if (this.flushTimer || this.stopped) return;
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null;
       void this.flush();
