@@ -64,7 +64,7 @@ pnpm --filter @tomu/web test
 
 #### Routes and features
 
-- `/` overview of all lists; `/list/[id]` one list; `/list/[id]/share` and `/labels/[id]/share` share a list or a label (link plus QR code); `/share/[id]` opens a received link; `/settings` language, large view and install.
+- `/` overview of all lists; `/list/[id]` one list; `/list/[id]/share` and `/labels/[id]/share` share a list or a label (link plus QR code); `/share/[id]` opens a received link; `/settings` language, large view and install; `/datenschutz` and `/privacy` the privacy policy of the app and the server (German and English, prerendered). Its text is `apps/web/src/lib/content/datenschutz.md` and `privacy.en.md`; `{{name}}` placeholders are filled from `legal.json` next to them at build time. Change both languages together, with the date.
 - Languages: German and English via Paraglide (`apps/web/messages`). The choice is stored in `localStorage`; without one the browser language is used. There is no URL prefix, so share links stay language neutral.
 - Large view: a setting that raises the root font size to 24px.
 - PWA: the app can be installed and starts offline from the cached shell. Changes made offline sync when the connection returns.

@@ -144,18 +144,14 @@ test("about links to the legal pages", async () => {
   expect(screen.getByRole("link", { name: m.settings_imprint() }).getAttribute("href")).toBe(
     "https://tomu.foo/impressum",
   );
-  expect(screen.getByRole("link", { name: m.settings_privacy() }).getAttribute("href")).toBe(
-    "https://tomu.foo/datenschutz",
-  );
+  expect(screen.getByRole("link", { name: m.settings_privacy() }).getAttribute("href")).toBe("/datenschutz");
   await fireEvent.click(screen.getByRole("radio", { name: "English" }));
   await waitFor(() =>
     expect(screen.getByRole("link", { name: "Legal notice" }).getAttribute("href")).toBe(
       "https://tomu.foo/en/legal-notice",
     ),
   );
-  expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(
-    "https://tomu.foo/en/privacy",
-  );
+  expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
 });
 
 test("the wastebin choice saves and the bin link shows only while it holds lists", async () => {
