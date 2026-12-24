@@ -56,7 +56,7 @@ pnpm --filter @tomu/web dev    # http://localhost:5173, needs the server on port
 pnpm --filter @tomu/web test
 ```
 
-On a push to `main`, CI deploys the web app (once `DEPLOY_ENABLED` is `true`) only if the push changed something that ends up in it.
+On a push to `main`, CI deploys the web app (once `DEPLOY_ENABLED` is `true`) only if something that ends up in it changed since the last successful deploy.
 
 `PUBLIC_API_URL` (default `http://localhost:3000`) is the server origin; it is also allowed in the CSP `connect-src`. For local settings copy `apps/web/.env.example` to `apps/web/.env`; that file is local only and not committed.
 
