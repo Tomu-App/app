@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-Diese Erklärung gilt für die Tomu-App: die Web-App unter app.tomu.foo und den Server api.tomu.foo, über den sie Listen abgleicht. Für die Website tomu.foo gilt eine [eigene Datenschutzerklärung](https://tomu.foo/datenschutz).
+Diese Erklärung gilt für die Tomu-App: die Web-App unter app.tomu.foo, die Android-App und den Server api.tomu.foo, über den beide ihre Listen abgleichen. Für die Website tomu.foo gilt eine [eigene Datenschutzerklärung](https://tomu.foo/datenschutz).
 
 Stand: 25. Dezember 2026
 
@@ -27,7 +27,7 @@ Damit die App auch ohne Internet funktioniert, speichert sie auf deinem Gerät:
 - Änderungen, die noch nicht übertragen sind,
 - deinen Anzeigenamen, falls du einen angibst,
 - deine Einstellungen (zum Beispiel Sprache, große Ansicht und Papierkorb) und eine zufällige Kennung, mit der die App gleichzeitige Änderungen ordnet,
-- die Programmdateien, damit sie offline startet.
+- in der Web-App außerdem die Programmdateien, damit sie offline startet.
 
 Ordner und Einstellungen verlassen das Gerät nicht durch den Abgleich. Die Speicherung ist unbedingt erforderlich, damit die App so funktioniert, wie du es wünschst (§ 25 Abs. 2 Nr. 2 TDDDG).
 
@@ -53,6 +53,12 @@ Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren und funktioni
 
 Der Link ist die Berechtigung: Wer ihn hat, kann den Inhalt lesen und ändern. Bei einem geteilten Label sehen die anderen auch deinen Anzeigenamen und alle Listen mit diesem Label. Ein geteilter Link lässt sich nicht zurückziehen. Verschickst du ihn über einen anderen Dienst, zum Beispiel einen Messenger, gilt dafür dessen Datenschutzerklärung.
 
+## Android-App
+
+Die Android-App nutzt denselben Server und dieselbe Verschlüsselung wie die Web-App. Ihre Daten liegen im App-Speicher deines Geräts. Von der Sicherung in deinem Google-Konto sind sie ausgeschlossen. Wechselst du das Gerät, kann Android sie direkt vom alten auf das neue übertragen.
+
+Lädst du die App über Google Play, verarbeitet Google dabei Daten in eigener Verantwortung. Es gilt die [Datenschutzerklärung von Google](https://policies.google.com/privacy?hl=de).
+
 ## Dienstleister
 
 - **Cloudflare** liefert die Web-App aus und leitet die Verbindungen an unseren Server weiter. Dabei verarbeitet Cloudflare technisch notwendige Daten wie deine IP-Adresse und die aufgerufene Adresse, auch zum Schutz vor Angriffen. Die Schlüssel zu deinen Listen bekommt Cloudflare nicht. Mit Cloudflare besteht ein Vertrag zur Auftragsverarbeitung.
@@ -68,7 +74,7 @@ Inhalte werden auf deinem Gerät mit AES-256-GCM verschlüsselt und zusätzlich 
 
 ## Speicherdauer und Löschen
 
-- **Auf deinem Gerät** bleiben die Daten, bis du sie löschst. Alles auf einmal entfernst du, indem du im Browser die Websitedaten von app.tomu.foo löschst. Ohne den Link kommst du danach nicht mehr an deine Listen.
+- **Auf deinem Gerät** bleiben die Daten, bis du sie löschst. Alles auf einmal entfernst du, indem du die Android-App deinstallierst oder im Browser die Websitedaten von app.tomu.foo löschst. Ohne den Link kommst du danach nicht mehr an deine Listen.
 - **Löschst du eine eigene Liste**, verschwindet sie auf allen Geräten, die sie haben, sobald diese wieder online sind. Ist der Papierkorb an, passiert das erst, wenn seine Zeit abläuft.
 - **Auf dem Server** bleiben die verschlüsselten Daten auch nach dem Löschen einer Liste oder eines Eintrags zunächst liegen, weil der Server das Löschen nicht erkennen kann. Er löscht eine Liste oder ein geteiltes Label automatisch, wenn es 12 Monate lang keine Aktivität gab. Auch das Öffnen der App mit dieser Liste zählt als Aktivität.
 - **Sicherungskopien** des ganzen Servers entstehen täglich. Wir behalten die letzten drei, ältere werden automatisch gelöscht. Was auf dem Server gelöscht ist, verschwindet daher in der Regel nach etwa drei Tagen auch aus den Sicherungskopien.

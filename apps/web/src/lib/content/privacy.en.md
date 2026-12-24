@@ -1,6 +1,6 @@
 # Privacy policy
 
-This policy covers the Tomu app: the web app at app.tomu.foo and the server api.tomu.foo it uses to sync lists. The website tomu.foo has its [own privacy policy](https://tomu.foo/en/privacy).
+This policy covers the Tomu app: the web app at app.tomu.foo, the Android app, and the server api.tomu.foo that both use to sync their lists. The website tomu.foo has its [own privacy policy](https://tomu.foo/en/privacy).
 
 Last updated: 25 December 2026
 
@@ -27,7 +27,7 @@ So that the app also works without internet, it stores on your device:
 - changes that have not been sent yet,
 - your display name, if you enter one,
 - your settings (for example language, large view and wastebin) and a random ID the app uses to put simultaneous changes in order,
-- the program files, so it can start offline.
+- in the web app, also the program files, so it can start offline.
 
 Syncing does not send folders or settings off the device. This storage is strictly necessary for the app to work the way you want it to (Section 25(2) No. 2 TDDDG).
 
@@ -53,6 +53,12 @@ The legal basis is our legitimate interest in a secure and working service (Art.
 
 The link is the permission: anyone who has it can read and change the content. With a shared label, the others also see your display name and every list with that label. A shared link cannot be withdrawn. If you send it through another service, such as a messenger, that service's privacy policy applies.
 
+## Android app
+
+The Android app uses the same server and the same encryption as the web app. Its data is kept in the app's storage on your device. It is excluded from the backup in your Google account. If you change devices, Android may transfer it directly from the old one to the new one.
+
+If you download the app from Google Play, Google processes data under its own responsibility. [Google's privacy policy](https://policies.google.com/privacy?hl=en) applies.
+
 ## Service providers
 
 - **Cloudflare** delivers the web app and forwards connections to our server. In doing so, Cloudflare processes technically necessary data such as your IP address and the address requested, also to protect against attacks. Cloudflare does not receive the keys to your lists. We have a data processing agreement with Cloudflare.
@@ -68,7 +74,7 @@ Content is encrypted on your device with AES-256-GCM and also sent over encrypte
 
 ## Retention and deletion
 
-- **On your device**, data stays until you delete it. To remove everything at once, clear the site data of app.tomu.foo in your browser. Without the link you cannot get back to your lists afterwards.
+- **On your device**, data stays until you delete it. To remove everything at once, uninstall the Android app or clear the site data of app.tomu.foo in your browser. Without the link you cannot get back to your lists afterwards.
 - **If you delete a list of your own**, it disappears from every device that has it as soon as that device is online again. With the wastebin on, this only happens once its time runs out.
 - **On the server**, the encrypted data stays for a while even after you delete a list or an entry, because the server cannot tell that it was deleted. It automatically deletes a list or shared label after 12 months without activity. Opening the app with that list also counts as activity.
 - **Backups** of the whole server are made daily. We keep the last three; older ones are deleted automatically. Data deleted from the server therefore usually disappears from the backups after about three days as well.
