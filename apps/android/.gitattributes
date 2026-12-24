@@ -1,0 +1,4 @@
+# Fixed line endings: gradlew runs on Linux CI, the batch file on Windows.
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
