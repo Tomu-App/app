@@ -5,6 +5,7 @@ import {
   CREATE_RETRY_MS,
   MISSING_RETRY_MS,
   RATE_LIMIT_WAIT_MS,
+  STATE_FLUSH_MS,
   type SyncEngine,
 } from "../src/lib/tomu/sync.ts";
 import type { SyncStatus } from "../src/lib/tomu/types.ts";
@@ -63,6 +64,28 @@ const advance = async (engine: SyncEngine, ws: () => FakeWs, ms: number): Promis
 const fakeTimers = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 
 afterEach(() => vi.useRealTimers());
+
+test("stop waits for a local op that is still being encrypted, so it is saved", async () => {
+  const { engine, store } = await startEngine({ docs: [listDoc(D, "own", K)] });
+  const saved = engine.localOps(D, [title("Einkauf")]);
+  await engine.stop();
+  const { docs, outbox } = await store.load();
+  expect(outbox).toHaveLength(1);
+  expect(docs[0]!.state).toMatchObject({ title: "Einkauf" });
+  await saved;
+});
+
+test("a stopped engine does not write to the closed database any more", async () => {
+  const { engine, store } = await startEngine({ docs: [listDoc(D, "own", K)] });
+  const saved = engine.localOps(D, [title("Einkauf")]);
+  await engine.stop();
+  await store.close();
+  await expect(saved).resolves.toBeUndefined();
+  await expect(engine.localOps(D, [title("Zu spät")])).rejects.toThrow("stopped");
+  const commit = vi.spyOn(store, "commit");
+  await new Promise((r) => setTimeout(r, 2 * STATE_FLUSH_MS + 50));
+  expect(commit).not.toHaveBeenCalled();
+});
 
 test("local op is applied at once, stored in the outbox and sent when open", async () => {
   const { engine, store, ws } = await startEngine({ docs: [listDoc(D, "own", K)] });

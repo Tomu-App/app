@@ -61,7 +61,7 @@
     { days: 30, label: () => m.settings_bin_30() },
   ] as const;
   let binFailed = $state(false);
-  const binInputs: Partial<Record<BinDays, HTMLInputElement>> = {};
+  const binInputs = $state<Partial<Record<BinDays, HTMLInputElement>>>({});
   async function chooseBin(days: BinDays): Promise<void> {
     try {
       await tomu.setBinDays(days);
