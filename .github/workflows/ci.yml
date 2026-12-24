@@ -53,6 +53,38 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
+  # Changesets pending: opens or updates the "chore: release" PR. None pending (that PR was just merged):
+  # creates the GitHub release and tag vx.y.z, unless it exists. Only after CI passed. See CONTRIBUTING.md.
+  release:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          node-version-file: .node-version
+          cache: true
+          require-lockfile: true
+      - id: changesets
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          version-script: pnpm changeset:version
+          commit-message: "chore: release"
+          pr-title: "chore: release"
+      - if: steps.changesets.outputs.has-changesets == 'false'
+        run: node scripts/release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   # Tells the image job whether this push to main touched anything that ends up in the server image.
   changes:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

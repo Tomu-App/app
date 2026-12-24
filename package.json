@@ -5,13 +5,15 @@
   "packageManager": "pnpm@12.16.1",
   "scripts": {
     "prepare": "husky",
-    "test": "pnpm -r test && node --test scripts/",
+    "test": "pnpm -r test && node --test scripts/ && node scripts/changelog.mjs check",
     "check": "pnpm -r check",
     "lint": "prettier --check .",
     "format": "prettier --write .",
-    "release": "node scripts/release.mjs"
+    "changeset": "changeset",
+    "changeset:version": "changeset version && node scripts/changelog.mjs version && prettier --write CHANGELOG.md"
   },
   "devDependencies": {
+    "@changesets/cli": "3.1.0",
     "husky": "^9.1.7",
     "prettier": "^3.8.3",
     "prettier-plugin-svelte": "^4.1.0"
