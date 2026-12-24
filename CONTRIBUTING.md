@@ -29,7 +29,7 @@ Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before y
 
 - **Keep the change complete.** A change updates the affected docs (README) and, if users notice it, adds a changeset (`pnpm changeset`, see [`.changeset/README.md`](.changeset/README.md)) in the same PR.
 - **Format with Prettier.** `pnpm format` fixes what `pnpm lint` reports.
-- **Protocol changes start in `packages/shared`** and need tests there. Never regenerate the encryption test vectors in `packages/shared/test/vectors`; add new ones.
+- **Protocol changes start in `packages/shared`** and need tests there. Never regenerate the encryption test vectors in `protocol/vectors`; add new ones.
 - **Schema changes** in `apps/server/src/db/schema.ts` come with the migration from `pnpm --filter @tomu/server db:generate`, committed in `apps/server/drizzle/`.
 - **UI text goes through Paraglide.** Add every new string to both `apps/web/messages` files (German and English). UI work follows `apps/web/DESIGN.md`.
 - **Keep the server blind.** Nothing may send plaintext list content to the server.
