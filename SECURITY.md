@@ -16,7 +16,7 @@ deployment runs on (Cloudflare, the VPS host). Report those to their owners.
 
 Please report privately. Do **not** open a public issue for a security report.
 
-- **Preferred:** email **[contact.lukez@proton.me](mailto:contact.lukez@proton.me)**.
+- **Preferred:** email **[security@tomu.foo](mailto:security@tomu.foo)**.
 - **Or:** private vulnerability reporting in the
   [Security tab](https://github.com/Tomu-App/app/security/advisories/new) of `Tomu-App/app`.
 
