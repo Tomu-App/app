@@ -6,7 +6,7 @@ Specification: `../docs/spec.md` (repo `Tomu-App/docs`).
 
 ## Install
 
-pnpm workspace (`apps/*`, `packages/*`), Node version in `.node-version`, Bun version in `.bun-version`.
+pnpm workspace (`apps/*`, `packages/*`), Node version in `.node-version`, Bun version in `.bun-version`. `apps/android` is a Gradle project outside the workspace; the commands below do not cover it.
 
 ```sh
 pnpm install
@@ -20,6 +20,8 @@ pnpm changeset   # describe a user-facing change, see CONTRIBUTING.md
 
 - `packages/shared` (`@tomu/shared`): protocol core used by server and client. IDs and share links (`https://app.tomu.foo/share/<docId>#<key>`), Zod schemas for ops, envelopes and sync messages, AES-256-GCM encryption of ops (WebCrypto), the logical clock, and the CRDT reducers for list documents (LWW fields, tombstones) and shared label documents (add-wins set).
 - `apps/server` (`@tomu/server`): sync server on Bun. Hono for REST, `Bun.serve` for the multiplexed WebSocket `/api/ws`, SQLite (WAL) via Drizzle. It stores and numbers encrypted ops and never sees plaintext.
+- `apps/android`: Kotlin app, so far only the project scaffold. See [`apps/android/README.md`](apps/android/README.md).
+- `apps/ios`: planned, only a [README](apps/ios/README.md).
 
 `protocol/vectors/aes-gcm.json` holds fixed encryption test vectors that every client's tests read. Format and rules: [`protocol/README.md`](protocol/README.md).
 
@@ -54,6 +56,8 @@ pnpm --filter @tomu/web dev    # http://localhost:5173, needs the server on port
 pnpm --filter @tomu/web test
 ```
 
+On a push to `main`, CI deploys the web app (once `DEPLOY_ENABLED` is `true`) only if the push changed something that ends up in it.
+
 `PUBLIC_API_URL` (default `http://localhost:3000`) is the server origin; it is also allowed in the CSP `connect-src`. For local settings copy `apps/web/.env.example` to `apps/web/.env`; that file is local only and not committed.
 
 #### Routes and features
@@ -70,7 +74,7 @@ Tests run with Vitest and `fake-indexeddb`. On a low-memory Windows machine the 
 
 - Still 0.x. The protocol in `packages/shared` can still change; the test vectors are the fixed point for other implementations.
 - The web app needs the sync server; neither works alone. The server runs only on Bun.
-- Only a web client exists. The Kotlin app is planned, not built.
+- Only the web client is usable. The Android app has no features yet, and the iOS app is not started.
 
 ## Contributing
 
