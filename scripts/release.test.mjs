@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { ReleaseError, releaseNotes } from "./release.mjs";
+import { ReleaseError, releasedHere, releaseNotes } from "./release.mjs";
 
 const LOG = `# Changelog
 
@@ -38,5 +38,18 @@ describe("releaseNotes", () => {
   test("does not match a version that only shares a prefix", () => {
     assert.throws(() => releaseNotes(LOG, "0.3"), ReleaseError);
     assert.throws(() => releaseNotes(LOG, "0.4.0"), /no ## \[0\.4\.0\] section/);
+  });
+});
+
+describe("releasedHere", () => {
+  const commit = "79f030a16cf9dcb8aa29d574d19de254b02f7dbb";
+
+  test("accepts a tag on this commit", () => {
+    assert.equal(releasedHere(`${commit}\trefs/tags/v0.4.0`, commit), true);
+  });
+
+  test("refuses a tag on another commit, an annotated tag and no tag", () => {
+    assert.equal(releasedHere("0de692f8bf55794dda0f26886886500f2493ad92\trefs/tags/v0.4.0", commit), false);
+    assert.equal(releasedHere("", commit), false);
   });
 });

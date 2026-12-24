@@ -5,12 +5,13 @@
 // which is right after a "chore: release" PR from Changesets was merged. `gh release create`
 // also creates the tag vX.Y.Z on the current commit. The release notes are that version's
 // section of CHANGELOG.md. Needs GH_TOKEN with contents: write.
+// In CI it sets the step output "version" (X.Y.Z), from which the "image" job tags the server image.
 //
 //   node scripts/release.mjs            release, or do nothing if vX.Y.Z already exists
 //   node scripts/release.mjs --dry-run  print what would be released
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +32,18 @@ export function releaseNotes(changelog, version) {
   return body;
 }
 
+/**
+ * Whether `git ls-remote` output shows a tag created by this script on `commit`. Its tags are lightweight,
+ * so they name the commit itself; an annotated tag was pushed by hand and gets its own CI run.
+ */
+export function releasedHere(lsRemote, commit) {
+  return lsRemote.split(/\s/)[0] === commit;
+}
+
+function setVersionOutput(version) {
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
+}
+
 function run(cmd, args, cwd) {
   try {
     return execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trimEnd();
@@ -48,12 +61,15 @@ function main(argv) {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const { version } = JSON.parse(readFileSync(join(root, "apps", "web", "package.json"), "utf8"));
   const tag = `v${version}`;
-  if (run("git", ["ls-remote", "--tags", "origin", `refs/tags/${tag}`], root) !== "") {
+  const target = run("git", ["rev-parse", "HEAD"], root);
+  const existing = run("git", ["ls-remote", "--tags", "origin", `refs/tags/${tag}`], root);
+  if (existing !== "") {
+    // A re-run of the job that released this commit: report the version again, so the image is still built.
+    if (!dryRun && releasedHere(existing, target)) setVersionOutput(version);
     console.log(`${tag} already exists. Nothing to release.`);
     return;
   }
   const notes = releaseNotes(readFileSync(join(root, "CHANGELOG.md"), "utf8"), version);
-  const target = run("git", ["rev-parse", "HEAD"], root);
   if (dryRun) {
     console.log(`Would release ${tag} on ${target} with these notes:\n\n${notes}`);
     return;
@@ -71,6 +87,7 @@ function main(argv) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+  setVersionOutput(version);
   console.log(`Released ${tag}.`);
 }
 

@@ -10,10 +10,10 @@ pnpm workspace (`apps/*`, `packages/*`), Node version in `.node-version`, Bun ve
 
 ```sh
 pnpm install
-pnpm test    # all packages and the release script
+pnpm test    # all packages, the release scripts and pending changesets
 pnpm check   # TypeScript
 pnpm lint    # Prettier check (pnpm format to fix)
-pnpm release 0.3.0 --dry-run   # maintainer: cut a release, see CONTRIBUTING.md
+pnpm changeset   # describe a user-facing change, see CONTRIBUTING.md
 ```
 
 ## Packages
@@ -49,7 +49,7 @@ pnpm --filter @tomu/server build      # dist/server.js, the bundle the Docker im
 | `TRUST_CLOUDFLARE`  | unset                   | `1`: take the client IP from `cf-connecting-ip` (only behind Cloudflare) |
 | `MIGRATIONS_FOLDER` | `apps/server/drizzle`   | Where the migrations are (the image sets `/app/drizzle`)                 |
 
-On a push to `main` that changes the server image (server or shared code, lockfile, toolchain, CI workflow) and on every version tag `vX.Y.Z`, CI publishes the image `ghcr.io/tomu-app/server` (`latest` and `sha-<commit>` from `main`, `X.Y.Z` and `sha-<commit>` from a tag) once the repository variable `DEPLOY_ENABLED` is `true`. Running it on the VPS: [`apps/server/deploy/README.md`](apps/server/deploy/README.md).
+On a push to `main` that changes the server image (server or shared code, lockfile, toolchain, CI workflow) and on every release `vX.Y.Z`, CI publishes the image `ghcr.io/tomu-app/server` (`latest` and `sha-<commit>` from `main`, `X.Y.Z` and `sha-<commit>` from a release or a pushed version tag) once the repository variable `DEPLOY_ENABLED` is `true`. Running it on the VPS: [`apps/server/deploy/README.md`](apps/server/deploy/README.md).
 
 ### Web
 
