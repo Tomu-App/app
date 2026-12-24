@@ -2,9 +2,7 @@
 
 All notable changes to **Tomu App** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
-Every user-facing change adds an entry under `[Unreleased]` in the matching category (Added, Changed, Deprecated, Removed, Fixed, Security). A release renames `[Unreleased]` to `[x.y.z] - YYYY-MM-DD`, opens a fresh `[Unreleased]` and is tagged `vx.y.z`; `pnpm release x.y.z` does all of that (see `CONTRIBUTING.md`).
-
-## [Unreleased]
+Entries come from changesets: every user-facing change adds one in `.changeset/` (see `.changeset/README.md`), and each release collects them here by category. Unreleased changes wait in `.changeset/`. Releasing is described in `CONTRIBUTING.md`.
 
 ## [0.4.0] - 2026-12-04
 
@@ -56,7 +54,6 @@ First public release, live at `app.tomu.foo`.
 - Contributing guidelines, PR template, security policy and code of conduct.
 - Git hooks via husky: Conventional Commit check on `commit-msg`, CI checks on `pre-push` to `main`.
 
-[Unreleased]: https://github.com/Tomu-App/app/compare/v0.4.0...HEAD
 [0.4.0]: https://github.com/Tomu-App/app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Tomu-App/app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Tomu-App/app/compare/v0.1.0...v0.2.0

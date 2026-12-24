@@ -27,7 +27,7 @@ Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before y
 
 ## What a good change looks like
 
-- **Keep the changeset complete.** A change updates the affected docs (README, a CHANGELOG entry under `[Unreleased]`) in the same PR.
+- **Keep the change complete.** A change updates the affected docs (README) and, if users notice it, adds a changeset (`pnpm changeset`, see [`.changeset/README.md`](.changeset/README.md)) in the same PR.
 - **Format with Prettier.** `pnpm format` fixes what `pnpm lint` reports.
 - **Protocol changes start in `packages/shared`** and need tests there. Never regenerate the encryption test vectors in `packages/shared/test/vectors`; add new ones.
 - **Schema changes** in `apps/server/src/db/schema.ts` come with the migration from `pnpm --filter @tomu/server db:generate`, committed in `apps/server/drizzle/`.
@@ -39,19 +39,20 @@ Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before y
 - Branch off `main`; PRs target `main`.
 - **Conventional commits** (`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`).
 - Describe what you changed and why, and confirm CI is green. The [PR template](.github/pull_request_template.md) has the sections.
-- The CHANGELOG follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries go under `[Unreleased]`; the maintainer cuts releases.
+- The CHANGELOG follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Its entries come from changesets; the maintainer releases them.
 
 ## Releasing (maintainer)
 
-From an up-to-date, clean `main`:
+Releases run in CI with [Changesets](https://changesets.dev). The `release` job in `.github/workflows/ci.yml` runs on every push to `main`, after the `ci` job passed:
 
-- `pnpm release 0.3.0 --dry-run` runs every check below and prints the notes that would be released. It changes nothing.
-- `pnpm release 0.3.0` moves `[Unreleased]` to `[0.3.0] - <today>`, opens a fresh `[Unreleased]`, fixes the compare links, commits `chore: release 0.3.0` and tags `v0.3.0` (annotated). Nothing is pushed; it prints the push command.
-- `pnpm release 0.3.0 --push` also pushes `main` and the tag in one atomic push and creates the GitHub release with that section as notes (needs a logged-in `gh`). The push runs the `pre-push` hook (lint, check, test, build), so it takes a while.
+- **Changesets pending:** it opens or updates the PR "chore: release". That PR bumps `apps/web/package.json` (the app version) by the highest bump of the pending changesets, moves their entries into `CHANGELOG.md` as `[x.y.z] - <date>`, grouped by category, with a compare link, and deletes them.
+- **Version not released yet** (right after that PR was merged): it creates the GitHub release `vx.y.z` with that section as notes, which also creates the tag. The `image` job of the same run then publishes the server image `x.y.z` (a tag created by the workflow's `GITHUB_TOKEN` starts no CI run of its own). If the tag already exists, it releases nothing. If the `image` job fails, re-run the failed jobs of that run; later runs do not build that version again.
 
-Pick the version by [Semantic Versioning](https://semver.org/): while on 0.x, a new feature or a protocol change bumps the minor (0.3.0 to 0.4.0), a fix bumps the patch. The date is today in local time; to backfill an older release, edit `CHANGELOG.md` and tag by hand. The script lives in `scripts/release.mjs`, its tests in `scripts/release.test.mjs` (run by `pnpm test`).
+To release, merge the "chore: release" PR. To see what it would contain locally: `pnpm changeset status`, or run `pnpm changeset:version` and discard the result.
 
-It checks everything before it changes anything and lists every problem at once: not on `main`, uncommitted changes, `main` not level with `origin/main`, an existing tag, an empty `[Unreleased]`, a version not higher than the last release, unknown options, or (with `--push`) a missing `gh` login. If committing or tagging fails, it undoes its local changes. The push is atomic; if it or the GitHub release fails, the script prints the exact command to retry or undo.
+The pieces: `scripts/changeset-formatter.mjs` turns each changeset into entry lines, `scripts/changelog.mjs` groups them into `CHANGELOG.md` and checks pending changesets (run by `pnpm test`), `scripts/release.mjs` creates the GitHub release (`--dry-run` prints it). Their tests are in `scripts/*.test.mjs`.
+
+The PR is opened with the workflow's `GITHUB_TOKEN`, so CI does not run on it; it only changes the version and changelog of a `main` that already passed CI. The repository setting "Allow GitHub Actions to create and approve pull requests" must be on.
 
 ## AI tools
 

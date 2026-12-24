@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] `pnpm check`, `pnpm lint` and `pnpm test` pass
-- [ ] CHANGELOG entry under `[Unreleased]` for user-facing changes
+- [ ] Changeset (`pnpm changeset`) for user-facing changes
 - [ ] New UI strings added to both `apps/web/messages` files (de, en)
 - [ ] Schema change comes with its migration in `apps/server/drizzle/`
 - [ ] No `Co-Authored-By` or other AI trailers in the commits
