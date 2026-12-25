@@ -124,7 +124,9 @@ test("label link adds the unknown list as origin label and subscribes it from 0"
     head: 2,
   });
   await vi.waitFor(() => expect(engine.docs.get(L)).toMatchObject({ origin: "label", key: KL, kind: null }));
-  expect(ws().sent.at(-1)).toEqual({ type: "subscribe", docs: [{ doc: L, since: 0 }] });
+  await vi.waitFor(() =>
+    expect(ws().sent.at(-1)).toEqual({ type: "subscribe", docs: [{ doc: L, since: 0 }] }),
+  );
 });
 
 test("lists that arrive through a label get ranks above every known record, one after the other", async () => {
