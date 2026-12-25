@@ -28,6 +28,12 @@ android {
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
+    androidResources {
+        // German and English only. Libraries bring more languages, and with one of those first in the system's list,
+        // Android would show Tomu's English texts although German comes next.
+        localeFilters += listOf("de", "en")
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -53,6 +59,8 @@ android {
     sourceSets {
         // Test vectors shared with the other clients, see protocol/README.md.
         getByName("androidTest").resources.directories.add("../../../protocol/vectors")
+        // StringsTest compares the app's texts with the web app's.
+        getByName("test").resources.directories.add("../../web/messages")
     }
     testOptions {
         unitTests {
