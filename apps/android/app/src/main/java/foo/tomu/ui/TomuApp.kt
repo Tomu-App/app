@@ -1,12 +1,14 @@
 package foo.tomu.ui
 
 import android.util.Log
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -27,6 +29,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -62,6 +65,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
 /** Offline is only said once it has lasted this long, so it does not flash at every start. */
 private const val OFFLINE_AFTER_MS = 2_000L
@@ -142,7 +146,9 @@ fun Shell(ui: Ui, opening: Boolean = false) {
     val overviewScroll = rememberLazyListState()
     // The same for the settings, from the wastebin and the licences. Opened from the overview, they start at the top.
     val settingsScroll = rememberScrollState()
-    val transition = updateTransition(ui.nav.current, label = "screen")
+    val seek = remember { SeekableTransitionState(ui.nav.current) }
+    val transition = rememberTransition(seek, label = "screen")
+    val swiping = followNavigation(ui.nav, seek)
     // Only once the overview has arrived: before, the settings are still seen sliding out.
     if (transition.currentState == Screen.Overview && transition.targetState == Screen.Overview) {
         LaunchedEffect(Unit) { settingsScroll.scrollTo(0) }
@@ -158,7 +164,6 @@ fun Shell(ui: Ui, opening: Boolean = false) {
             LocalOffline provides rememberOffline(state.status),
             LocalDeleteText provides state.deleteText,
         ) {
-            BackHandler(enabled = ui.nav.canGoBack) { ui.nav.back() }
             Column(Modifier.fillMaxSize().background(TomuTheme.colors.sheet)) {
                 // The bar below takes the space of the navigation bar and the keyboard, the screen must not leave it
                 // free a second time.
@@ -166,7 +171,7 @@ fun Shell(ui: Ui, opening: Boolean = false) {
                 val above = if (barShown) Modifier.consumeWindowInsets(bottom) else Modifier
                 transition.AnimatedContent(
                     Modifier.weight(1f).then(above),
-                    transitionSpec = { screenChange(ui.nav.forward) },
+                    transitionSpec = { screenChange(ui.nav.forward && !swiping) },
                 ) { screen ->
                     when (screen) {
                         Screen.Overview -> OverviewScreen(ui, state, overviewScroll)
@@ -187,6 +192,45 @@ fun Shell(ui: Ui, opening: Boolean = false) {
             }
         }
     }
+}
+
+/**
+ * Moves `seek` to the current screen of `nav`. A back gesture draws the screen below along with the finger, but
+ * navigates only when it is completed; cancelled, it slides back. Returns whether such a gesture is going on.
+ */
+@Composable
+private fun followNavigation(nav: Navigator, seek: SeekableTransitionState<Screen>): Boolean {
+    var swiping by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(enabled = nav.canGoBack) { events ->
+        progress = 0f
+        try {
+            // Without the gesture, as with the back button, there are no events.
+            events.collect {
+                progress = it.progress
+                swiping = true
+            }
+            nav.back()
+        } finally {
+            swiping = false
+        }
+    }
+    val current = nav.current
+    val below = nav.previous
+    if (swiping && below != null) {
+        LaunchedEffect(progress, below) { seek.seekTo(progress, below) }
+    } else {
+        LaunchedEffect(current) {
+            if (seek.currentState != current) {
+                seek.animateTo(current)
+            } else if (seek.targetState != current) {
+                // Cancelled: the way back to where the gesture began.
+                animate(seek.fraction, 0f) { value, _ -> launch { seek.seekTo(value.coerceIn(0f, 1f)) } }
+                seek.snapTo(current)
+            }
+        }
+    }
+    return swiping
 }
 
 /** Forward, the next screen comes in from the end; back, the screen leaves that way. */

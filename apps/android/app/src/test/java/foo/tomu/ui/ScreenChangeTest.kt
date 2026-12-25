@@ -1,5 +1,6 @@
 package foo.tomu.ui
 
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,5 +60,53 @@ class ScreenChangeTest {
 
         assertEquals(Screen.Overview, nav.current)
         assertFalse(nav.canGoBack)
+    }
+
+    private val dispatcher get() = rule.activity.onBackPressedDispatcher
+
+    private fun swipe(progress: Float) = BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT)
+
+    /** The licences, with a back gesture held halfway. */
+    private fun holdBackGesture() {
+        harness.show(Screen.Licences)
+        rule.waitForIdle()
+        assertFalse(shown(R.string.new_list))
+        rule.runOnUiThread { dispatcher.dispatchOnBackStarted(swipe(0f)) }
+        rule.waitForIdle()
+        rule.runOnUiThread { dispatcher.dispatchOnBackProgressed(swipe(0.5f)) }
+        rule.waitForIdle()
+        assertTrue("the overview shows below", shown(R.string.new_list))
+        assertTrue(shown(R.string.settings_licences))
+        assertEquals(Screen.Licences, nav.current)
+    }
+
+    @Test
+    fun `a completed back gesture goes back`() {
+        holdBackGesture()
+
+        rule.runOnUiThread { dispatcher.onBackPressed() }
+        rule.waitForIdle()
+
+        assertEquals(Screen.Overview, nav.current)
+        assertTrue(shown(R.string.new_list))
+        assertFalse(shown(R.string.settings_licences))
+    }
+
+    @Test
+    fun `a cancelled back gesture stays on the screen`() {
+        holdBackGesture()
+
+        rule.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        rule.waitForIdle()
+
+        assertEquals(Screen.Licences, nav.current)
+        assertTrue(shown(R.string.settings_licences))
+        assertFalse(shown(R.string.new_list))
+
+        // And back still works afterwards.
+        rule.runOnUiThread { dispatcher.onBackPressed() }
+        rule.waitForIdle()
+        assertEquals(Screen.Overview, nav.current)
+        assertFalse(shown(R.string.settings_licences))
     }
 }

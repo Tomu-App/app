@@ -40,6 +40,9 @@ class Navigator private constructor(initial: List<Screen>, viaShare: Boolean) {
 
     val current: Screen get() = stack.last()
 
+    /** The screen that back leads to; null on the overview alone. */
+    val previous: Screen? get() = stack.getOrNull(stack.size - 2)
+
     /** False on the overview alone: then back is the system's, which closes the app. */
     val canGoBack: Boolean get() = stack.size > 1
 
