@@ -378,7 +378,7 @@ export class SyncEngine {
     await this.opts.store.commit(change);
   }
 
-  /** Skips a pending reconnect wait (the browser came back online). */
+  /** Skips a pending reconnect wait, or checks that an open socket still works. See `Connection.nudge`. */
   nudge(): void {
     this.conn.nudge();
   }
