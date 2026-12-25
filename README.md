@@ -23,7 +23,7 @@ pnpm changeset   # describe a user-facing change, see CONTRIBUTING.md
 - `apps/android`: Kotlin app. The sync layer (a port of the web client's) and local storage exist, the screens do not. See [`apps/android/README.md`](apps/android/README.md).
 - `apps/ios`: planned, only a [README](apps/ios/README.md).
 
-`protocol/vectors/aes-gcm.json` holds fixed encryption test vectors that every client's tests read. Format and rules: [`protocol/README.md`](protocol/README.md).
+`protocol/vectors` holds test vectors that every client's tests read: encryption, ops, ordering keys, share links, merging and entry text. Formats and rules: [`protocol/README.md`](protocol/README.md).
 
 ## Usage
 
