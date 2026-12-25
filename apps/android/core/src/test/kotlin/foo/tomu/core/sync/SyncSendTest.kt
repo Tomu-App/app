@@ -543,6 +543,25 @@ class SyncSendTest {
     }
 
     @Test
+    fun `a POST from before goOffline that fails late is tried again at once`() = runTest {
+        val h = startEngine()
+        val answer = CompletableDeferred<Int?>()
+        h.transport.heldPost = answer
+        h.engine.addDoc(own())
+        runCurrent()
+        h.engine.goOffline()
+        h.engine.goOnline()
+        h.ws().open()
+        h.engine.flush()
+        runCurrent()
+        assertEquals(listOf(URL_D), h.transport.posts)
+        answer.complete(null)
+        runCurrent()
+        assertEquals(listOf(URL_D, URL_D), h.transport.posts)
+        assertEquals(listOf(subscribe(D, 0)), h.ws().subs())
+    }
+
+    @Test
     fun `hasUnsent covers the outbox and own docs not created yet`() = runTest {
         val statuses = mutableListOf<SyncStatus>()
         val h = startEngine(onStatus = { statuses += it })

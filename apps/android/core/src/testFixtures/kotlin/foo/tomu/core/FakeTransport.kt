@@ -7,6 +7,7 @@ import foo.tomu.core.sync.Socket
 import foo.tomu.core.sync.SocketListener
 import foo.tomu.core.sync.Transport
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
@@ -55,12 +56,17 @@ class FakeTransport(private val silentClose: Boolean = false) : Transport {
     /** The answer to all following posts: an HTTP status, or null for no response at all. */
     var postStatus: Int? = 201
 
+    /** While set, the next post hangs until it gets its answer from here (an HTTP status, or null as above). */
+    var heldPost: CompletableDeferred<Int?>? = null
+
     override fun connect(url: String, listener: SocketListener): Socket =
         FakeSocket(listener, silentClose).also { sockets += it }
 
     override suspend fun post(url: String): Int {
         posts += url
-        return postStatus ?: throw IOException("network error")
+        val held = heldPost.also { heldPost = null }
+        val status = if (held != null) held.await() else postStatus
+        return status ?: throw IOException("network error")
     }
 
     fun last(): FakeSocket = checkNotNull(sockets.lastOrNull()) { "no socket yet" }

@@ -690,10 +690,14 @@ class SyncEngine(
             try {
                 while (ready && phase == Phase.STARTED) {
                     val rec = records.values.firstOrNull { it.origin == Origin.OWN && !it.created } ?: break
+                    val attempt = gen
                     val status = post(rec.id)
                     if (phase != Phase.STARTED) break
                     if (status != 201 && status != 409) {
                         log.warning("doc creation failed (doc ${rec.id}, ${status ?: "network"})")
+                        // The request belongs to a connection that is gone: its failure says nothing about this one,
+                        // and the open handler of this one found us busy.
+                        if (attempt != gen) continue
                         scheduleCreateRetry()
                         break
                     }
