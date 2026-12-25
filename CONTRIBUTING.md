@@ -21,9 +21,9 @@ This repo holds the protocol core, the web app at `app.tomu.foo`, the sync serve
 - **Node.js** in the version from `.node-version` and **pnpm** (version pinned in `package.json` `packageManager`).
 - **Bun** in the version from `.bun-version`. The server runs on it, and the web and Android integration tests start the real server as a Bun child process.
 
-- For Android work only: the Android SDK and a JDK, see [`apps/android/README.md`](apps/android/README.md).
+- Optional, to run the Android tasks locally: the Android SDK and a JDK, see [`apps/android/README.md`](apps/android/README.md).
 
-Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before you push. CI runs the same three plus the web build. Changes to `apps/android`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow file also run the Android workflow; run its Gradle tasks before you push them.
+Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before you push. CI runs the same three plus the web build. Changes to `apps/android`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow file also run the Android workflow, so CI covers them. If you have the Android SDK, run its Gradle tasks before you push such a change; without it, leave them to CI.
 
 `pnpm install` also installs two Git hooks (husky, `.husky/`):
 

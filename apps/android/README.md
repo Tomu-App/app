@@ -59,4 +59,4 @@ It needs a network connection, because one test calls `https://api.tomu.foo/api/
 
 ## CI and releases
 
-`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow itself. It does not run the smoke test. Android releases are tagged `android-vX.Y.Z`, separate from the web and server version. There is no release workflow or signing yet.
+`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow itself. So CI covers these paths: without the Android SDK, leave the Gradle tasks to it. It does not run the smoke test. Android releases are tagged `android-vX.Y.Z`, separate from the web and server version. There is no release workflow or signing yet.
