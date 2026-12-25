@@ -3,11 +3,10 @@
   import type { Snippet } from "svelte";
   import { PUBLIC_API_URL } from "$app/env/public";
   import { beforeNavigate, onNavigate } from "$app/navigation";
-  import { page, updated } from "$app/state";
+  import { updated } from "$app/state";
   import DocumentTitle from "#lib/app/components/DocumentTitle.svelte";
   import Shell from "#lib/app/components/Shell.svelte";
   import Sheet from "#lib/app/components/Sheet.svelte";
-  import { isLegalPath } from "#lib/app/legal.ts";
   import { viewTransition } from "#lib/app/motion.ts";
   import { pageTitle } from "#lib/app/title.ts";
   import { fullReloadTarget } from "#lib/app/update.ts";
@@ -20,14 +19,6 @@
   let failed = $state(false);
   let attempt = $state(0);
 
-  // A legal page opened directly needs no local data, so nothing starts (or takes the tab lock) until the person
-  // moves on to the app. Once started, Tomu keeps running on legal pages too.
-  let needed = false;
-  const running = $derived.by(() => {
-    if (!isLegalPath(page.url.pathname)) needed = true;
-    return needed;
-  });
-
   // Pages cross-fade (the look is in app.css); the header stays put.
   onNavigate(viewTransition);
 
@@ -39,7 +30,6 @@
 
   $effect(() => {
     void attempt;
-    if (!running) return;
     let current: Tomu | null = null;
     let cancelled = false;
     failed = false;
@@ -61,8 +51,6 @@
 
 {#if tomu}
   <Shell {tomu} {children} />
-{:else if isLegalPath(page.url.pathname)}
-  {@render children()}
 {:else if failed}
   <DocumentTitle title={pageTitle()} />
   <Sheet>

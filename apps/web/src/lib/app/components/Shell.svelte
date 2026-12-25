@@ -4,7 +4,6 @@
   import { setBinUndo, setInstall, setPending, setTomu } from "#lib/app/context.ts";
   import { BinUndo } from "#lib/app/bin-undo.svelte.ts";
   import { setupDnd } from "#lib/app/dnd.ts";
-  import { isLegalPath } from "#lib/app/legal.ts";
   import { InstallHint } from "#lib/app/install.svelte.ts";
   import { PendingDeletes } from "#lib/app/undo.svelte.ts";
   import { getLocale } from "#lib/paraglide/runtime.js";
@@ -73,10 +72,7 @@
   }}
 />
 
-{#if isLegalPath(page.url.pathname)}
-  {@render children?.()}
-  <UndoBar />
-{:else if tomu.status === "blocked"}
+{#if tomu.status === "blocked"}
   <!-- These two titles already say Tomu, so they stand alone. -->
   <DocumentTitle title={m.blocked_title()} />
   <Sheet>

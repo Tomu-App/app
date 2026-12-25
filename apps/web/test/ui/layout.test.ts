@@ -126,19 +126,6 @@ test("a list opened without a share link shows onboarding", async () => {
   expect(screen.queryByText("app content")).toBeNull();
 });
 
-test.each(["/datenschutz", "/privacy"])("%s shows without onboarding and in a blocked tab", async (path) => {
-  page.url = new URL(path, "http://localhost");
-  const locks = fakeLocks();
-  const fresh = await start(locks);
-  render(ShellFixture, { props: { tomu: fresh } });
-  expect(screen.getByText("app content")).toBeTruthy();
-  cleanup();
-  const blocked = await start(locks);
-  expect(blocked.status).toBe("blocked");
-  render(ShellFixture, { props: { tomu: blocked } });
-  expect(screen.getByText("app content")).toBeTruthy();
-});
-
 test("finishing onboarding shows the app", async () => {
   const t = await start();
   render(ShellFixture, { props: { tomu: t } });
