@@ -16,6 +16,7 @@ class EncodingTest {
         assertEquals("-_8", toBase64Url(byteArrayOf(0xfb.toByte(), 0xff.toByte())))
         // Like the web client, non-zero unused bits in the last character are accepted.
         assertArrayEquals(byteArrayOf(0), fromBase64Url("AB"))
+        assertArrayEquals(byteArrayOf(0, 0), fromBase64Url("AAB"))
     }
 
     @Test
