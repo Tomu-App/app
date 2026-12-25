@@ -1115,6 +1115,32 @@ class TomuTest {
     }
 
     @Test
+    fun `a list restored while a purge run is on its way is kept`() = tomuTest {
+        val clock = FakeClock(10)
+        val store = MemoryStore()
+        val first = id22("firstbin")
+        val own = id22("ownbin")
+        seedBinned(store, first, Origin.LINK, 20)
+        seedBinned(store, own, Origin.OWN, 21)
+        val t = startTomu(store, now = clock.now)
+        clock.time = 30
+        val gate = CompletableDeferred<Unit>()
+        store.gate = gate
+        val run = launch { t.purgeDue() }
+        runCurrent()
+        // The purge of the first list hangs in its commit; the second is still to come.
+        val restoring = launch { t.restoreList(own) }
+        runCurrent()
+        gate.complete(Unit)
+        run.join()
+        restoring.join()
+        assertEquals(DocStatus.REMOVED, t.docStatus(first))
+        assertEquals(listOf(own), t.lists.map { it.id })
+        assertEquals(emptyList<Out>(), store.outbox())
+        t.stop()
+    }
+
+    @Test
     fun `one failing purge does not stop the others or the start`() = tomuTest {
         val store = MemoryStore()
         val bad = id22("badbin")

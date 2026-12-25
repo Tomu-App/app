@@ -659,6 +659,10 @@ class Tomu private constructor(
                 val time = now()
                 val due = flow.value.bin.filter { it.binUntil!! <= time }.map { it.id }
                 for (id in due) {
+                    // Asked again for each: the list may have been restored (or purged) while the run was busy with
+                    // others.
+                    val until = engine.docs[id]?.binUntil
+                    if (until == null || until > time) continue
                     try {
                         purge(id)
                     } catch (_: Exception) {
