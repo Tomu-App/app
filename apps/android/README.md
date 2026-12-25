@@ -1,6 +1,6 @@
 # Tomu for Android
 
-Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. Of the screens there are the overview, where new lists are created and put in order, and the list itself, where entries are added, ticked, torn off, edited and reordered. Both have the list menu (rename, labels, folder, delete or remove); the screens behind them are still empty.
+Native Kotlin app (Jetpack Compose). Lists are stored on the device and synced with the server, end-to-end encrypted. The screens cover what the web app does: onboarding, the overview, the list, labels, sharing a list or a label (link and QR code), opening a share link, settings, the wastebin and the licences. Backup and restore are not there yet.
 
 The app runs on Android 10 (API 29) and newer.
 
@@ -52,6 +52,18 @@ adb reverse tcp:3000 tcp:3000
 
 `adb reverse` works on devices and emulators; repeat it after reconnecting. Unencrypted HTTP is only allowed to `localhost` and `10.0.2.2`. Use `localhost`: from Android 17 (API 37) on, `10.0.2.2` counts as the local network, which needs a permission the app does not request.
 
+On an emulator below Android 17, `-Ptomu.apiUrl=http://10.0.2.2:3000` works without `adb reverse`. Use it to test airplane mode: a connection through `adb reverse` stays up in airplane mode.
+
+## Share links
+
+Android opens `https://app.tomu.foo/share/...` in the app by itself only once `https://app.tomu.foo/.well-known/assetlinks.json` names the app and its signing key. That file does not exist yet. Until then, hand the link to the debug build directly:
+
+```sh
+adb shell "am start -a android.intent.action.VIEW -d '<link>' -n foo.tomu.debug/foo.tomu.MainActivity"
+```
+
+Keep both pairs of quotes. The link contains the key of the list, so use a test list. For the `perf` build the component is `foo.tomu.perf/foo.tomu.MainActivity`.
+
 ## Smoke test
 
 `app/src/androidTest` checks what unit tests on a computer cannot: storage, encryption, text functions and the connection to the server on a real Android. Run it on Android 10 (an API 29 emulator is enough) and on a current version, above all after changes to these parts or to dependencies.
@@ -72,12 +84,12 @@ adb logcat -d -s ActivityTaskManager   # the last "Fully drawn" line
 
 `Fully drawn` is the time until the overview has its lists.
 
-| Date | Device | Run 1 | Run 2 | Run 3 |
-| --- | --- | --- | --- | --- |
-| 2026-12-25 | Emulator, API 29 x86_64, 5 empty lists, offline | 269 ms | 236 ms | 242 ms |
+| Date       | Device                                                          | Run 1  | Run 2  | Run 3  |
+| ---------- | --------------------------------------------------------------- | ------ | ------ | ------ |
+| 2026-12-25 | Emulator, API 29 x86_64, 5 empty lists, offline                 | 269 ms | 236 ms | 242 ms |
 | 2026-12-25 | Emulator, API 29 x86_64, 5 lists, one with 200 entries, offline | 410 ms | 371 ms | 413 ms |
-| 2026-12-25 | Emulator, the same, with the list menu and list ordering | 342 ms | 268 ms | 296 ms |
-| 2026-12-25 | Emulator, the same, with share links | 330 ms | 283 ms | 272 ms |
+| 2026-12-25 | Emulator, the same, with the list menu and list ordering        | 342 ms | 268 ms | 296 ms |
+| 2026-12-25 | Emulator, the same, with share links                            | 330 ms | 283 ms | 272 ms |
 
 Scrolling that list of 200 entries in `perf` on the same emulator: no janky frame in three rounds of swiping down and up (`adb shell dumpsys gfxinfo foo.tomu.perf`, 1,378 frames).
 
@@ -85,4 +97,4 @@ The runs on a phone are still open. An emulator on a computer is much faster tha
 
 ## CI and releases
 
-`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow itself. So CI covers these paths: without the Android SDK, leave the Gradle tasks to it. It does not run the smoke test. Android releases are tagged `android-vX.Y.Z`, separate from the web and server version. There is no release workflow or signing yet.
+`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/web/messages`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow itself. So CI covers these paths: without the Android SDK, leave the Gradle tasks to it. It does not run the smoke test. Android releases are tagged `android-vX.Y.Z`, separate from the web and server version. There is no release workflow or signing yet.

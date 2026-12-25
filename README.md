@@ -20,7 +20,7 @@ pnpm changeset   # describe a user-facing change, see CONTRIBUTING.md
 
 - `packages/shared` (`@tomu/shared`): protocol core used by server and client. IDs and share links (`https://app.tomu.foo/share/<docId>#<key>`), Zod schemas for ops, envelopes and sync messages, AES-256-GCM encryption of ops (WebCrypto), the logical clock, and the CRDT reducers for list documents (LWW fields, tombstones) and shared label documents (add-wins set).
 - `apps/server` (`@tomu/server`): sync server on Bun. Hono for REST, `Bun.serve` for the multiplexed WebSocket `/api/ws`, SQLite (WAL) via Drizzle. It stores and numbers encrypted ops and never sees plaintext.
-- `apps/android`: Kotlin app. The sync layer (a port of the web client's) and local storage exist, the screens do not. See [`apps/android/README.md`](apps/android/README.md).
+- `apps/android`: Kotlin app with the features of the web app, not released yet. See [`apps/android/README.md`](apps/android/README.md).
 - `apps/ios`: planned, only a [README](apps/ios/README.md).
 
 `protocol/vectors` holds test vectors that every client's tests read: encryption, ops, ordering keys, share links, merging and entry text. Formats and rules: [`protocol/README.md`](protocol/README.md).
@@ -74,7 +74,7 @@ Tests run with Vitest and `fake-indexeddb`. On a low-memory Windows machine the 
 
 - Still 0.x. The protocol in `packages/shared` can still change; the test vectors are the fixed point for other implementations.
 - The web app needs the sync server; neither works alone. The server runs only on Bun.
-- Only the web client is usable. The Android app syncs but has no screens yet, and the iOS app is not started.
+- Only the web client is released. The Android app has to be built from source, and the iOS app is not started.
 
 ## Contributing
 
