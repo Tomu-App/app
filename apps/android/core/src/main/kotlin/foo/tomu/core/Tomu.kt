@@ -588,6 +588,9 @@ class Tomu private constructor(
 
     // ---- internals ----
 
+    /** For tests: ends every coroutine without writing anything, also where [stop] can no longer do its work. */
+    internal fun abandon() = scope.cancel()
+
     /** Runs on the dispatcher and is not a child of the caller, so cancelling the caller does not reach it. */
     private suspend fun <T> onDispatcher(block: suspend CoroutineScope.() -> T): T = scope.async(block = block).await()
 

@@ -44,6 +44,7 @@ import java.util.logging.Logger
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -52,6 +53,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -76,15 +79,27 @@ private suspend fun TestScope.startTomu(
 private val started = mutableListOf<Tomu>()
 
 /**
- * `runTest` that stops every client also when the test fails: a client left in front keeps its purge timer, and
- * `runTest` would advance the virtual clock forever.
+ * `runTest` that ends every client, also when the test fails. A client has no parent in the [TestScope], so a purge
+ * timer or ping loop that is left over would keep `runTest` advancing the virtual clock forever.
  */
 private fun tomuTest(block: suspend TestScope.() -> Unit) = runTest {
     try {
         block()
     } finally {
-        started.forEach { it.stop() }
+        // Taken over first: whatever fails below, no later test gets a client of this one.
+        val clients = started.toList()
         started.clear()
+        // A failed test may have cancelled its scope, and a client may no longer be able to stop.
+        withContext(NonCancellable) {
+            for (t in clients) {
+                try {
+                    withTimeout(1_000) { t.stop() }
+                } catch (_: Throwable) {
+                    // Dropped below; a failed test keeps its own failure.
+                }
+            }
+        }
+        clients.forEach { it.abandon() }
     }
 }
 
@@ -1366,7 +1381,8 @@ class TomuTest {
         t.stop()
     }
 
-    @Test
+    // Real threads and no virtual clock: the limit makes a hang a failure.
+    @Test(timeout = 60_000)
     fun `calls from many threads`(): Unit = runBlocking {
         val store = MemoryStore()
         val id = id22("threads")
@@ -1374,7 +1390,7 @@ class TomuTest {
         val t = Tomu.start(store, FakeTransport(), API)
         val failures = mutableListOf<Throwable>()
         val threads = List(8) {
-            thread {
+            thread(isDaemon = true) {
                 runCatching { runBlocking { repeat(50) { n -> t.addItem(id, "x$n") } } }
                     .onFailure { synchronized(failures) { failures += it } }
             }
