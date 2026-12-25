@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,6 +98,18 @@ private suspend fun TestScope.newListInLabel(): Pair<Harness, CompletableDeferre
     h.engine.localOps(D, listOf(init(), title("Einkauf")))
     h.engine.localOps(A, listOf(link(D)))
     runCurrent()
+    return h to answer
+}
+
+/** A new own list `D` with its `init` waiting, the `POST` not answered yet. */
+private suspend fun TestScope.postInFlight(): Pair<Harness, CompletableDeferred<Int?>> {
+    val h = startEngine()
+    val answer = CompletableDeferred<Int?>()
+    h.transport.heldPost = answer
+    h.engine.addDoc(own())
+    h.engine.localOps(D, listOf(init()))
+    runCurrent()
+    assertEquals(listOf(URL_D), h.transport.posts)
     return h to answer
 }
 
@@ -773,5 +786,54 @@ class SyncSendTest {
         advanceAnswering(h, CREATE_RETRY_MS)
         assertEquals(listOf(URL_D2, URL_D2, URL_D), h.transport.posts)
     }
-}
 
+    @Test
+    fun `stop does not wait for a POST, and its late answer changes nothing`() = runTest {
+        val (h, answer) = postInFlight()
+        val stopping = launch { h.engine.stop() }
+        runCurrent()
+        assertTrue(stopping.isCompleted)
+        h.store.close()
+        answer.complete(201)
+        runCurrent()
+        advance(2 * CREATE_RETRY_MS)
+        assertFalse(h.engine.docs.getValue(D).created)
+        assertEquals(listOf(URL_D), h.transport.posts)
+        assertEquals(emptyList<ClientMessage>(), h.ws().noPing())
+        // The next start creates the doc and sends the stored op.
+        val second = startEngine(store = h.store.reopen())
+        runCurrent()
+        assertEquals(listOf(URL_D), second.transport.posts)
+        assertEquals(listOf(SUB, OP), second.ws().types())
+    }
+
+    @Test
+    fun `a doc added during a POST is created after it, not beside it`() = runTest {
+        val (h, answer) = postInFlight()
+        h.engine.addDoc(newDocRecord(D2, K2, Origin.OWN, DocKind.LIST))
+        h.engine.localOps(D2, listOf(init()))
+        runCurrent()
+        assertEquals(listOf(URL_D), h.transport.posts)
+        answer.complete(201)
+        runCurrent()
+        assertEquals(listOf(URL_D, URL_D2), h.transport.posts)
+        assertEquals(listOf(subscribe(D, 0), subscribe(D2, 0)), h.ws().subs())
+        assertEquals(listOf(D, D2), h.ws().sentTo())
+    }
+
+    @Test
+    fun `a doc removed during its POST stays removed when the answer arrives`() = runTest {
+        val (h, answer) = postInFlight()
+        h.engine.addDoc(newDocRecord(D2, K2, Origin.OWN, DocKind.LIST))
+        h.engine.removeDoc(D, TombstoneKind.DROPPED)
+        answer.complete(201)
+        runCurrent()
+        h.engine.flush()
+        assertFalse(D in h.engine.docs)
+        assertNull(h.stored(D))
+        assertEquals(DocStatus.GONE, h.engine.docStatus(D))
+        assertTrue(h.store.load().outbox.isEmpty())
+        assertEquals(listOf(URL_D, URL_D2), h.transport.posts)
+        assertEquals(listOf(subscribe(D2, 0)), h.ws().subs())
+    }
+}
