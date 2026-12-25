@@ -12,11 +12,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Hands [observe] the observer once the client is started. Its events run in this scope and not in the coroutine that
- * waits for the client: that one is finished long before the first of them.
+ * Hands [observe] the observer once the client is started, and never when it cannot start. Its events run in this scope
+ * and not in the coroutine that waits for the client: that one is finished long before the first of them.
  */
-fun CoroutineScope.launchAppLifecycle(tomu: Deferred<Tomu>, observe: (AppLifecycle) -> Unit): Job =
-    launch { observe(AppLifecycle(tomu.await(), this@launchAppLifecycle)) }
+fun CoroutineScope.launchAppLifecycle(tomu: Deferred<Tomu?>, observe: (AppLifecycle) -> Unit): Job =
+    launch { observe(AppLifecycle(tomu.await() ?: return@launch, this@launchAppLifecycle)) }
 
 /** Ties the client to the app: in front it syncs, behind it sends what waits and disconnects. */
 class AppLifecycle(private val tomu: Tomu, private val scope: CoroutineScope) : DefaultLifecycleObserver {

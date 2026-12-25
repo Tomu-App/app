@@ -19,15 +19,17 @@ class TomuApplication : Application() {
     /** Without logging: URLs name documents. */
     val httpClient by lazy { OkHttpClient() }
 
-    /** Done once the stored data is loaded. */
-    lateinit var tomu: Deferred<Tomu>
+    /** Done once the stored data is loaded; null when it cannot be. */
+    lateinit var tomu: Deferred<Tomu?>
         private set
 
     override fun onCreate() {
         super.onCreate()
         tomu = scope.async {
-            val store = RoomStore(openTomuDatabase(this@TomuApplication))
-            Tomu.start(store, OkHttpTransport(httpClient), BuildConfig.API_URL)
+            startOrNull {
+                val store = RoomStore(openTomuDatabase(this@TomuApplication))
+                Tomu.start(store, OkHttpTransport(httpClient), BuildConfig.API_URL)
+            }
         }
         // Watched only once the client is started: it has to be before it can go online. An app that is in front by
         // then gets its start event right away.
