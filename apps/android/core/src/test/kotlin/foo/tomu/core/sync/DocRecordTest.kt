@@ -104,6 +104,13 @@ class DocRecordTest {
     }
 
     @Test
+    fun `a record cannot hold both states`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            DocRecord(D, K, Origin.OWN, created = false, listState = ListState(), labelState = LabelState())
+        }
+    }
+
+    @Test
     fun `first op decides the kind init carries it`() {
         val rec = newDocRecord(D, K, Origin.LINK, null)
         rec.apply(id22("1"), op("init", "kind" to "label"))

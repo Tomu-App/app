@@ -19,7 +19,10 @@ import foo.tomu.core.store.StoredDoc
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
-/** A record that changes in place. Engine-internal: the fields mean what they mean in [StoredDoc]. */
+/**
+ * A record that changes in place. Engine-internal: the fields mean what they mean in [StoredDoc].
+ * It holds [listState] or [labelState], never both, and neither while the kind is unknown.
+ */
 class DocRecord(
     val id: String,
     val key: String,
@@ -50,6 +53,10 @@ class DocRecord(
             labelState != null -> DocKind.LABEL
             else -> null
         }
+
+    init {
+        require(listState == null || labelState == null) { "a record holds one state at most (doc $id)" }
+    }
 
     internal fun initState(kind: DocKind) {
         check(this.kind == null) { "kind already set" }
