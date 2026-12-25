@@ -726,9 +726,14 @@ export class SyncEngine {
   private async createDocs(): Promise<void> {
     if (this.creating) return;
     this.creating = true;
+    // Refused by the server in this run: passed over, so that the docs after them are still created.
+    const refused = new Set<string>();
+    let failed = false;
     try {
       while (this.ready && this.started) {
-        const rec = [...this.docs.values()].find((r) => r.origin === "own" && !r.created);
+        const rec = [...this.docs.values()].find(
+          (r) => r.origin === "own" && !r.created && !refused.has(r.id),
+        );
         if (!rec) break;
         const attempt = this.gen;
         let status: number | null = null;
@@ -745,8 +750,11 @@ export class SyncEngine {
           // The request belongs to a connection that is gone: its failure says nothing about this one, and the
           // open handler of this one found us busy.
           if (attempt !== this.gen) continue;
-          this.scheduleCreateRetry();
-          break;
+          failed = true;
+          // No answer, or the rate limit of this address: the next doc would fare no better.
+          if (status === null || status === 429) break;
+          refused.add(rec.id);
+          continue;
         }
         if (this.docs.get(rec.id) !== rec) continue;
         rec.created = true;
@@ -766,6 +774,8 @@ export class SyncEngine {
     } finally {
       this.creating = false;
     }
+    // Only now: a timer that fires while the run is still busy does nothing.
+    if (failed) this.scheduleCreateRetry();
   }
 
   private scheduleCreateRetry(): void {

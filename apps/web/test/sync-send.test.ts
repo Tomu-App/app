@@ -509,3 +509,46 @@ test("ops that are taken back when they cannot be saved are never sent", async (
   expect(Object.keys(state.seen)).toEqual([opMsgs(ws())[0]!.op.id]);
   await engine.stop();
 });
+
+/** Two own lists the server does not have yet. `D2` comes first, also in the order of the database. */
+const twoNewLists = () => [newDocRecord(D2, K2, "own", "list"), newDocRecord(D, K, "own", "list")];
+const URL_D2 = `POST http://example.test/api/docs/${D2}`;
+
+test("a list the server refuses does not keep later lists from being created", async () => {
+  fakeTimers();
+  const calls: string[] = [];
+  const fetch = (async (url: string) => {
+    calls.push(`POST ${url}`);
+    return new Response(null, { status: url === URL_D2.slice(5) ? 400 : 201 });
+  }) as typeof globalThis.fetch;
+  const docs = [...twoNewLists(), labelDoc(A, [], "link", KA)];
+  const { engine, ws } = await startEngine({ docs, fetch });
+  await engine.localOps(D, [init()]);
+  await engine.localOps(A, [link(D)]);
+  await settle(engine);
+  expect(calls).toEqual([URL_D2, URL_D]);
+  expect(sentTo(ws())).toEqual([D, A]);
+
+  // Only the refused one is asked again, and only after the wait.
+  await advance(engine, ws, CREATE_RETRY_MS - 1);
+  expect(calls.length).toBe(2);
+  await advance(engine, ws, 1);
+  expect(calls).toEqual([URL_D2, URL_D, URL_D2]);
+  await engine.stop();
+});
+
+test.each([429, "network"] as const)(
+  "a %s answer ends the round: the next list would fare no better",
+  async (failure) => {
+    fakeTimers();
+    const f = fakeFetch();
+    f.respond(failure);
+    const { engine, ws } = await startEngine({ docs: twoNewLists(), fetch: f.fetch });
+    await settle(engine);
+    expect(f.calls).toEqual([URL_D2]);
+    f.respond(201);
+    await advance(engine, ws, CREATE_RETRY_MS);
+    expect(f.calls).toEqual([URL_D2, URL_D2, URL_D]);
+    await engine.stop();
+  },
+);
