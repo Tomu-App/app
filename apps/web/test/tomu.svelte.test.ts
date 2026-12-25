@@ -1098,6 +1098,24 @@ test("purgeDue leaves lists whose time has not come", async () => {
   await t.stop();
 });
 
+test("a list restored while a purge run is on its way is kept", async () => {
+  const clock = fakeClock(10);
+  const opts = offlineOpts({ now: clock.now });
+  const first = id22("firstbin");
+  const own = id22("ownbin");
+  await seedBinned(opts, first, "link", 20);
+  await seedBinned(opts, own, "own", 21);
+  const t = await startTomu(opts);
+  clock.advance(20);
+  const run = t.purgeDue();
+  await t.restoreList(own);
+  await run;
+  expect(t.docStatus(first)).toBe("removed");
+  expect(t.lists.map((l) => l.id)).toEqual([own]);
+  expect(await outboxOf(opts.dbName!, {})).toEqual([]);
+  await t.stop();
+});
+
 test("one failing purge does not stop the others or the start", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const opts = offlineOpts({ now: () => 10 });

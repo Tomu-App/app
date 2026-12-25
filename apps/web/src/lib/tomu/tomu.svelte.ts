@@ -357,6 +357,9 @@ export class Tomu {
     const due = this.#bin.filter((l) => l.binUntil! <= now).map((l) => l.id);
     for (const id of due) {
       try {
+        // Asked again for each: the list may have been restored (or purged) while the run was busy with others.
+        const until = this.#eng().docs.get(id)?.binUntil;
+        if (until === undefined || until > now) continue;
         await this.purgeList(id);
       } catch (err) {
         console.warn(`purging list ${id} failed`, err);
