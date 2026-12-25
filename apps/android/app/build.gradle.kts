@@ -47,6 +47,12 @@ android {
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
+        // The release build with the debug key and an id of its own, to measure the start on a device (README).
+        create("perf") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".perf"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

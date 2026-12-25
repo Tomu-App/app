@@ -30,6 +30,7 @@ Run these in `apps/android` (PowerShell: `.\gradlew`):
 ./gradlew installDebug                  # install on a device or emulator
 ./gradlew :app:connectedDebugAndroidTest   # smoke test, see below
 ./gradlew checkReleasePackageNames     # builds with R8 and fails if it moved classes to another package
+./gradlew installPerf                  # the release build with the debug key, to measure speed
 ```
 
 The unit tests of `core` read the shared test vectors in [`protocol/vectors`](../../protocol/README.md).
@@ -56,6 +57,26 @@ adb reverse tcp:3000 tcp:3000
 `app/src/androidTest` checks what unit tests on a computer cannot: storage, encryption, text functions and the connection to the server on a real Android. Run it on Android 10 (an API 29 emulator is enough) and on a current version, above all after changes to these parts or to dependencies.
 
 It needs a network connection, because one test calls `https://api.tomu.foo/api/health`. It creates nothing on the server. Gradle uninstalls the debug app afterwards, together with its data.
+
+## Speed
+
+The overview has to show its lists within 1 second of a cold start, on a mid-range phone, in a release build. The build type `perf` is that build, signed with the debug key and installed next to the others as `foo.tomu.perf`. It talks to the real server.
+
+To measure, run `./gradlew installPerf`, create a few lists, then repeat three times:
+
+```sh
+adb shell am force-stop foo.tomu.perf
+adb shell am start -W -n foo.tomu.perf/foo.tomu.MainActivity
+adb logcat -d -s ActivityTaskManager   # the last "Fully drawn" line
+```
+
+`Fully drawn` is the time until the overview has its lists.
+
+| Date | Device | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | --- | --- |
+| 2026-12-25 | Emulator, API 29 x86_64, 5 empty lists, offline | 269 ms | 236 ms | 242 ms |
+
+The runs on a phone are still open. An emulator on a computer is much faster than a mid-range phone, so these numbers do not show that the target is met.
 
 ## CI and releases
 
