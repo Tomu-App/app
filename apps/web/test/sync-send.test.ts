@@ -603,3 +603,32 @@ test("a doc removed during its POST stays removed when the answer arrives", asyn
   expect(f.calls).toEqual([URL_D, `POST http://example.test/api/docs/${D2}`]);
   expect(subs(ws()).map((m) => m.docs)).toEqual([[{ doc: D2, since: 0 }]]);
 });
+
+// stop() lands while a later list is saved: the loop ends by itself, with a refused list behind it.
+test("no retry is armed once the engine is stopped", async () => {
+  fakeTimers();
+  // The store lists `D2` first.
+  const docs = [D2, D].map((id) => ({ ...listDoc(id, "own", K), created: false }));
+  const f = fakeFetch();
+  const answer = f.hold();
+  const { engine, store, ws } = await startEngine({ docs, fetch: f.fetch, autoOpen: false });
+  const commit = store.commit.bind(store);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let saving = false;
+  vi.spyOn(store, "commit").mockImplementation(async (change) => {
+    if (change.putDocs?.[0]?.id === D) {
+      saving = true;
+      await held;
+    }
+    return commit(change);
+  });
+  answer(400);
+  ws().open();
+  await settle(engine);
+  expect(saving).toBe(true);
+  await engine.stop();
+  release();
+  await settle(engine);
+  expect(vi.getTimerCount()).toBe(0);
+});

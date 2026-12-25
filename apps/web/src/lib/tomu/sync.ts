@@ -774,8 +774,8 @@ export class SyncEngine {
     } finally {
       this.creating = false;
     }
-    // Only now: a timer that fires while the run is still busy does nothing.
-    if (failed) this.scheduleCreateRetry();
+    // Only now: a timer that fires while the run is still busy does nothing. None after stop().
+    if (failed && this.started) this.scheduleCreateRetry();
   }
 
   private scheduleCreateRetry(): void {
