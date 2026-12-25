@@ -40,8 +40,8 @@ fun BarIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
 
 /** A primary action: solid ink. */
 @Composable
-fun SolidButton(text: String, onClick: () -> Unit, enabled: Boolean = true) =
-    TextAction(text, onClick, enabled, TomuTheme.colors.ink, TomuTheme.colors.sheet, TomuTheme.colors.ink)
+fun SolidButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    TextAction(text, onClick, enabled, TomuTheme.colors.ink, TomuTheme.colors.sheet, TomuTheme.colors.ink, modifier)
 
 /** Cancel and other secondary actions: the same border without the fill. `color` is that of text and border. */
 @Composable

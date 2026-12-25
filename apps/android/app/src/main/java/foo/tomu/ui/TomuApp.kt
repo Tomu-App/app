@@ -27,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import foo.tomu.LinkInbox
@@ -103,11 +102,13 @@ fun TomuApp(
     val client = started?.client
     if (client != null) {
         val state by client.state.collectAsState()
-        // Who follows a link sees its list before anything else.
-        if (!state.onboarded && !nav.viaShare) {
-            TomuTheme(largeView = state.largeView) { Onboarding() }
+        val ui = remember(client, nav) { Ui(client, nav, pending, binUndo, scope) }
+        // Who follows a link sees its list before anything else. A link that still waits counts too: it has not
+        // reached the navigation yet in the first frame.
+        if (!state.onboarded && !nav.viaShare && link == null) {
+            TomuTheme(largeView = state.largeView) { Onboarding(state, ui, rememberOffline(state.status)) }
         } else {
-            Shell(remember(client, nav) { Ui(client, nav, pending, binUndo, scope) }, opening = link != null)
+            Shell(ui, opening = link != null)
         }
     } else {
         TomuTheme {
@@ -119,15 +120,6 @@ fun TomuApp(
                 }
             }
         }
-    }
-}
-
-/** The first start. A placeholder until the screen is built. */
-@Composable
-private fun Onboarding() {
-    Column(Modifier.fillMaxSize().testTag("onboarding")) {
-        Board()
-        Sheet(offline = false) {}
     }
 }
 

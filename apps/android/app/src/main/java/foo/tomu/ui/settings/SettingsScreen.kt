@@ -168,7 +168,7 @@ private fun remove(target: Target, ui: Ui) = ui.run {
 }
 
 @Composable
-private fun Section(@StringRes heading: Int, content: @Composable () -> Unit) {
+internal fun Section(@StringRes heading: Int, content: @Composable () -> Unit) {
     HorizontalDivider(thickness = 3.dp, color = TomuTheme.colors.ink)
     Column(Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
         Text(
@@ -182,7 +182,7 @@ private fun Section(@StringRes heading: Int, content: @Composable () -> Unit) {
 
 /** Said below what was just done. */
 @Composable
-private fun Status(text: String) {
+internal fun Status(text: String) {
     Text(
         text,
         Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -225,7 +225,7 @@ private fun Name(state: TomuState, ui: Ui) {
 
 /** A switch as DESIGN.md draws it: the knob's side says whether it is on, not the colour alone. */
 @Composable
-private fun LargeView(on: Boolean, ui: Ui) {
+internal fun LargeView(on: Boolean, ui: Ui) {
     val colors = TomuTheme.colors
     val knob by animateDpAsState(if (on) 33.dp else 7.dp)
     Row(
@@ -268,7 +268,7 @@ private fun Wastebin(state: TomuState, ui: Ui) {
 
 // The names of the languages are the same in both.
 @Composable
-private fun Language() {
+internal fun Language() {
     val current = currentLanguage(LocalContext.current)
     Column(Modifier.selectableGroup()) {
         for ((tag, name) in listOf("de" to "Deutsch", "en" to "English")) {
@@ -300,7 +300,7 @@ private fun Option(text: String, selected: Boolean, onSelect: () -> Unit) {
 }
 
 @Composable
-private fun Link(text: String, onClick: () -> Unit) {
+internal fun Link(text: String, onClick: () -> Unit) {
     Text(
         text,
         Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 54.dp).wrapContentHeight(),
