@@ -292,9 +292,12 @@ class SyncIntegrationTest {
     }
 
     private class Closes : SocketListener {
+        val opens = AtomicInteger()
         val count = AtomicInteger()
 
-        override fun onOpen() = Unit
+        override fun onOpen() {
+            opens.incrementAndGet()
+        }
 
         override fun onMessage(text: String) = Unit
 
@@ -332,6 +335,8 @@ class SyncIntegrationTest {
             OkHttpTransport().connect("ws://127.0.0.1:${raw.localPort}", closes)
             waitFor(3_000) { closes.count.get() > 0 }
             delay(200)
+            // Opened before it was closed: a handshake that failed would be reported as a close too.
+            assertEquals(1, closes.opens.get())
             assertEquals(1, closes.count.get())
         }
     }
@@ -347,6 +352,7 @@ class SyncIntegrationTest {
             socket.close()
             // Well before OkHttp's own read timeout of 10 s.
             waitFor(2_000) { closes.count.get() == 1 }
+            assertEquals(0, closes.opens.get())
         }
     }
 }
