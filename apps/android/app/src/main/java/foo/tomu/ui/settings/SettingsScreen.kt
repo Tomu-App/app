@@ -97,7 +97,7 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
         Section(R.string.settings_name_heading) { Name(state, ui) }
         Section(R.string.settings_large_heading) { LargeView(state.largeView, ui) }
         Section(R.string.settings_delete_buttons_heading) {
-            Switch(R.string.settings_delete_buttons_label, state.deleteText) { ui.run { setDeleteText(it) } }
+            DeleteText(state.deleteText, ui)
         }
         Section(R.string.settings_bin_heading) { Wastebin(state, ui) }
         Section(R.string.labels_heading) {
@@ -231,6 +231,10 @@ private fun Name(state: TomuState, ui: Ui) {
 @Composable
 internal fun LargeView(on: Boolean, ui: Ui) =
     Switch(R.string.settings_large_label, on) { ui.run { setLargeView(it) } }
+
+@Composable
+internal fun DeleteText(on: Boolean, ui: Ui) =
+    Switch(R.string.settings_delete_buttons_label, on) { ui.run { setDeleteText(it) } }
 
 /** A switch as DESIGN.md draws it: the knob's side says whether it is on, not the colour alone. */
 @Composable

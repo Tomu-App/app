@@ -1,16 +1,21 @@
 // apps/web/src/lib/app/components/Onboarding.svelte, without the install step.
 package foo.tomu.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,16 +27,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -49,6 +58,7 @@ import foo.tomu.ui.components.Sheet
 import foo.tomu.ui.components.SheetBody
 import foo.tomu.ui.components.SolidButton
 import foo.tomu.ui.components.TitleField
+import foo.tomu.ui.settings.DeleteText
 import foo.tomu.ui.settings.LargeView
 import foo.tomu.ui.settings.Language
 import foo.tomu.ui.settings.Link
@@ -56,9 +66,9 @@ import foo.tomu.ui.settings.Section
 import foo.tomu.ui.settings.Status
 import foo.tomu.ui.theme.TomuTheme
 
-private const val STEPS = 3
+private const val STEPS = 4
 
-/** The first start: language, name, large view. It goes away once the client is onboarded. */
+/** The first start: language, name, large view, delete buttons. It goes away once the client is onboarded. */
 @Composable
 fun Onboarding(state: TomuState, ui: Ui, offline: Boolean) {
     // Saved: switching the language recreates the activity.
@@ -128,7 +138,11 @@ fun Onboarding(state: TomuState, ui: Ui, offline: Boolean) {
                         )
                         if (nameEmpty) Status(stringResource(R.string.settings_name_empty))
                     }
-                    else -> Section(R.string.settings_large_heading) { LargeView(state.largeView, ui) }
+                    3 -> Section(R.string.settings_large_heading) { LargeView(state.largeView, ui) }
+                    else -> Section(R.string.settings_delete_buttons_heading) {
+                        DeleteExamples()
+                        DeleteText(state.deleteText, ui)
+                    }
                 }
                 if (failed) Status(stringResource(R.string.save_failed))
                 if (step == STEPS) Privacy(ui)
@@ -153,6 +167,29 @@ fun Onboarding(state: TomuState, ui: Ui, offline: Boolean) {
                 }
                 Hint(stringResource(R.string.onboarding_later))
             }
+        }
+    }
+}
+
+/** The two choices side by side, the icon and the text. Only a picture: nothing to tap or read out. */
+@Composable
+private fun DeleteExamples() {
+    val red = TomuTheme.colors.danger
+    FlowRow(
+        Modifier.padding(bottom = 8.dp).clearAndSetSemantics { testTag = "deleteExamples" },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        val frame = Modifier.border(3.dp, red, RoundedCornerShape(6.dp))
+        Box(frame.size(54.dp), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(26.dp), tint = red)
+        }
+        Box(
+            frame.heightIn(min = 54.dp).padding(horizontal = 22.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.item_delete), color = red, style = TomuTheme.type.button)
         }
     }
 }

@@ -429,6 +429,10 @@ class AccessibilityTest(private val dark: Boolean) {
 
         rule.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("Sam")
         tap(R.string.onboarding_next)
+        harness.await { exists(string(R.string.onboarding_step, 3, 4)) }
+        check()
+
+        tap(R.string.onboarding_next)
         harness.await { exists(string(R.string.onboarding_done)) }
         check()
     }

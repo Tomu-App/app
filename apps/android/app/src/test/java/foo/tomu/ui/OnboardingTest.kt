@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -98,10 +99,10 @@ class OnboardingTest {
     private fun onboarding() = rule.onAllNodes(hasTestTag("onboarding")).fetchSemanticsNodes().isNotEmpty()
 
     private fun assertStep(step: Int) {
-        rule.onNodeWithText(string(R.string.onboarding_step, step, 3)).assertExists()
+        rule.onNodeWithText(string(R.string.onboarding_step, step, 4)).assertExists()
     }
 
-    private fun awaitStep(step: Int) = await { exists(string(R.string.onboarding_step, step, 3)) }
+    private fun awaitStep(step: Int) = await { exists(string(R.string.onboarding_step, step, 4)) }
 
     private fun toNameStep() {
         tap(R.string.onboarding_next)
@@ -113,10 +114,12 @@ class OnboardingTest {
         type("Sam")
         tap(R.string.onboarding_next)
         awaitStep(3)
+        tap(R.string.onboarding_next)
+        assertStep(4)
     }
 
     @Test
-    fun `three steps language name large view`() {
+    fun `four steps language name large view delete buttons`() {
         rule.onNodeWithText(string(R.string.onboarding_welcome)).assertExists()
         rule.onNodeWithText(string(R.string.onboarding_later)).assertExists()
         assertStep(1)
@@ -138,9 +141,22 @@ class OnboardingTest {
         await { tomu.state.value.largeView }
         rule.waitForIdle()
         rule.onNode(isToggleable()).assertIsOn()
+
+        tap(R.string.onboarding_next)
+        assertStep(4)
+        rule.onNodeWithText(string(R.string.settings_delete_buttons_heading)).assertExists()
+        rule.onNodeWithTag("deleteExamples").assertExists()
+        // Icons unless asked otherwise, and the answer applies at once.
+        rule.onNodeWithText(string(R.string.settings_delete_buttons_label)).assertExists()
+        rule.onNode(isToggleable()).assertIsOff().performScrollTo().performClick()
+        await { tomu.state.value.deleteText }
+        rule.waitForIdle()
+        rule.onNode(isToggleable()).assertIsOn()
         button(R.string.onboarding_next).assertDoesNotExist()
 
         // Back keeps what was saved.
+        tap(R.string.onboarding_back)
+        assertStep(3)
         tap(R.string.onboarding_back)
         assertStep(2)
         rule.onNode(hasSetTextAction() and hasText("Sam")).assertExists()
@@ -199,10 +215,11 @@ class OnboardingTest {
         awaitStep(3)
         rule.onNodeWithText(string(R.string.save_failed)).assertDoesNotExist()
 
+        tap(R.string.onboarding_next)
         store.failNextCommit = true
         tap(R.string.onboarding_done)
         await { exists(string(R.string.save_failed)) }
-        assertStep(3)
+        assertStep(4)
         assertFalse(tomu.state.value.onboarded)
 
         // Another step starts without the note.
@@ -218,6 +235,9 @@ class OnboardingTest {
         type("Sam")
         tap(R.string.onboarding_next)
         awaitStep(3)
+        button(R.string.settings_privacy).assertDoesNotExist()
+        tap(R.string.onboarding_next)
+        assertStep(4)
 
         rule.onNodeWithText(string(R.string.onboarding_privacy)).assertExists()
         tap(R.string.settings_privacy)
