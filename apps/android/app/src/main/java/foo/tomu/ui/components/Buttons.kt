@@ -45,8 +45,12 @@ fun SolidButton(text: String, onClick: () -> Unit, enabled: Boolean = true) =
 
 /** Cancel and other secondary actions: the same border without the fill. `color` is that of text and border. */
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, color: Color = TomuTheme.colors.ink) =
-    TextAction(text, onClick, true, Color.Transparent, color, color)
+fun GhostButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = TomuTheme.colors.ink,
+) = TextAction(text, onClick, true, Color.Transparent, color, color, modifier)
 
 @Composable
 private fun TextAction(
@@ -56,10 +60,11 @@ private fun TextAction(
     fill: Color,
     content: Color,
     line: Color,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick,
-        Modifier.alpha(if (enabled) 1f else 0.45f).semantics { role = Role.Button },
+        modifier.alpha(if (enabled) 1f else 0.45f).semantics { role = Role.Button },
         enabled = enabled,
         shape = RoundedCornerShape(6.dp),
         color = fill,

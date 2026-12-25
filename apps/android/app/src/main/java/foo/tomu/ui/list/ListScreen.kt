@@ -1,0 +1,451 @@
+// apps/web/src/routes/list/[id]/+page.svelte.
+package foo.tomu.ui.list
+
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import foo.tomu.R
+import foo.tomu.core.LabelInfo
+import foo.tomu.core.ListInfo
+import foo.tomu.core.Tomu
+import foo.tomu.core.TomuState
+import foo.tomu.core.merge.ListItem
+import foo.tomu.core.merge.ListView
+import foo.tomu.core.sync.DocStatus
+import foo.tomu.model.FreshItems
+import foo.tomu.ui.Screen
+import foo.tomu.ui.Ui
+import foo.tomu.ui.components.BarIcon
+import foo.tomu.ui.components.Board
+import foo.tomu.ui.components.GhostButton
+import foo.tomu.ui.components.LabelTag
+import foo.tomu.ui.components.LocalOffline
+import foo.tomu.ui.components.OfflineMark
+import foo.tomu.ui.components.Sheet
+import foo.tomu.ui.theme.TomuTheme
+import kotlinx.coroutines.delay
+
+/** How long an entry from elsewhere is marked new. */
+private const val FRESH_MS = 10_000L
+
+private const val MOVE_MS = 150
+private const val TEAR_MS = 450
+
+/** The web's `cubicIn`. */
+private val CubicIn = Easing { it * it * it }
+
+/** Three entry rows: with less room below it, the header scrolls with the entries. */
+private val MIN_ENTRY_ROOM = 168.dp
+
+/** The ticked entries on their way out. `progress` runs from 0 to 1. */
+private class Tear(val ids: Set<String>) {
+    val progress = Animatable(0f)
+}
+
+/** One list. The caller keys it by `id`. */
+@Composable
+fun ListScreen(id: String, state: TomuState, ui: Ui) {
+    val view = state.views[id]
+    val status = state.docStatus[id] ?: DocStatus.MISSING
+    val info = state.lists.find { it.id == id } ?: state.bin.find { it.id == id }
+    // A binned list is only looked at: it can be restored, nothing else.
+    val binned = info?.binUntil != null
+
+    // A list deleted or removed elsewhere takes its waiting undo with it.
+    LaunchedEffect(status) {
+        if (status == DocStatus.GONE || status == DocStatus.REMOVED) ui.pending.drop(id)
+    }
+
+    val title = view?.title ?: stringResource(R.string.menu_title)
+
+    Column(Modifier.fillMaxSize().semantics { paneTitle = title }) {
+        Board(
+            start = { BarIcon(R.drawable.ic_back, stringResource(R.string.back_to_lists)) { ui.nav.back() } },
+            end = {
+                OfflineMark()
+                if (info != null && !binned) {
+                    BarIcon(R.drawable.ic_share, stringResource(R.string.menu_share)) {
+                        ui.nav.open(Screen.ListShare(id))
+                    }
+                    // The list menu is not built yet.
+                    BarIcon(R.drawable.ic_menu, stringResource(R.string.menu_open)) {}
+                }
+            },
+        )
+        Sheet(LocalOffline.current) {
+            if (view != null && info != null) {
+                val labels = state.labels.filter { it.id in info.labelIds }
+                Content(info, view, labels, ui)
+            } else {
+                Missing(status, ui)
+            }
+        }
+    }
+}
+
+/** Instead of a list that is not here: it is still loading, or it is gone. */
+@Composable
+private fun ColumnScope.Missing(status: DocStatus, ui: Ui) {
+    val loading = status == DocStatus.LOADING
+    val note = when {
+        loading && LocalOffline.current -> R.string.list_waiting_offline
+        loading -> R.string.list_loading
+        status == DocStatus.GONE -> R.string.list_gone
+        status == DocStatus.REMOVED -> R.string.list_removed
+        else -> R.string.list_missing
+    }
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+            .padding(horizontal = 18.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(32.dp),
+    ) {
+        Text(stringResource(note), style = TomuTheme.type.item)
+        if (!loading) GhostButton(stringResource(R.string.back_to_lists), { ui.nav.home() })
+    }
+}
+
+/** The list itself: header, entries and, unless it is binned, the add field below them. */
+@Composable
+private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<LabelInfo>, ui: Ui) {
+    val id = info.id
+    val binned = info.binUntil != null
+
+    // One marker per opened list. It tells nobody when its marks change: `marksChanged` asks again.
+    val fresh = remember { FreshItems(FRESH_MS, SystemClock::uptimeMillis) }
+    var marksChanged by remember { mutableIntStateOf(0) }
+    val marked = remember(view, marksChanged) {
+        val ids = view.items.map { it.id }
+        fresh.see(ids)
+        ids.filterTo(HashSet()) { fresh.isFresh(it) }
+    }
+    for (itemId in marked) {
+        key(itemId) {
+            LaunchedEffect(Unit) {
+                delay(FRESH_MS)
+                marksChanged++
+            }
+        }
+    }
+
+    // Entries waiting for their undo window are not shown, except while they tear off.
+    val hidden by ui.pending.hidden.collectAsState()
+    val gone = hidden[id].orEmpty()
+    var tear by remember { mutableStateOf<Tear?>(null) }
+    tear?.let { running ->
+        LaunchedEffect(running) {
+            running.progress.animateTo(1f, tween(TEAR_MS, easing = CubicIn))
+            tear = null
+        }
+    }
+    val torn = tear?.ids.orEmpty()
+    val open = view.items.filter { !it.checked && it.id !in gone }
+    val done = view.items.filter { it.checked && (it.id !in gone || it.id in torn) }
+    val doneLeft = done.count { it.id !in gone }
+    // Undo puts an entry back where it was, also in the middle of the animation.
+    fun leaving(tornOff: Boolean): Modifier {
+        val running = tear
+        return if (running == null || !tornOff) {
+            Modifier
+        } else {
+            Modifier.graphicsLayer {
+                val t = running.progress.value
+                translationY = t * 45.dp.toPx()
+                rotationZ = t * 3f
+                alpha = 1f - t
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
+        }
+    }
+
+    fun tearOff() {
+        val ids = done.map { it.id }.filter { it !in gone }
+        if (ids.isEmpty()) return
+        tear = Tear(ids.toSet())
+        tearOffLater(ui, id, ids)
+    }
+
+    val listState = rememberLazyListState()
+    // A lazy list follows its first visible row by key. When that row is ticked or unticked and moves away, the
+    // scroll position has to stay.
+    val before = remember { arrayOf(view) }
+    SideEffect {
+        val first = listState.layoutInfo.visibleItemsInfo
+            .firstOrNull { it.index == listState.firstVisibleItemIndex }?.key
+        val was = before[0].items.find { it.id == first }?.checked
+        val now = view.items.find { it.id == first }?.checked
+        if (was != null && now != null && was != now) {
+            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        }
+        before[0] = view
+    }
+
+    val row: @Composable LazyItemScope.(ListItem) -> Unit = { item ->
+        Box(Modifier.animateItem(null, tween(MOVE_MS), null).then(leaving(item.id in gone))) {
+            ItemRow(
+                item,
+                fresh = item.id in marked,
+                onToggle = { ui.run { setChecked(id, item.id, !item.checked) } },
+                onEdit = {},
+                dragHandle = Modifier,
+                enabled = !binned,
+            )
+        }
+    }
+
+    BoxWithConstraints(
+        Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+    ) {
+        // A long draft takes at most this much; further it scrolls inside the field.
+        val fieldHeight = (maxHeight * 0.4f).coerceIn(88.dp, 180.dp)
+        Column(Modifier.fillMaxSize()) {
+            UnderHeader(
+                Modifier.weight(1f),
+                header = { Header(view.title, open.size, labels, binned) { ui.run { restoreList(id) } } },
+            ) { header ->
+                LazyColumn(Modifier.fillMaxSize(), listState, PaddingValues(bottom = 12.dp)) {
+                    // Always there, so that the first entry is not the row the list holds on to at the top.
+                    item(key = "top") { if (header != null) header() else Spacer(Modifier.height(8.dp)) }
+                    items(open, key = { it.id }) { row(it) }
+                    if (done.isNotEmpty()) {
+                        item(key = "tear") {
+                            Box(Modifier.animateItem(null, tween(MOVE_MS), null).then(leaving(doneLeft == 0))) {
+                                TearLine(done.size)
+                            }
+                        }
+                        items(done, key = { it.id }) { row(it) }
+                    }
+                    if (doneLeft > 0 && !binned) {
+                        item(key = "tearOff") {
+                            GhostButton(
+                                stringResource(R.string.tear_off),
+                                ::tearOff,
+                                modifier = Modifier
+                                    .animateItem(null, tween(MOVE_MS), null)
+                                    .fillMaxWidth()
+                                    .padding(start = 18.dp, end = 18.dp, top = 16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            if (!binned) {
+                AddField(id, ui, fieldHeight) { added ->
+                    fresh.own(listOf(added))
+                    marksChanged++
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Deletes the ticked entries once the undo window has passed. Only what is still ticked then goes: an entry that
+ * someone unticked in the meantime stays. Outlives the screen, so it takes nothing from it.
+ */
+private fun tearOffLater(ui: Ui, listId: String, ids: List<String>) {
+    val tomu: Tomu = ui.tomu
+    ui.pending.schedule(listId, ids) { waiting ->
+        for (itemId in waiting) {
+            val items = tomu.state.value.views[listId]?.items.orEmpty()
+            if (items.any { it.id == itemId && it.checked }) tomu.deleteItem(listId, itemId)
+        }
+    }
+}
+
+/**
+ * `header` above `entries`, where it stays put. In a window too short for that (large view, large font) `entries`
+ * gets the header instead and scrolls it along.
+ */
+@Composable
+private fun UnderHeader(
+    modifier: Modifier,
+    header: @Composable () -> Unit,
+    entries: @Composable (header: (@Composable () -> Unit)?) -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        // Measured only, never placed.
+        val height = subcompose("measure") { Box(Modifier.clearAndSetSemantics {}) { header() } }
+            .first()
+            .measure(Constraints(maxWidth = constraints.maxWidth))
+            .height
+        val scrolls = constraints.maxHeight - height < MIN_ENTRY_ROOM.roundToPx()
+        val body = subcompose("body") {
+            Column(Modifier.fillMaxSize()) {
+                if (!scrolls) header()
+                Box(Modifier.weight(1f)) { entries(header.takeIf { scrolls }) }
+            }
+        }.first().measure(constraints)
+        layout(body.width, body.height) { body.place(0, 0) }
+    }
+}
+
+/** Labels, title and open count, closed by the rule. */
+@Composable
+private fun Header(title: String, count: Int, labels: List<LabelInfo>, binned: Boolean, onRestore: () -> Unit) {
+    val colors = TomuTheme.colors
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp)) {
+        if (binned) {
+            FlowRow(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .border(3.dp, colors.ink, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.list_binned), style = TomuTheme.type.button)
+                GhostButton(stringResource(R.string.bin_restore), onRestore)
+            }
+        }
+        if (labels.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                labels.forEach { LabelTag(it, plain = true) }
+            }
+        }
+        TitleAndCount(title, count)
+        HorizontalDivider(Modifier.padding(top = 12.dp), thickness = 4.dp, color = colors.ink)
+    }
+}
+
+/** Title at the left, the count of open entries at the right; where that would squeeze the title, the count goes above. */
+@Composable
+private fun TitleAndCount(title: String, count: Int) {
+    val number = count.toString()
+    val label = stringResource(R.string.open_label)
+    // The box of each line is as high as its line height, so "open" follows the figures closely.
+    val countStyle = TomuTheme.type.count.copy(
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
+    val labelStyle = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // The web's 10rem for the title, in relation to the type, which grows with the system font size.
+        val narrow = with(LocalDensity.current) {
+            val column = maxOf(
+                measurer.measure(number, countStyle).size.width,
+                measurer.measure(label, labelStyle).size.width,
+            )
+            maxWidth - column.toDp() - 16.dp < 18.sp.toDp() * 10
+        }
+        val name = @Composable { modifier: Modifier ->
+            Text(
+                title,
+                modifier.semantics { heading() },
+                style = TomuTheme.type.title.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
+            )
+        }
+        val open = @Composable { modifier: Modifier, align: Alignment.Horizontal ->
+            Column(modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = align) {
+                Text(number, color = TomuTheme.colors.open, style = countStyle)
+                Text(label, color = TomuTheme.colors.open, style = labelStyle)
+            }
+        }
+        if (narrow) {
+            Column {
+                open(Modifier, Alignment.Start)
+                name(Modifier)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                name(Modifier.weight(1f).align(Alignment.Bottom))
+                // A long title grows downwards; the count stays at the top, in view.
+                open(Modifier.align(if (title.length > 24) Alignment.Top else Alignment.Bottom), Alignment.End)
+            }
+        }
+    }
+}
+
+/** The perforation between open and ticked entries, with how many are done set into it at the right. */
+@Composable
+private fun TearLine(done: Int) {
+    val colors = TomuTheme.colors
+    Box(
+        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val width = 3.dp.toPx()
+            drawLine(
+                colors.perf,
+                Offset(0f, center.y),
+                Offset(size.width, center.y),
+                width,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * width, 2 * width)),
+            )
+        }
+        Text(
+            stringResource(R.string.done_count, done),
+            Modifier.padding(end = 18.dp).background(colors.sheet).padding(horizontal = 8.dp),
+            color = colors.inkSoft,
+            style = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold),
+        )
+    }
+}

@@ -5,10 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -33,6 +36,7 @@ import foo.tomu.ui.components.Board
 import foo.tomu.ui.components.LocalOffline
 import foo.tomu.ui.components.Sheet
 import foo.tomu.ui.components.UndoBar
+import foo.tomu.ui.list.ListScreen
 import foo.tomu.ui.overview.OverviewScreen
 import foo.tomu.ui.theme.TomuTheme
 import kotlinx.coroutines.CoroutineScope
@@ -89,11 +93,15 @@ fun Shell(ui: Ui) {
         CompositionLocalProvider(LocalOffline provides rememberOffline(state.status)) {
             BackHandler(enabled = ui.nav.canGoBack) { ui.nav.back() }
             Column(Modifier.fillMaxSize().background(TomuTheme.colors.sheet)) {
-                // The bar below takes the navigation bar's space, the screen must not leave it free a second time.
-                val above = if (barShown) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier
+                // The bar below takes the space of the navigation bar and the keyboard, the screen must not leave it
+                // free a second time.
+                val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                val above = if (barShown) Modifier.consumeWindowInsets(bottom) else Modifier
                 Box(Modifier.weight(1f).then(above)) {
-                    when (ui.nav.current) {
+                    when (val screen = ui.nav.current) {
                         Screen.Overview -> OverviewScreen(ui, state, overviewScroll)
+                        // Keyed: another list starts with its own draft, marks and scroll position.
+                        is Screen.ListDetail -> key(screen.id) { ListScreen(screen.id, state, ui) }
                         // The screens that do not exist yet.
                         else -> Column(Modifier.fillMaxSize()) {
                             Board()

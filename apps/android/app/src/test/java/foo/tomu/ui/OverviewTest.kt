@@ -91,9 +91,10 @@ class OverviewTest {
         rule.waitForIdle()
 
         assertEquals(Screen.ListDetail(id), harness.ui.nav.current)
-        rule.onNodeWithText("Shopping").assertDoesNotExist()
+        newListButton().assertDoesNotExist()
         rule.runOnUiThread { harness.ui.nav.back() }
         rule.onNodeWithText("Shopping").assertExists()
+        newListButton().assertExists()
     }
 
     @Test

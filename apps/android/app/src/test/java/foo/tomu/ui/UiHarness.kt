@@ -12,10 +12,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
-/** The shell on a client of its own: nothing stored, never connected. */
-class UiHarness(private val rule: ComposeContentTestRule) {
+/** The shell on a client of its own: nothing stored unless the test says so, never connected. */
+class UiHarness(private val rule: ComposeContentTestRule, store: MemoryStore = MemoryStore()) {
     private val scope = MainScope()
-    val tomu: Tomu = runBlocking { Tomu.start(MemoryStore(), FakeTransport(), "https://api.test") }
+    val tomu: Tomu = runBlocking { Tomu.start(store, FakeTransport(), "https://api.test") }
     val ui = Ui(tomu, Navigator(), PendingDeletes(scope), BinUndo(scope) { tomu.restoreList(it) }, scope)
 
     fun show(screen: Screen, largeView: Boolean = false) {
