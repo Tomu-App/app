@@ -61,6 +61,8 @@ data class Settings(
     val clientId: String,
     val displayName: String = "",
     val largeView: Boolean = false,
+    /** Delete buttons show their text instead of an icon. */
+    val deleteText: Boolean = false,
     /** How many days a deleted list stays in the local bin; 0 = bin off. */
     val binDays: Int = 0,
     val clockLast: Long = 0,
@@ -74,6 +76,7 @@ data class Settings(
     fun patched(patch: SettingsPatch): Settings = copy(
         displayName = patch.displayName ?: displayName,
         largeView = patch.largeView ?: largeView,
+        deleteText = patch.deleteText ?: deleteText,
         binDays = patch.binDays ?: binDays,
         clockLast = patch.clockLast ?: clockLast,
         onboarded = patch.onboarded ?: onboarded,
@@ -84,6 +87,7 @@ data class Settings(
 data class SettingsPatch(
     val displayName: String? = null,
     val largeView: Boolean? = null,
+    val deleteText: Boolean? = null,
     val binDays: Int? = null,
     val clockLast: Long? = null,
     val onboarded: Boolean? = null,
@@ -140,6 +144,7 @@ private fun merge(a: SettingsPatch?, b: SettingsPatch?): SettingsPatch? {
     return SettingsPatch(
         displayName = b.displayName ?: a.displayName,
         largeView = b.largeView ?: a.largeView,
+        deleteText = b.deleteText ?: a.deleteText,
         binDays = b.binDays ?: a.binDays,
         clockLast = b.clockLast ?: a.clockLast,
         onboarded = b.onboarded ?: a.onboarded,

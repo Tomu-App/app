@@ -128,7 +128,8 @@ class Tomu private constructor(
 
     private val flow = MutableStateFlow(
         TomuState(
-            status, settings.displayName, settings.largeView, settings.binDays, settings.onboarded,
+            status, settings.displayName, settings.largeView, settings.deleteText, settings.binDays,
+            settings.onboarded,
             emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(),
         ),
     )
@@ -536,6 +537,22 @@ class Tomu private constructor(
         }
     }
 
+    suspend fun setDeleteText(on: Boolean) = change {
+        val before = settings.deleteText
+        // Flip at once, like `setLargeView`.
+        settings = settings.copy(deleteText = on)
+        publish()
+        try {
+            engine.commitLocal(Change(settings = SettingsPatch(deleteText = on)))
+        } catch (e: Exception) {
+            if (settings.deleteText == on) {
+                settings = settings.copy(deleteText = before)
+                publish()
+            }
+            throw e
+        }
+    }
+
     suspend fun setBinDays(days: Int) {
         require(days == 0 || days == 7 || days == 30) { "binDays must be 0, 7 or 30" }
         change {
@@ -776,6 +793,7 @@ class Tomu private constructor(
             status = status,
             displayName = settings.displayName,
             largeView = settings.largeView,
+            deleteText = settings.deleteText,
             binDays = settings.binDays,
             onboarded = settings.onboarded,
             lists = ranked.sortedBy { it.first }.map { it.second },

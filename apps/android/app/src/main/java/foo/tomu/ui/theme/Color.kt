@@ -3,7 +3,7 @@ package foo.tomu.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-/** The colours of `apps/web/DESIGN.md`. Red ([open]) marks only what is open now, never an error or a button. */
+/** The colours of `apps/web/DESIGN.md`. Red ([open]) marks only what is open now, never an error. */
 @Immutable
 data class TomuColors(
     val board: Color,
@@ -14,6 +14,8 @@ data class TomuColors(
     val ink: Color,
     val inkSoft: Color,
     val open: Color,
+    /** Buttons that delete: the one other use of red, asked for by the owner. */
+    val danger: Color,
     val perf: Color,
     val focus: Color,
 )
@@ -27,6 +29,7 @@ internal val LightColors = TomuColors(
     ink = Color(0xFF141414),
     inkSoft = Color(0xFF5C5C5C),
     open = Color(0xFFC41C17),
+    danger = Color(0xFFC41C17),
     perf = Color(0xFF8A8A8A),
     focus = Color(0xFF1D4ED8),
 )
@@ -40,6 +43,7 @@ internal val DarkColors = TomuColors(
     ink = Color(0xFFF0F0F0),
     inkSoft = Color(0xFFA9ADB8),
     open = Color(0xFFFF7A70),
+    danger = Color(0xFFFF7A70),
     perf = Color(0xFF7B7F8C),
     focus = Color(0xFF8FB4FF),
 )

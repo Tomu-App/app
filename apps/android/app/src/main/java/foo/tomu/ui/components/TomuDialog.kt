@@ -82,17 +82,28 @@ fun DialogActions(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** Asks before something that cannot be taken back. */
+/** Asks before something that cannot be taken back. The button is red where `deletes`. */
 @Composable
-fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onClose: () -> Unit) {
+fun ConfirmDialog(
+    title: String,
+    body: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onClose: () -> Unit,
+    deletes: Boolean = false,
+) {
     TomuDialog(title, TomuTheme.largeView, onClose) {
         Text(body, Modifier.padding(bottom = 14.dp), style = TomuTheme.type.button.copy(fontWeight = FontWeight.Normal))
         DialogActions {
             GhostButton(stringResource(R.string.confirm_cancel), onClose)
-            SolidButton(confirm, {
-                onConfirm()
-                onClose()
-            })
+            SolidButton(
+                confirm,
+                {
+                    onConfirm()
+                    onClose()
+                },
+                color = if (deletes) TomuTheme.colors.danger else TomuTheme.colors.ink,
+            )
         }
     }
 }

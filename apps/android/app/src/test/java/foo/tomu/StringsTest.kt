@@ -17,7 +17,7 @@ import org.w3c.dom.Element
 // Names with no web message, and the two that keep their Android wording although the web may use the name too.
 private val androidOnly = setOf(
     "app_name", "start_failed", "change_order", "move_up", "move_down", "hint_hold", "settings_version",
-    "settings_licences",
+    "settings_licences", "settings_delete_buttons_heading", "settings_delete_buttons_label",
 )
 
 // Web messages for things the app does not have: installing, the second tab and the web's drag announcements.

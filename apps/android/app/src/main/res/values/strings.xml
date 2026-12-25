@@ -150,6 +150,8 @@
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="hint_hold">Press and hold an entry to change it.</string>
+    <string name="settings_delete_buttons_heading">Delete buttons</string>
+    <string name="settings_delete_buttons_label">Show text instead of an icon</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_licences">Open source licences</string>
 </resources>

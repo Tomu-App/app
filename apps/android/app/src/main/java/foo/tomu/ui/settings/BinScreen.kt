@@ -31,6 +31,7 @@ import foo.tomu.model.finalRemovalText
 import foo.tomu.ui.Ui
 import foo.tomu.ui.components.ConfirmDialog
 import foo.tomu.ui.components.DashedRule
+import foo.tomu.ui.components.DeleteButton
 import foo.tomu.ui.components.GhostButton
 import foo.tomu.ui.components.Hint
 import foo.tomu.ui.components.Page
@@ -71,6 +72,7 @@ fun BinScreen(state: TomuState, ui: Ui) {
             confirm = stringResource(text.confirm),
             onConfirm = { purge(id, ui) },
             onClose = { asked = null },
+            deletes = true,
         )
     }
 }
@@ -127,10 +129,10 @@ private fun Row(list: ListInfo, days: Int, onRestore: () -> Unit, onPurge: () ->
                 Modifier.semantics { contentDescription = restore },
             )
             val purge = stringResource(if (own) R.string.bin_delete_named else R.string.bin_remove_named, list.title)
-            GhostButton(
+            DeleteButton(
                 stringResource(if (own) R.string.bin_delete_now else R.string.bin_remove_now),
                 onPurge,
-                Modifier.semantics { contentDescription = purge },
+                spoken = purge,
             )
         }
     }

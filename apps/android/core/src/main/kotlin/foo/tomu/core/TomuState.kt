@@ -29,6 +29,8 @@ data class TomuState(
     val status: SyncStatus,
     val displayName: String,
     val largeView: Boolean,
+    /** Delete buttons show their text instead of an icon. */
+    val deleteText: Boolean,
     val binDays: Int,
     val onboarded: Boolean,
     /** Lists that are not in the wastebin, in overview order. */

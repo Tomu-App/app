@@ -2,6 +2,7 @@
 // toString() must not print.
 package foo.tomu.data
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
@@ -132,6 +133,7 @@ class SettingsEntity(
     val clientId: String,
     val displayName: String,
     val largeView: Boolean,
+    @ColumnInfo(defaultValue = "0") val deleteText: Boolean,
     val binDays: Int,
     val clockLast: Long,
     val onboarded: Boolean,
@@ -141,6 +143,7 @@ class SettingsEntity(
         clientId = clientId,
         displayName = displayName,
         largeView = largeView,
+        deleteText = deleteText,
         binDays = binDays,
         clockLast = clockLast,
         onboarded = onboarded,
@@ -153,6 +156,7 @@ fun Settings.toEntity() = SettingsEntity(
     clientId = clientId,
     displayName = displayName,
     largeView = largeView,
+    deleteText = deleteText,
     binDays = binDays,
     clockLast = clockLast,
     onboarded = onboarded,

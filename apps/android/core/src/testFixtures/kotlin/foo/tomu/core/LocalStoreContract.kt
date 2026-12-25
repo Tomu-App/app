@@ -287,12 +287,13 @@ abstract class LocalStoreContract {
     @Test
     fun `a settings patch keeps the fields it leaves out`() = runTest {
         val s = newStore()
-        s.commit(Change(settings = SettingsPatch(displayName = "Lisa", largeView = true, binDays = 30)))
+        s.commit(Change(settings = SettingsPatch(displayName = "Lisa", largeView = true, deleteText = true, binDays = 30)))
         s.commit(Change(settings = SettingsPatch(clockLast = 5_000_000_000, onboarded = true)))
         val written = Settings(
             clientId = s.load().settings.clientId,
             displayName = "Lisa",
             largeView = true,
+            deleteText = true,
             binDays = 30,
             clockLast = 5_000_000_000,
             onboarded = true,
@@ -301,8 +302,8 @@ abstract class LocalStoreContract {
         val again = reopen(s)
         assertEquals(written, again.load().settings)
         // Off and empty are values to write, not fields left out.
-        again.commit(Change(settings = SettingsPatch(displayName = "", largeView = false, binDays = 0)))
-        assertEquals(written.copy(displayName = "", largeView = false, binDays = 0), again.load().settings)
+        again.commit(Change(settings = SettingsPatch(displayName = "", largeView = false, deleteText = false, binDays = 0)))
+        assertEquals(written.copy(displayName = "", largeView = false, deleteText = false, binDays = 0), again.load().settings)
     }
 
     @Test

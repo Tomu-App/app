@@ -69,6 +69,7 @@ import foo.tomu.ui.Ui
 import foo.tomu.ui.components.Choice
 import foo.tomu.ui.components.ConfirmDialog
 import foo.tomu.ui.components.DashedRule
+import foo.tomu.ui.components.DeleteButton
 import foo.tomu.ui.components.DialogActions
 import foo.tomu.ui.components.GhostButton
 import foo.tomu.ui.components.Hint
@@ -95,6 +96,9 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
         PageTitle(title)
         Section(R.string.settings_name_heading) { Name(state, ui) }
         Section(R.string.settings_large_heading) { LargeView(state.largeView, ui) }
+        Section(R.string.settings_delete_buttons_heading) {
+            Switch(R.string.settings_delete_buttons_label, state.deleteText) { ui.run { setDeleteText(it) } }
+        }
         Section(R.string.settings_bin_heading) { Wastebin(state, ui) }
         Section(R.string.labels_heading) {
             if (state.labels.isEmpty()) Hint(stringResource(R.string.labels_none))
@@ -149,6 +153,7 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
                 confirm = stringResource(R.string.item_delete),
                 onConfirm = { remove(target, ui) },
                 onClose = { removing = null },
+                deletes = true,
             )
         }
     }
@@ -223,15 +228,19 @@ private fun Name(state: TomuState, ui: Ui) {
     if (saved) Status(stringResource(R.string.settings_name_saved))
 }
 
+@Composable
+internal fun LargeView(on: Boolean, ui: Ui) =
+    Switch(R.string.settings_large_label, on) { ui.run { setLargeView(it) } }
+
 /** A switch as DESIGN.md draws it: the knob's side says whether it is on, not the colour alone. */
 @Composable
-internal fun LargeView(on: Boolean, ui: Ui) {
+private fun Switch(@StringRes label: Int, on: Boolean, onChange: (Boolean) -> Unit) {
     val colors = TomuTheme.colors
     val knob by animateDpAsState(if (on) 33.dp else 7.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(on, role = Role.Switch) { ui.run { setLargeView(it) } }
+            .toggleable(on, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 54.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -245,7 +254,7 @@ internal fun LargeView(on: Boolean, ui: Ui) {
         ) {
             Box(Modifier.offset { IntOffset(knob.roundToPx(), 0) }.size(18.dp).background(if (on) colors.sheet else colors.ink, CircleShape))
         }
-        Text(stringResource(R.string.settings_large_label), Modifier.weight(1f), style = TomuTheme.type.body)
+        Text(stringResource(label), Modifier.weight(1f), style = TomuTheme.type.body)
     }
 }
 
@@ -333,11 +342,7 @@ private fun Item(name: String, onRename: (() -> Unit)?, onDelete: (() -> Unit)?,
             }
             if (onDelete != null) {
                 val spoken = stringResource(R.string.settings_delete_item, name)
-                GhostButton(
-                    stringResource(R.string.item_delete),
-                    onDelete,
-                    Modifier.semantics { contentDescription = spoken },
-                )
+                DeleteButton(stringResource(R.string.item_delete), onDelete, spoken = spoken)
             }
         }
     }

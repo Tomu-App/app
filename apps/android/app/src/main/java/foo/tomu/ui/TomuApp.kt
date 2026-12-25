@@ -37,6 +37,7 @@ import foo.tomu.core.sync.SyncStatus
 import foo.tomu.model.BinUndo
 import foo.tomu.model.PendingDeletes
 import foo.tomu.ui.components.Board
+import foo.tomu.ui.components.LocalDeleteText
 import foo.tomu.ui.components.LocalOffline
 import foo.tomu.ui.components.Sheet
 import foo.tomu.ui.components.UndoBar
@@ -142,7 +143,10 @@ fun Shell(ui: Ui, opening: Boolean = false) {
     LaunchedEffect(ui.nav.current) { ui.clearFailed() }
 
     TomuTheme(largeView = state.largeView) {
-        CompositionLocalProvider(LocalOffline provides rememberOffline(state.status)) {
+        CompositionLocalProvider(
+            LocalOffline provides rememberOffline(state.status),
+            LocalDeleteText provides state.deleteText,
+        ) {
             BackHandler(enabled = ui.nav.canGoBack) { ui.nav.back() }
             Column(Modifier.fillMaxSize().background(TomuTheme.colors.sheet)) {
                 // The bar below takes the space of the navigation bar and the keyboard, the screen must not leave it

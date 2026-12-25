@@ -60,7 +60,7 @@ import foo.tomu.core.merge.ListItem
 import foo.tomu.core.protocol.MAX_ITEM_TEXT
 import foo.tomu.core.protocol.cleanMultiline
 import foo.tomu.ui.Ui
-import foo.tomu.ui.components.GhostButton
+import foo.tomu.ui.components.DeleteButton
 import foo.tomu.ui.components.SolidButton
 import foo.tomu.ui.theme.LargeScale
 import foo.tomu.ui.theme.TomuTheme
@@ -187,7 +187,7 @@ fun ItemSheet(listId: String, item: ListItem, ui: Ui, onClose: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    GhostButton(stringResource(R.string.item_delete), ::delete)
+                    DeleteButton(stringResource(R.string.item_delete), ::delete)
                     SolidButton(
                         stringResource(R.string.item_save),
                         ::save,

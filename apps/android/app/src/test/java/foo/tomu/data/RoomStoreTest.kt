@@ -2,6 +2,8 @@ package foo.tomu.data
 
 import android.content.Context
 import androidx.room3.useWriterConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import androidx.test.core.app.ApplicationProvider
 import foo.tomu.core.LocalStoreContract
 import foo.tomu.core.env
@@ -15,9 +17,14 @@ import foo.tomu.core.store.SettingsPatch
 import foo.tomu.core.store.TombstoneKind
 import foo.tomu.core.sync.apply
 import foo.tomu.core.sync.toStored
+import java.io.File
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -137,6 +144,33 @@ class RoomStoreTest : LocalStoreContract() {
             assertFalse(column, "secret" in trace)
             assertTrue(column, error is IllegalStateException && "stored $column" in error.message!!)
         }
+    }
+
+    @Test
+    fun `a database of version 1 keeps its settings`() = runTest {
+        file = folder.newFolder().resolve("tomu.db").absolutePath
+        val old = Json.parseToJsonElement(File("schemas/foo.tomu.data.TomuDatabase/1.json").readText())
+            .jsonObject.getValue("database").jsonObject
+        val connection = BundledSQLiteDriver().open(file)
+        for (entity in old.getValue("entities").jsonArray.map { it.jsonObject }) {
+            val table = entity.getValue("tableName").jsonPrimitive.content
+            val creates = listOf(entity.getValue("createSql")) +
+                entity["indices"]?.jsonArray.orEmpty().map { it.jsonObject.getValue("createSql") }
+            creates.forEach { connection.execSQL(it.jsonPrimitive.content.replace("\${TABLE_NAME}", table)) }
+        }
+        old.getValue("setupQueries").jsonArray.forEach { connection.execSQL(it.jsonPrimitive.content) }
+        connection.execSQL(
+            "INSERT INTO settings (id, clientId, displayName, largeView, binDays, clockLast, onboarded, stateVersion) " +
+                "VALUES (0, 'client', 'Lisa', 1, 30, 5, 1, 1)",
+        )
+        connection.execSQL("PRAGMA user_version = 1")
+        connection.close()
+
+        val settings = open().load().settings
+
+        assertEquals("Lisa", settings.displayName)
+        assertTrue(settings.largeView && settings.onboarded)
+        assertFalse(settings.deleteText)
     }
 
     @Test

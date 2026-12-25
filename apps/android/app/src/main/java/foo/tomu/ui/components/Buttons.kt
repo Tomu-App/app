@@ -2,6 +2,7 @@ package foo.tomu.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -17,12 +18,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -38,10 +41,15 @@ fun BarIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
     }
 }
 
-/** A primary action: solid ink. */
+/** A primary action: solid ink. `color` is that of the fill. */
 @Composable
-fun SolidButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    TextAction(text, onClick, enabled, TomuTheme.colors.ink, TomuTheme.colors.sheet, TomuTheme.colors.ink, modifier)
+fun SolidButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    color: Color = TomuTheme.colors.ink,
+) = TextAction(text, onClick, enabled, color, TomuTheme.colors.sheet, color, modifier)
 
 /** Cancel and other secondary actions: the same border without the fill. `color` is that of text and border. */
 @Composable
@@ -51,6 +59,27 @@ fun GhostButton(
     modifier: Modifier = Modifier,
     color: Color = TomuTheme.colors.ink,
 ) = TextAction(text, onClick, true, Color.Transparent, color, color, modifier)
+
+/** Whether [DeleteButton] shows its text instead of the icon, as chosen in the settings. */
+val LocalDeleteText = staticCompositionLocalOf { false }
+
+/** Deletes something: red, with an icon or with its text. `spoken` is what a screen reader says. */
+@Composable
+fun DeleteButton(text: String, onClick: () -> Unit, spoken: String = text) {
+    val red = TomuTheme.colors.danger
+    if (LocalDeleteText.current) {
+        val name = if (spoken == text) Modifier else Modifier.semantics { contentDescription = spoken }
+        GhostButton(text, onClick, name, red)
+    } else {
+        IconButton(
+            onClick,
+            Modifier.size(54.dp).border(3.dp, red, RoundedCornerShape(6.dp)),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = red),
+        ) {
+            Icon(painterResource(R.drawable.ic_delete), spoken, Modifier.size(26.dp))
+        }
+    }
+}
 
 @Composable
 private fun TextAction(

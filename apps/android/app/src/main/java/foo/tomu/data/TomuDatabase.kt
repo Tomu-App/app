@@ -1,6 +1,7 @@
 package foo.tomu.data
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
@@ -15,7 +16,8 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
         FolderEntity::class,
         SettingsEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 abstract class TomuDatabase : RoomDatabase() {

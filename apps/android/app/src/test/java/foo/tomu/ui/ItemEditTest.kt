@@ -96,7 +96,9 @@ class ItemEditTest {
 
     private fun typed(): String = sheetField().fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
-    private fun button(id: Int) = rule.onNode(hasText(string(id)) and hasClickAction())
+    /** By its text, or by its description where it is an icon. */
+    private fun button(id: Int) =
+        rule.onNode((hasText(string(id)) or hasContentDescription(string(id))) and hasClickAction())
 
     private fun grip(text: String) = rule.onNodeWithContentDescription(string(R.string.item_move, text))
 

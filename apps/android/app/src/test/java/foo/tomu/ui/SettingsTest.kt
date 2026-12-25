@@ -3,10 +3,13 @@ package foo.tomu.ui
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import foo.tomu.BuildConfig
 import foo.tomu.R
 import foo.tomu.core.MemoryStore
@@ -67,6 +71,8 @@ class SettingsTest {
 
     /** A button of the open dialog; the screen behind it may have one with the same text. */
     private fun dialogButton(id: Int) = rule.onNode(hasText(string(id)) and hasClickAction() and hasAnyAncestor(isDialog()))
+
+    private fun switch(label: Int) = rule.onNode(isToggleable() and hasText(string(label)))
 
     private fun tap(id: Int) {
         button(id).performScrollTo().performClick()
@@ -136,14 +142,31 @@ class SettingsTest {
     fun `large view applies at once`() {
         show()
         // A row's least height is given in dp, which the large view makes a third larger.
-        fun switchHeight() = rule.onNode(isToggleable()).fetchSemanticsNode().size.height
+        fun switchHeight() = switch(R.string.settings_large_label).fetchSemanticsNode().size.height
         val before = switchHeight()
-        rule.onNode(isToggleable()).assertIsOff().performScrollTo().performClick()
+        switch(R.string.settings_large_label).assertIsOff().performScrollTo().performClick()
         harness.await { tomu.state.value.largeView }
         rule.waitForIdle()
 
-        rule.onNode(isToggleable()).assertIsOn()
+        switch(R.string.settings_large_label).assertIsOn()
         assertEquals("a third bigger", before * 4f / 3f, switchHeight().toFloat(), 1f)
+    }
+
+    @Test
+    fun `delete buttons switch between icon and text at once`() {
+        runBlocking { tomu.createFolder("Trips") }
+        show()
+        button(R.string.item_delete).assertDoesNotExist()
+        val spoken = string(R.string.settings_delete_item, "Trips")
+        rule.onNodeWithContentDescription(spoken).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+
+        switch(R.string.settings_delete_buttons_label).assertIsOff().performScrollTo().performClick()
+        harness.await { tomu.state.value.deleteText }
+        settle()
+
+        switch(R.string.settings_delete_buttons_label).assertIsOn()
+        rule.onNodeWithContentDescription(spoken).assertTextEquals(string(R.string.item_delete))
+        assertTrue(runBlocking { store.load().settings.deleteText })
     }
 
     @Test

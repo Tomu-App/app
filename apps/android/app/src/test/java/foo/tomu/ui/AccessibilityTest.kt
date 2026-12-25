@@ -382,8 +382,21 @@ class AccessibilityTest(private val dark: Boolean) {
         show(Screen.Bin)
         check()
 
-        tap(R.string.bin_delete_now)
+        icon(R.string.bin_delete_named, "Old").performScrollTo().performClick()
+        rule.waitForIdle()
 
+        check()
+    }
+
+    @Test
+    fun `wastebin with text on its delete buttons`() {
+        runBlocking {
+            tomu.setDeleteText(true)
+            tomu.setBinDays(7)
+            tomu.binList(tomu.createList("Old"))
+        }
+        show(Screen.Bin)
+        button(R.string.bin_delete_now).assertExists()
         check()
     }
 
