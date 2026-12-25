@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="board">#FF14235F</color>
+    <color name="splash_sheet">#FF17191F</color>
+    <color name="splash_ink">#FFF0F0F0</color>
+    <color name="splash_perf">#FF7B7F8C</color>
 </resources>

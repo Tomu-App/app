@@ -79,7 +79,7 @@ private const val OFFLINE_AFTER_MS = 2_000L
 private class Started(val client: Tomu?)
 
 /**
- * The app: an empty sheet while the client starts, then its screens. A share link in `links` is stored and shown;
+ * The app: a loading animation while the client starts, then its screens. A share link in `links` is stored and shown;
  * `onLinkDone` then lets go of the other copy of it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -129,11 +129,13 @@ fun TomuApp(
         }
     } else {
         TomuTheme {
-            Column(Modifier.fillMaxSize()) {
-                Board()
-                Sheet(offline = false) {
-                    // No spinner: the database opens fast.
-                    if (started != null) Note(stringResource(R.string.start_failed))
+            // Nothing waits for the animation: the screens replace it as soon as the client is there.
+            if (started == null) {
+                Loading()
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Board()
+                    Sheet(offline = false) { Note(stringResource(R.string.start_failed)) }
                 }
             }
         }
