@@ -70,8 +70,7 @@ class Connection(
     /**
      * Reconnects now (the network came back, the app came to the front): skips a pending backoff wait and replaces a
      * socket that has been connecting for [NUDGE_REPLACE_AFTER_MS] (it may hang on a dead server). A fresh socket is
-     * left alone. An open one is pinged at once: after a device sleep it may be dead and still count as open. (The web
-     * client leaves an open socket alone.)
+     * left alone. An open one is pinged at once: after a device sleep it may be dead and still count as open.
      */
     fun nudge() {
         if (stopped) return
