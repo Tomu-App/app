@@ -17,6 +17,7 @@ import foo.tomu.R
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,6 +96,45 @@ class UndoBarTest {
         rule.runOnIdle { harness.ui.binUndo.show("list") }
         drag { swipeRight() }
         assertNull(harness.ui.binUndo.current.value)
+    }
+
+    @Test fun theBinEntryBehindASwipedDeleteCanBeSwipedToo() {
+        harness.show(Screen.Overview)
+        rule.runOnIdle { harness.ui.binUndo.show("list") }
+        delete("a")
+        drag { swipeLeft() }
+        assertCommitted()
+        drag { swipeLeft() }
+        assertNull(harness.ui.binUndo.current.value)
+    }
+
+    @Test fun aDeleteThatReplacesATouchedOneStillFollowsTheFinger() {
+        open()
+        drag { swipe(center, center + Offset(width / 8f, 0f)) }
+        delete("b", "c")
+        val before = message(2).fetchSemanticsNode().positionInRoot.x
+        drag {
+            down(center)
+            moveBy(Offset(width / 2f, 0f))
+        }
+        assertTrue(message(2).fetchSemanticsNode().positionInRoot.x > before)
+        drag { up() }
+        harness.await { commits.size == 2 }
+        assertEquals(listOf("b", "c"), commits.last())
+    }
+
+    @Test fun aDragBegunOnOneDeleteDoesNotRemoveTheNext() {
+        open()
+        drag {
+            down(center)
+            moveBy(Offset(width / 2f, 0f))
+        }
+        // Same list, same count: only the identity of the delete tells them apart.
+        delete("b")
+        drag { up() }
+        harness.await { commits.isNotEmpty() }
+        assertEquals(listOf(listOf("a")), commits)
+        message(1).assertExists()
     }
 
     @Test fun aScreenReaderCanDismissIt() {

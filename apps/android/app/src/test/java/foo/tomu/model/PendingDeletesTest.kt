@@ -21,7 +21,7 @@ class PendingDeletesTest {
     fun `tear off hides ticked items at once and deletes them after 6 s`() = runTest {
         val p = PendingDeletes(this)
         p.schedule("a", listOf("1", "2"), commit)
-        assertEquals(PendingDeletes.Waiting("a", 2), p.waiting.value)
+        assertEquals("a" to 2, p.waiting.value?.let { it.listId to it.count })
         assertEquals(mapOf("a" to setOf("1", "2")), p.hidden.value)
         advanceTimeBy(5_999)
         runCurrent()
@@ -51,7 +51,7 @@ class PendingDeletesTest {
         p.schedule("a", listOf("1", "2"), commit)
         advanceTimeBy(3_000)
         p.schedule("a", listOf("3"), commit)
-        assertEquals(PendingDeletes.Waiting("a", 1), p.waiting.value)
+        assertEquals("a" to 1, p.waiting.value?.let { it.listId to it.count })
         runCurrent()
         assertEquals(listOf(listOf("1", "2")), commits)
         // The second one has its own full window.
@@ -69,7 +69,7 @@ class PendingDeletesTest {
         p.schedule("a", listOf("1"), commit)
         p.schedule("a", emptyList(), commit)
         runCurrent()
-        assertEquals(PendingDeletes.Waiting("a", 1), p.waiting.value)
+        assertEquals("a" to 1, p.waiting.value?.let { it.listId to it.count })
         assertTrue(commits.isEmpty())
         p.undo()
     }

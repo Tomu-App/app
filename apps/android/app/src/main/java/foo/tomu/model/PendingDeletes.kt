@@ -17,14 +17,20 @@ import kotlinx.coroutines.launch
  * Not thread safe: call it from the thread `scope` runs on.
  */
 class PendingDeletes(private val scope: CoroutineScope, private val delayMs: Long = 6_000) {
-    /** The waiting operation, for the undo bar. */
-    data class Waiting(val listId: String, val count: Int)
+    /** The waiting operation, for the undo bar. `number` tells apart two deletes that otherwise look the same. */
+    data class Waiting(val listId: String, val count: Int, val number: Int)
 
-    private class Op(val listId: String, val ids: List<String>, val commit: suspend (List<String>) -> Unit) {
+    private class Op(
+        val number: Int,
+        val listId: String,
+        val ids: List<String>,
+        val commit: suspend (List<String>) -> Unit,
+    ) {
         var timer: Job? = null
     }
 
     private var op: Op? = null
+    private var scheduled = 0
 
     // Operations whose commit is running: their ids stay hidden until it settles, so rows do not flash back.
     private var committing = emptyList<Op>()
@@ -41,7 +47,7 @@ class PendingDeletes(private val scope: CoroutineScope, private val delayMs: Lon
     fun schedule(listId: String, ids: List<String>, commit: suspend (List<String>) -> Unit) {
         if (ids.isEmpty()) return
         commitNow()
-        val next = Op(listId, ids.toList(), commit)
+        val next = Op(++scheduled, listId, ids.toList(), commit)
         next.timer = scope.launch {
             delay(delayMs)
             commitNow()
@@ -94,7 +100,7 @@ class PendingDeletes(private val scope: CoroutineScope, private val delayMs: Lon
     }
 
     private fun publish() {
-        _waiting.value = op?.let { Waiting(it.listId, it.ids.size) }
+        _waiting.value = op?.let { Waiting(it.listId, it.ids.size, it.number) }
         _hidden.value = (committing + listOfNotNull(op))
             .groupBy { it.listId }
             .mapValues { (_, ops) -> ops.flatMapTo(HashSet()) { it.ids } }

@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,8 +64,9 @@ fun UndoBar(ui: Ui) {
         ui.clearFailed()
         if (deletion != null) ui.pending.expire() else ui.binUndo.dismiss()
     }
-    // Per content: the next message starts in its place, and a drag begun on another one does not remove it.
-    val drag = key(failed, deletion, binned) { if (shown) Modifier.swipeAway(dismiss) else Modifier }
+    // What is on the bar: the next message starts in its place, and a drag begun on another one does not remove it.
+    val content = Triple(failed, deletion, binned.takeIf { deletion == null })
+    val drag = if (shown) Modifier.swipeAway(content, dismiss) else Modifier
     val place = if (shown) {
         Modifier.background(TomuTheme.colors.ink).windowInsetsPadding(insets)
     } else {
@@ -91,17 +91,18 @@ fun UndoBar(ui: Ui) {
 
 /**
  * Follows the finger left, right and down. Let go past a third of the width or half of the height it calls
- * `onAway`, else it snaps back. A tap still reaches the buttons on it.
+ * `onAway`, else it snaps back. A tap still reaches the buttons on it. Another `content` starts over, also in the
+ * middle of a drag.
  */
 @Composable
-private fun Modifier.swipeAway(onAway: () -> Unit): Modifier {
-    var moved by remember { mutableStateOf(Offset.Zero) }
+private fun Modifier.swipeAway(content: Any, onAway: () -> Unit): Modifier {
+    var moved by remember(content) { mutableStateOf(Offset.Zero) }
     val away by rememberUpdatedState(onAway)
     val scope = rememberCoroutineScope()
-    var back by remember { mutableStateOf<Job?>(null) }
+    var back by remember(content) { mutableStateOf<Job?>(null) }
     return testTag("undoBar")
         .offset { moved.round() }
-        .pointerInput(Unit) {
+        .pointerInput(content) {
             fun snapBack() {
                 back = scope.launch { animate(Offset.VectorConverter, moved, Offset.Zero) { value, _ -> moved = value } }
             }
