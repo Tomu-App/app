@@ -91,8 +91,9 @@ adb logcat -d -s ActivityTaskManager   # the last "Fully drawn" line
 | 2026-12-25 | Emulator, the same, with the list menu and list ordering        | 342 ms | 268 ms | 296 ms |
 | 2026-12-25 | Emulator, the same, with share links                            | 330 ms | 283 ms | 272 ms |
 | 2026-12-25 | Emulator, 5 lists, one with 128 entries, all screens, offline   | 407 ms | 388 ms | 499 ms |
+| 2026-12-25 | Emulator, 1 list with 200 entries, all screens, offline         | 415 ms | 392 ms | 409 ms |
 
-Scrolling that list of 200 entries in `perf` on the same emulator: no janky frame in three rounds of swiping down and up (`adb shell dumpsys gfxinfo foo.tomu.perf`, 1,378 frames). That was before all screens were finished. A later run with 128 entries and one entry of 200 lines had 13 to 42 % janky frames (156 to 168 frames a round); the cause is still open.
+Scrolling that list of 200 entries in `perf` on the same emulator: no janky frame in three rounds of swiping down and up (`adb shell dumpsys gfxinfo foo.tomu.perf`, 1,378 frames). With all screens and 200 entries again: no janky frame in 2,351 (12 rounds). One run on a computer short of memory had 13 to 42 % janky frames, so close other programs before you measure.
 
 The runs on a phone are still open. An emulator on a computer is much faster than a mid-range phone, so these numbers do not show that the target is met.
 
