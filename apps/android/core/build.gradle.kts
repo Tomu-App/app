@@ -46,6 +46,7 @@ dependencies {
 
     testFixturesApi(libs.junit)
     testFixturesApi(libs.kotlinx.coroutines.test)
+    testFixturesImplementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
 }
