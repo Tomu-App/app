@@ -13,7 +13,6 @@ import java.util.logging.LogRecord
 import kotlin.concurrent.thread
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -46,13 +45,6 @@ private fun TestScope.connection(
     onMessage = { on.messages += it },
     onClose = { on.closes++ },
 )
-
-/** Like vi.advanceTimersByTime: also runs what is due exactly at the end. */
-@OptIn(ExperimentalCoroutinesApi::class)
-private fun TestScope.advance(ms: Long) {
-    advanceTimeBy(ms)
-    runCurrent()
-}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectionTest {

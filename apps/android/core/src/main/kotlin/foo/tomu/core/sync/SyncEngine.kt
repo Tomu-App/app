@@ -1,0 +1,600 @@
+// Port of apps/web/src/lib/tomu/sync.ts.
+package foo.tomu.core.sync
+
+import foo.tomu.core.log
+import foo.tomu.core.merge.Clock
+import foo.tomu.core.protocol.ClientMessage
+import foo.tomu.core.protocol.DocKey
+import foo.tomu.core.protocol.DocKind
+import foo.tomu.core.protocol.Envelope
+import foo.tomu.core.protocol.ErrorCode
+import foo.tomu.core.protocol.MAX_SUBSCRIBE
+import foo.tomu.core.protocol.Sequenced
+import foo.tomu.core.protocol.ServerMessage
+import foo.tomu.core.protocol.decryptOp
+import foo.tomu.core.store.Change
+import foo.tomu.core.store.LocalStore
+import foo.tomu.core.store.OpRef
+import foo.tomu.core.store.Origin
+import foo.tomu.core.store.SettingsPatch
+import foo.tomu.core.store.Snapshot
+import foo.tomu.core.store.StoredDoc
+import foo.tomu.core.store.TombstoneKind
+import foo.tomu.core.store.plus
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
+
+/** Delay before changed state + lastSeq pairs are written to the store (one commit for all waiting docs). */
+const val STATE_FLUSH_MS = 250L
+
+/** Pause after a `rate_limited` error before unacked ops are sent again. */
+const val RATE_LIMIT_WAIT_MS = 1_000L
+
+/** Wait before a foreign doc the server did not know is subscribed again. */
+const val MISSING_RETRY_MS = 60_000L
+
+enum class SyncStatus { OFFLINE, SYNCING, SYNCED }
+
+enum class DocStatus { LOADING, MISSING, LIST, LABEL, GONE, REMOVED }
+
+/** In-memory mirror of an outbox row (FIFO order). `stored` is false until the row is committed to the store. */
+private class Pending(val doc: String, val env: Envelope, var stored: Boolean)
+
+/**
+ * Sync engine. Structure:
+ * - Incoming server messages are processed strictly one after another (`inbox`), because storing suspends and ops
+ *   must be applied in arrival order.
+ * - `handle()` dispatches by message type.
+ * - Send side: the outbox (also kept in memory) is sent in FIFO order, paced, only while the socket is open and the
+ *   open handler has subscribed (`ready`). `gen` counts connections: it changes synchronously when a socket drops, so
+ *   a queued open handler of a dead socket is skipped.
+ * - Doc records are mutated in place. State and lastSeq of a record always change without suspending in between,
+ *   so a snapshot taken at any later point is a consistent pair. They are written by `flush()`.
+ * - Deletions and tombstones are committed immediately (`removeDoc`).
+ *
+ * There are no locks: `scope` must run one coroutine at a time and queue what is launched into it in FIFO order (so
+ * never `Dispatchers.Unconfined`), and every function here is called from inside it. It needs a `SupervisorJob`, so
+ * that one failing coroutine does not cancel the others. Cancelling it ends the engine.
+ */
+class SyncEngine(
+    private val store: LocalStore,
+    snapshot: Snapshot,
+    apiUrl: String,
+    transport: Transport,
+    private val scope: CoroutineScope,
+    now: () -> Long,
+    backoff: Backoff = Backoff(),
+    random: () -> Double = Random::nextDouble,
+    private val onChange: (Set<String>) -> Unit,
+    private val onStatus: (SyncStatus) -> Unit,
+) {
+    private val records = LinkedHashMap<String, DocRecord>()
+    private val graves = LinkedHashMap<String, TombstoneKind>()
+    val docs: Map<String, DocRecord> get() = records
+    val tombstones: Map<String, TombstoneKind> get() = graves
+    val clock: Clock
+
+    private val conn = Connection(
+        url = apiUrl.replaceFirst(Regex("^http"), "ws").trimEnd('/') + "/api/ws",
+        transport = transport,
+        scope = scope,
+        now = now,
+        backoff = backoff,
+        random = random,
+        onOpen = {
+            val opened = gen
+            enqueue {
+                // The socket may have dropped while this handler waited in the queue.
+                if (opened == gen) handleOpen()
+            }
+        },
+        onMessage = { msg -> enqueue { handle(msg) } },
+        onClose = { handleClose() },
+    )
+    private val keys = HashMap<String, DocKey?>()
+
+    /** Docs whose first catch-up on the current socket is not finished. Cleared on every (re)connect. */
+    private val catchingUp = LinkedHashSet<String>()
+
+    /** Docs with a changed state + lastSeq pair that is not written yet. */
+    private val pending = LinkedHashSet<String>()
+    private var flushJob: Job? = null
+
+    /** Open, close, stop and messages share one serial queue, so `catchingUp` changes in arrival order. */
+    private val inbox = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    private var reconcileDue = false
+    private var started = false
+
+    /** Between `goOnline()` and `goOffline()` or `stop()`: the engine wants a connection. */
+    private var online = false
+
+    /** Set by `stop()`: the database closes next, so nothing may write any more. */
+    private var stopped = false
+
+    private val outbox = mutableListOf<Pending>()
+
+    /** Op ids sent on the current connection (not yet acked). Reset on every close and open. */
+    private val sent = HashSet<String>()
+
+    /** Connection generation: bumped synchronously when a socket drops or the engine disconnects. */
+    private var gen = 0
+
+    /** The open handler of the current connection has run (subscribed); false while offline. */
+    private var ready = false
+
+    /** Sending is paused after `rate_limited`. */
+    private var paused = false
+    private var lastStatus: SyncStatus? = null
+    private var pumpJob: Job? = null
+    private var rateJob: Job? = null
+    private var missingJob: Job? = null
+
+    init {
+        for (d in snapshot.docs) records[d.id] = d.toRecord()
+        graves.putAll(snapshot.tombstones)
+        clock = Clock(snapshot.settings.clientId, now, snapshot.settings.clockLast)
+        for (e in snapshot.outbox) outbox += Pending(e.doc, e.env, stored = true)
+        scope.launch {
+            for (task in inbox) {
+                try {
+                    task()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The message of the exception may quote content.
+                    log.warning("failed to process message")
+                }
+                emitStatus()
+            }
+        }
+    }
+
+    /** Applies the stored outbox. Does not connect. */
+    suspend fun start() {
+        if (started || stopped) return
+        started = true
+        emitStatus()
+        applyStoredOutbox()
+    }
+
+    /** Connects (call it after [start] returned); no effect when already online or when the engine is not started. */
+    fun goOnline() {
+        if (!started || online) return
+        online = true
+        scheduleMissing()
+        conn.start()
+    }
+
+    /** Disconnects and writes pending state. Local ops keep working. */
+    suspend fun goOffline() {
+        disconnect()
+        flush()
+        emitStatus()
+    }
+
+    /** Ops still in the outbox may be newer than the stored state snapshot: apply them (idempotent via `seen`). */
+    private suspend fun applyStoredOutbox() {
+        val changed = LinkedHashSet<String>()
+        for (e in outbox.toList()) {
+            val rec = records[e.doc] ?: continue
+            val plain = keyFor(rec)?.let { decryptOp(e.doc, it, e.env) }
+            if (plain == null) {
+                log.warning("undecryptable outbox entry skipped (doc ${e.doc})")
+                continue
+            }
+            rec.apply(plain.opId, plain.op)
+            clock.observe(plain.op.ts)
+            changed += e.doc
+        }
+        for (id in changed.toList()) {
+            val rec = records[id] ?: continue
+            // A local drop that was not finished before the app died: finish it, the drop op itself is still sent.
+            if (rec.isDropped()) dispose(rec, TombstoneKind.DROPPED, changed, keepOutbox = true) else markDirty(id)
+        }
+        if (changed.isNotEmpty()) onChange(changed)
+    }
+
+    /** Closes the socket and writes pending state. Final. */
+    suspend fun stop() {
+        started = false
+        disconnect()
+        stopped = true
+        flush()
+        emitStatus()
+    }
+
+    private fun disconnect() {
+        online = false
+        gen++
+        ready = false
+        resetSending()
+        missingJob?.cancel()
+        missingJob = null
+        conn.stop()
+        // Cleared in queue order: messages already queued must still see the catch-up state they arrived under.
+        enqueue { catchingUp.clear() }
+    }
+
+    /** Writes all pending state + lastSeq pairs (and the clock) now, after queued messages are processed. */
+    suspend fun flush() {
+        // Socket callbacks already launched into the scope get into the queue first.
+        yield()
+        val reached = CompletableDeferred<Unit>()
+        enqueue { reached.complete(Unit) }
+        reached.await()
+        flushJob?.cancel()
+        flushJob = null
+        if (pending.isEmpty()) return
+        val ids = pending.toList()
+        pending.clear()
+        try {
+            // Converted now so the written pair is exactly what exists at this moment.
+            val putDocs = ids.mapNotNull { records[it]?.toStored() }
+            store.commit(Change(putDocs = putDocs, settings = SettingsPatch(clockLast = clock.last)))
+        } catch (e: CancellationException) {
+            pending.addAll(ids)
+            throw e
+        } catch (_: Exception) {
+            log.warning("state flush failed")
+            pending.addAll(ids)
+            scheduleFlush()
+        }
+    }
+
+    fun docStatus(id: String): DocStatus {
+        val tomb = graves[id]
+        if (tomb != null) return if (tomb == TombstoneKind.FORGOTTEN) DocStatus.REMOVED else DocStatus.GONE
+        val rec = records[id]
+        if (rec == null || rec.missing) return DocStatus.MISSING
+        return when (rec.kind) {
+            DocKind.LIST -> DocStatus.LIST
+            DocKind.LABEL -> DocStatus.LABEL
+            null -> DocStatus.LOADING
+        }
+    }
+
+    // ---- local changes ----
+
+    /**
+     * Deletes the record and unsubscribes. The outbox entries stay, so that a `drop` still goes out
+     * (entries of docs without a record are sent as well).
+     */
+    suspend fun removeDoc(id: String, tombstone: TombstoneKind?) {
+        val rec = records[id]
+        if (rec != null) {
+            dispose(rec, tombstone, LinkedHashSet(), keepOutbox = true)
+        } else if (tombstone != null) {
+            graves[id] = tombstone
+            store.commit(Change(addTombstones = mapOf(id to tombstone)))
+        }
+        onChange(setOf(id))
+        emitStatus()
+    }
+
+    /** A rank above every record, so a list that just arrived sits at the top of the overview (0 without records). */
+    fun topRank(): Long = records.values.minOfOrNull { it.rank }?.let { it - 1 } ?: 0
+
+    /** Updates local fields (origin, labels, folder, rank, binUntil) of docs; server-driven state stays as it is. */
+    suspend fun updateDocs(recs: List<StoredDoc>, extra: Change = Change()) {
+        val live = mutableListOf<DocRecord>()
+        for (r in recs) {
+            val rec = records[r.id] ?: continue
+            rec.origin = r.origin
+            rec.labels = r.labels.toList()
+            rec.folder = r.folder
+            rec.rank = r.rank
+            rec.binUntil = r.binUntil
+            live += rec
+        }
+        store.commit(Change(putDocs = live.map { it.toStored() }) + extra)
+        if (live.isNotEmpty()) onChange(live.mapTo(LinkedHashSet()) { it.id })
+    }
+
+    /** Commits local-only data (folders, labels, settings) that does not touch docs or the outbox. */
+    suspend fun commitLocal(change: Change) {
+        store.commit(change)
+    }
+
+    /** Skips a pending reconnect wait (the network came back). */
+    fun nudge() {
+        conn.nudge()
+    }
+
+    // ---- connection ----
+
+    private fun handleOpen() {
+        resetSending()
+        catchingUp.clear()
+        ready = true
+        subscribeDocs(records.values.filter { it.created && !it.missing })
+        scheduleMissing()
+        createDocs()
+        pump()
+    }
+
+    /** Runs right away when a socket that was open drops, so status and sending state never lag behind the queue. */
+    private fun handleClose() {
+        gen++
+        ready = false
+        resetSending()
+        emitStatus()
+        enqueue { catchingUp.clear() }
+    }
+
+    /** Subscribes docs from their lastSeq and marks them as catching up. */
+    private fun subscribeDocs(recs: List<DocRecord>) {
+        for (r in recs) catchingUp += r.id
+        for (part in recs.chunked(MAX_SUBSCRIBE)) {
+            conn.send(ClientMessage.Subscribe(part.map { it.id to it.lastSeq }))
+        }
+    }
+
+    // ---- receiving ----
+
+    private fun enqueue(task: suspend () -> Unit) {
+        inbox.trySend(task)
+    }
+
+    private suspend fun handle(msg: ServerMessage) {
+        when (msg) {
+            is ServerMessage.Ops -> receive(msg.doc, msg.ops, msg.head)
+            is ServerMessage.LiveOp -> receive(msg.doc, listOf(Sequenced(msg.seq, msg.op)), null)
+            is ServerMessage.Ack -> onAck(msg.doc, msg.id, msg.seq)
+            is ServerMessage.Error -> onError(msg.doc, msg.code)
+            ServerMessage.Pong, ServerMessage.Presence -> Unit
+        }
+    }
+
+    /**
+     * An ack moves lastSeq only for a doc that is not catching up. Once caught up, the server has sent all older
+     * foreign ops before the ack on this socket. During catch-up the page still to come contains our own op anyway,
+     * and jumping ahead would skip foreign ops with a smaller seq for good.
+     */
+    private suspend fun onAck(doc: String, id: String, seq: Long) {
+        val rec = records[doc]
+        if (rec != null && doc !in catchingUp && seq > rec.lastSeq) {
+            rec.lastSeq = seq
+            markDirty(doc)
+        }
+        val i = outbox.indexOfFirst { it.doc == doc && it.env.id == id }
+        if (i < 0) return
+        outbox.removeAt(i)
+        sent.remove(id)
+        store.commit(Change(removeOutbox = listOf(OpRef(doc, id))))
+    }
+
+    private suspend fun onError(doc: String?, code: ErrorCode) {
+        log.warning("server error ${code.name.lowercase()}${if (doc != null) " (doc $doc)" else ""}")
+        if (code == ErrorCode.RATE_LIMITED) {
+            paused = true
+            pumpJob?.cancel()
+            pumpJob = null
+            if (rateJob == null) {
+                rateJob = scope.launch {
+                    delay(RATE_LIMIT_WAIT_MS)
+                    rateJob = null
+                    paused = false
+                    sent.clear() // unacked ops may have been dropped by the server: send them all again
+                    pump()
+                }
+            }
+            return
+        }
+        if (doc == null) return
+        val rec = records[doc]
+        val changed = LinkedHashSet<String>()
+        if (code == ErrorCode.TOO_LARGE) {
+            // Only a full doc can cause this: its pending ops can never be accepted.
+            dropOutbox(doc)
+            if (rec != null) rec.full = true
+            store.commit(Change(putDocs = listOfNotNull(rec?.toStored()), clearOutbox = listOf(doc)))
+            if (rec != null) changed += doc
+        } else if (code == ErrorCode.NOT_FOUND) {
+            // The answer to the subscribe is this error, so the doc is done catching up
+            // (it must not block the label gate).
+            catchingUp.remove(doc)
+            if (rec == null) {
+                dropOutbox(doc)
+                store.commit(Change(clearOutbox = listOf(doc)))
+            } else if (rec.origin == Origin.OWN) {
+                // The server does not have our doc (e.g. creation was rate limited earlier):
+                // create it again and resend.
+                rec.created = false
+                rec.lastSeq = 0
+                for (e in outbox) if (e.doc == doc) sent.remove(e.env.id)
+                markDirty(doc)
+                createDocs()
+            } else {
+                rec.missing = true
+                markDirty(doc)
+                scheduleMissing()
+            }
+            changed += doc
+            maybeReconcile(changed)
+        }
+        if (changed.isNotEmpty()) onChange(changed)
+    }
+
+    /** Forgets the outbox entries of a doc in memory (the caller clears them in the store). */
+    private fun dropOutbox(doc: String) {
+        for (e in outbox) if (e.doc == doc) sent.remove(e.env.id)
+        outbox.removeAll { it.doc == doc }
+    }
+
+    private suspend fun receive(docId: String, ops: List<Sequenced>, head: Long?) {
+        val rec = records[docId] ?: return
+        if (rec.missing) {
+            // The server knows the doc now.
+            rec.missing = false
+            markDirty(docId)
+        }
+        val key = keyFor(rec)
+        val changed = LinkedHashSet<String>()
+        for (e in ops) {
+            val plain = key?.let { decryptOp(docId, it, e.env) }
+            if (plain != null) {
+                rec.apply(plain.opId, plain.op)
+                clock.observe(plain.op.ts)
+                changed += docId
+            } else {
+                log.warning("undecryptable op skipped (doc $docId, seq ${e.seq})")
+            }
+            // Skipped ops advance lastSeq too, so they are not fetched again forever.
+            if (e.seq > rec.lastSeq) rec.lastSeq = e.seq
+            markDirty(docId)
+        }
+        val label = rec.kind == DocKind.LABEL
+        if (head != null) {
+            val last = ops.lastOrNull()
+            if (last == null || last.seq >= head) {
+                if (catchingUp.remove(docId) && label) reconcileDue = true
+            }
+        }
+        if (label && changed.isNotEmpty()) reconcileDue = true
+        if (rec.isDropped()) dispose(rec, TombstoneKind.DROPPED, changed, keepOutbox = false)
+        maybeReconcile(changed)
+        if (changed.isNotEmpty()) onChange(changed)
+    }
+
+    /** Runs only when no label doc is catching up: a half-read label would add and remove the wrong lists. */
+    private suspend fun maybeReconcile(changed: MutableSet<String>) {
+        if (!reconcileDue) return
+        if (catchingUp.any { records[it]?.kind == DocKind.LABEL }) return
+        reconcileDue = false
+        val (add, remove) = reconcile(records.values) { it in graves }
+        val putDocs = mutableListOf<StoredDoc>()
+        for (a in add) {
+            val rec = newDocRecord(a.docId, a.key, Origin.LABEL, null, topRank())
+            records[a.docId] = rec
+            catchingUp += a.docId
+            putDocs += rec.toStored()
+            changed += a.docId
+        }
+        if (putDocs.isNotEmpty()) {
+            store.commit(Change(putDocs = putDocs))
+            for (part in add.chunked(MAX_SUBSCRIBE)) {
+                conn.send(ClientMessage.Subscribe(part.map { it.docId to 0L }))
+            }
+        }
+        for (id in remove) {
+            // The list disappears locally (spec), but unsent edits stay in the outbox: pump sends entries of docs
+            // without a record, so e.g. an offline edit still reaches the other members. Acks remove them.
+            // A binned list that leaves its last label is forgotten (tombstone kind FORGOTTEN): it leaves the bin too.
+            val rec = records[id] ?: continue
+            dispose(rec, if (rec.binUntil != null) TombstoneKind.FORGOTTEN else null, changed, keepOutbox = true)
+        }
+    }
+
+    /**
+     * Deletes the record and its local data at once and stops its subscription; `tombstone` also leaves a tombstone.
+     * `keepOutbox` leaves the doc's outbox entries so that they (e.g. a `drop`) are still sent.
+     */
+    private suspend fun dispose(
+        rec: DocRecord,
+        tombstone: TombstoneKind?,
+        changed: MutableSet<String>,
+        keepOutbox: Boolean,
+    ) {
+        val id = rec.id
+        records.remove(id)
+        keys.remove(id)
+        pending.remove(id)
+        catchingUp.remove(id)
+        if (tombstone != null) graves[id] = tombstone
+        changed += id
+        // An own doc the server never had: nothing to tell it, so its queued ops go too.
+        val clear = !keepOutbox || !rec.created
+        if (clear) dropOutbox(id)
+        conn.send(ClientMessage.Unsubscribe(listOf(id)))
+        store.commit(
+            Change(
+                deleteDocs = listOf(id),
+                clearOutbox = if (clear) listOf(id) else emptyList(),
+                addTombstones = if (tombstone != null) mapOf(id to tombstone) else emptyMap(),
+            ),
+        )
+    }
+
+    /** Null for a malformed key. */
+    private fun keyFor(rec: DocRecord): DocKey? {
+        if (rec.id !in keys) keys[rec.id] = DocKey.import(rec.key)
+        return keys[rec.id]
+    }
+
+    // ---- sending ----
+
+    private fun resetSending() {
+        sent.clear()
+        paused = false
+        pumpJob?.cancel()
+        rateJob?.cancel()
+        pumpJob = null
+        rateJob = null
+    }
+
+    // The sending half is not ported yet: these two are the places where it starts.
+    private fun pump() {}
+
+    private fun createDocs() {}
+
+    /** Foreign docs the server did not know are subscribed again later (the creator may have been offline). */
+    private fun scheduleMissing() {
+        if (missingJob != null || !online) return
+        if (records.values.none { it.missing }) return
+        missingJob = scope.launch {
+            delay(MISSING_RETRY_MS)
+            missingJob = null
+            val scheduled = gen
+            enqueue {
+                if (scheduled != gen || !ready) {
+                    scheduleMissing()
+                } else {
+                    // `missing` stays set until the server answers with ops; not_found sets the next retry.
+                    subscribeDocs(records.values.filter { it.missing })
+                }
+            }
+        }
+    }
+
+    // ---- status ----
+
+    private fun emitStatus() {
+        var s = SyncStatus.OFFLINE
+        if (started && ready && conn.isOpen) {
+            val creating = records.values.any { it.origin == Origin.OWN && !it.created }
+            val busy = catchingUp.isNotEmpty() || outbox.isNotEmpty() || creating
+            s = if (busy) SyncStatus.SYNCING else SyncStatus.SYNCED
+        }
+        if (s == lastStatus) return
+        lastStatus = s
+        // Called from public methods and socket handlers too: a throwing callback must not break them.
+        try {
+            onStatus(s)
+        } catch (_: Exception) {
+            log.warning("status callback failed")
+        }
+    }
+
+    // ---- persistence ----
+
+    private fun markDirty(id: String) {
+        pending += id
+        scheduleFlush()
+    }
+
+    private fun scheduleFlush() {
+        if (flushJob != null || stopped) return
+        flushJob = scope.launch {
+            delay(STATE_FLUSH_MS)
+            flushJob = null
+            flush()
+        }
+    }
+}

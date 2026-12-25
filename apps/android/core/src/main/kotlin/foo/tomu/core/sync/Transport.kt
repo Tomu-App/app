@@ -22,5 +22,9 @@ interface SocketListener {
 
     fun onMessage(text: String)
 
+    /**
+     * The socket is gone: closed by either side, failed, or never opened. A failed attempt must be reported too, this
+     * is what starts the reconnect.
+     */
     fun onClose()
 }
