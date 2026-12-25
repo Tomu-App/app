@@ -108,7 +108,11 @@ class Tomu private constructor(
     private var settings = snapshot.settings
     private var privateLabels: List<LocalLabel> = snapshot.labels
     private var allFolders: List<Folder> = snapshot.folders
-    private var stopped = false
+
+    /** The one run of [stop]; later calls wait for it too. */
+    private var stopping: Deferred<Unit>? = null
+    private val stopped get() = stopping != null
+
     private var purging: Deferred<Unit>? = null
     private var purgeTimer: Job? = null
 
@@ -580,8 +584,13 @@ class Tomu private constructor(
 
     /** Lets running changes finish, stops syncing, writes pending state and closes the store. Final. */
     suspend fun stop() = onDispatcher {
-        if (stopped) return@onDispatcher
-        stopped = true
+        val run = stopping ?: scope.async { shutDown() }.also { stopping = it }
+        run.await()
+    }
+
+    // ---- internals ----
+
+    private suspend fun shutDown() {
         returns++
         grace?.cancel()
         purgeTimer?.cancel()
@@ -594,8 +603,6 @@ class Tomu private constructor(
             engineScope.cancel()
         }
     }
-
-    // ---- internals ----
 
     /** For tests: ends every coroutine without writing anything, also where [stop] can no longer do its work. */
     internal fun abandon() = scope.cancel()

@@ -1512,6 +1512,24 @@ class TomuTest {
     }
 
     @Test
+    fun `a second stop returns only when the first is done`() = tomuTest {
+        val store = GatedStore()
+        val t = startTomu(store)
+        val gate = CompletableDeferred<Unit>()
+        store.closeGate = gate
+        val first = launch { t.stop() }
+        runCurrent()
+        val second = launch { t.stop() }
+        runCurrent()
+        assertFalse(first.isCompleted)
+        assertFalse(second.isCompleted)
+        gate.complete(Unit)
+        runCurrent()
+        assertTrue(first.isCompleted)
+        assertTrue(second.isCompleted)
+    }
+
+    @Test
     fun `a cancelled caller of stop does not leave the store open`() = tomuTest {
         val store = GatedStore()
         val t = startTomu(store)
