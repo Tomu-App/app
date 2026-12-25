@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.png">
+    <img alt="Tomu: shared lists without an account. Web app and sync server." src=".github/banner-light.png" width="100%">
+  </picture>
+</p>
+
 # Tomu App
 
 **Shared, end-to-end encrypted lists, shared through labels.**
