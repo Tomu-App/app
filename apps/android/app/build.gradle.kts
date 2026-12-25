@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 android {
@@ -35,6 +37,33 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { test ->
+                // Silence JDK warnings from Robolectric's native loader. The second flag exists on JDK 23+ only.
+                test.jvmArgs("--enable-native-access=ALL-UNNAMED")
+                if (JavaVersion.current() >= JavaVersion.VERSION_23) {
+                    test.jvmArgs("--sun-misc-unsafe-memory-access=allow")
+                }
+            }
+        }
+    }
+}
+
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
+
+// Unit tests run on this computer, but the Android artifact of the bundled SQLite holds native libraries for
+// Android only. Its JVM artifact of the same version has those for Windows, Linux and macOS.
+configurations.configureEach {
+    if (name.endsWith("UnitTestRuntimeClasspath")) {
+        resolutionStrategy.dependencySubstitution {
+            substitute(module("androidx.sqlite:sqlite-bundled-android"))
+                .using(module("androidx.sqlite:sqlite-bundled-jvm:${libs.versions.sqlite.get()}"))
+        }
+    }
 }
 
 dependencies {
@@ -47,7 +76,14 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
+    implementation(libs.sqlite.bundled)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(testFixtures(project(":core")))
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
