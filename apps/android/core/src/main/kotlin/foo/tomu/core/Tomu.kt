@@ -538,6 +538,8 @@ class Tomu private constructor(
         grace?.cancel()
         grace = null
         engine.goOnline()
+        // Still connected or between two attempts: check the socket, or connect without the wait.
+        engine.nudge()
         if (purgeTimer == null) {
             purgeTimer = engineScope.launch {
                 while (true) {
@@ -564,7 +566,7 @@ class Tomu private constructor(
         if (returns == before) engine.goOffline()
     }
 
-    /** Skips a pending reconnect wait (the network came back). */
+    /** The network came back: skips a pending reconnect wait, or checks that an open socket still works. */
     fun nudge() {
         scope.launch { if (!stopped) engine.nudge() }
     }

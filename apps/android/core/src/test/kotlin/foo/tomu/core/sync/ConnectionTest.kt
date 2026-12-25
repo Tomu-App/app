@@ -284,6 +284,34 @@ class ConnectionTest {
     }
 
     @Test
+    fun `nudge pings an open socket at once and drops it without an answer`() = runTest {
+        val f = FakeTransport()
+        val c = connection(f)
+        c.start()
+        f.last().open()
+        runCurrent()
+        c.nudge()
+        assertEquals(listOf(ClientMessage.Ping), f.last().sent)
+        advance(PONG_TIMEOUT_MS)
+        assertTrue(f.last().closed)
+    }
+
+    @Test
+    fun `a nudge ping and the periodic ping share one pong deadline`() = runTest {
+        val f = FakeTransport()
+        val c = connection(f)
+        c.start()
+        f.last().open()
+        advance(PING_INTERVAL_MS - 5_000)
+        c.nudge()
+        advance(5_000)
+        assertEquals(listOf(ClientMessage.Ping, ClientMessage.Ping), f.last().sent)
+        f.last().receive(PONG)
+        advance(PONG_TIMEOUT_MS)
+        assertFalse(f.last().closed)
+    }
+
+    @Test
     fun `send returns false while not open`() = runTest {
         val f = FakeTransport()
         val c = connection(f)

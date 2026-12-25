@@ -1268,6 +1268,31 @@ class TomuTest {
     }
 
     @Test
+    fun `foreground during a reconnect wait connects at once`() = tomuTest {
+        val transport = FakeTransport()
+        val (t, _) = connected(MemoryStore(), transport)
+        transport.last().drop()
+        runCurrent()
+        assertEquals(1, transport.sockets.size)
+        t.foreground()
+        runCurrent()
+        assertEquals(2, transport.sockets.size)
+        t.stop()
+    }
+
+    @Test
+    fun `foreground pings a socket that is still open`() = tomuTest {
+        val transport = FakeTransport()
+        val (t, _) = connected(MemoryStore(), transport)
+        assertFalse(ClientMessage.Ping in transport.last().sent)
+        t.foreground()
+        runCurrent()
+        assertEquals(1, transport.sockets.size)
+        assertEquals(1, transport.last().sent.count { it == ClientMessage.Ping })
+        t.stop()
+    }
+
+    @Test
     fun `a second visit to the background gets its own grace period`() = tomuTest {
         val transport = FakeTransport()
         val (t, id) = connected(MemoryStore(), transport)

@@ -69,11 +69,16 @@ class Connection(
 
     /**
      * Reconnects now (the network came back, the app came to the front): skips a pending backoff wait and replaces a
-     * socket that has been connecting for [NUDGE_REPLACE_AFTER_MS] (it may hang on a dead server). An open or a fresh
-     * socket is left alone.
+     * socket that has been connecting for [NUDGE_REPLACE_AFTER_MS] (it may hang on a dead server). A fresh socket is
+     * left alone. An open one is pinged at once: after a device sleep it may be dead and still count as open. (The web
+     * client leaves an open socket alone.)
      */
     fun nudge() {
-        if (stopped || opened) return
+        if (stopped) return
+        if (opened) {
+            ping()
+            return
+        }
         val connecting = socket != null
         if (!connecting && retryJob == null) return
         if (connecting && now() - connectStartedAt < NUDGE_REPLACE_AFTER_MS) return
@@ -150,14 +155,23 @@ class Connection(
         pingJob = scope.launch {
             while (true) {
                 delay(PING_INTERVAL_MS)
-                if (!send(ClientMessage.Ping)) break
-                pongJob = scope.launch {
-                    delay(PONG_TIMEOUT_MS)
-                    pongJob = null
-                    dropSocket()
-                }
+                if (!ping()) break
             }
         }
+    }
+
+    /** Pings and drops the socket when nothing arrives in time. False when the ping could not be sent. */
+    private fun ping(): Boolean {
+        if (!send(ClientMessage.Ping)) return false
+        // A deadline that is already running stays: an answer could not cancel a second one.
+        if (pongJob == null) {
+            pongJob = scope.launch {
+                delay(PONG_TIMEOUT_MS)
+                pongJob = null
+                dropSocket()
+            }
+        }
+        return true
     }
 
     private fun clearPong() {
