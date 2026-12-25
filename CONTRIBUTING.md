@@ -23,7 +23,7 @@ This repo holds the protocol core, the web app at `app.tomu.foo`, the sync serve
 
 - For Android work only: the Android SDK and a JDK, see [`apps/android/README.md`](apps/android/README.md).
 
-Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before you push. CI runs the same three plus the web build. Changes under `apps/android`, `apps/server`, `packages/shared` or `protocol` also run the Android workflow; run its Gradle tasks before you push them.
+Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before you push. CI runs the same three plus the web build. Changes to `apps/android`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow file also run the Android workflow; run its Gradle tasks before you push them.
 
 `pnpm install` also installs two Git hooks (husky, `.husky/`):
 

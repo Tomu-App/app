@@ -9,6 +9,9 @@ on:
       # The integration tests run the real server.
       - apps/server/**
       - packages/shared/**
+      - pnpm-lock.yaml
+      - .bun-version
+      - .node-version
       - .github/workflows/android.yml
   pull_request:
     branches: [main]
