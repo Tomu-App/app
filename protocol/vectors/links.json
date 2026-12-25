@@ -85,6 +85,14 @@
     {
       "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT is our list",
       "result": null
+    },
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZa#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": null
+    },
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZawA#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": null
     }
   ]
 }

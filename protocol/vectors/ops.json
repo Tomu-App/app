@@ -293,5 +293,140 @@
     "name": "null instead of an op",
     "json": "null",
     "kind": null
+  },
+  {
+    "name": "link list of 21 characters",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"link\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZa\",\"key\":\"Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT\"}",
+    "kind": null
+  },
+  {
+    "name": "link key of 42 characters",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"link\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\",\"key\":\"Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1s\"}",
+    "kind": null
+  },
+  {
+    "name": "unlink list with a character outside base64url",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZa!\",\"seen\":[\"Zx9Yw8Vu7Ts6Rq5Po4Nm3L\"]}",
+    "kind": null
+  },
+  {
+    "name": "unlink with a short id in seen",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\",\"seen\":[\"x\"]}",
+    "kind": null
+  },
+  {
+    "name": "unlink with a number in seen",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\",\"seen\":[1]}",
+    "kind": null
+  },
+  {
+    "name": "init with an upper-case kind",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"init\",\"kind\":\"LIST\"}",
+    "kind": null
+  },
+  {
+    "name": "op without v",
+    "json": "{\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"drop\"}",
+    "kind": null
+  },
+  {
+    "name": "op without c",
+    "json": "{\"v\":1,\"ts\":1793900000000,\"t\":\"drop\"}",
+    "kind": null
+  },
+  {
+    "name": "op without ts",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"t\":\"drop\"}",
+    "kind": null
+  },
+  {
+    "name": "op without t",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000}",
+    "kind": null
+  },
+  {
+    "name": "init without kind",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"init\"}",
+    "kind": null
+  },
+  {
+    "name": "title without text",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"title\"}",
+    "kind": null
+  },
+  {
+    "name": "add without item",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "add without text",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\"}",
+    "kind": null
+  },
+  {
+    "name": "text without item",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"text\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "text without text",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"text\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\"}",
+    "kind": null
+  },
+  {
+    "name": "check without item",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"check\",\"value\":true}",
+    "kind": null
+  },
+  {
+    "name": "check without value",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"check\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\"}",
+    "kind": null
+  },
+  {
+    "name": "move without item",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"move\",\"pos\":\"V\"}",
+    "kind": null
+  },
+  {
+    "name": "move without pos",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"move\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\"}",
+    "kind": null
+  },
+  {
+    "name": "del without item",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"del\"}",
+    "kind": null
+  },
+  {
+    "name": "meta without name",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"meta\",\"owner\":\"Lisa\"}",
+    "kind": null
+  },
+  {
+    "name": "meta without owner",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"meta\",\"name\":\"Familie\"}",
+    "kind": null
+  },
+  {
+    "name": "link without list",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"link\",\"key\":\"Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT\"}",
+    "kind": null
+  },
+  {
+    "name": "link without key",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"link\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\"}",
+    "kind": null
+  },
+  {
+    "name": "unlink without list",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"seen\":[\"Zx9Yw8Vu7Ts6Rq5Po4Nm3L\"]}",
+    "kind": null
+  },
+  {
+    "name": "unlink without seen",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\"}",
+    "kind": null
   }
 ]
