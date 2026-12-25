@@ -104,7 +104,20 @@ class DeviceSmokeTest {
         val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
         factory.init(null as KeyStore?)
         val trusted = factory.trustManagers.filterIsInstance<X509TrustManager>().single().acceptedIssuers.toSet()
-        for (root in listOf(R.raw.gts_root_r1, R.raw.gts_root_r4, R.raw.isrg_root_x1, R.raw.isrg_root_x2)) {
+        val roots = listOf(
+            R.raw.gts_root_r1,
+            R.raw.gts_root_r3,
+            R.raw.gts_root_r4,
+            R.raw.isrg_root_x1,
+            R.raw.isrg_root_x2,
+            R.raw.sslcom_root_rsa,
+            R.raw.sslcom_root_ecc,
+            R.raw.sslcom_tls_root_rsa_2022,
+            R.raw.sslcom_tls_root_ecc_2022,
+            R.raw.sectigo_root_r46,
+            R.raw.sectigo_root_e46,
+        )
+        for (root in roots) {
             val certificate = context.resources.openRawResource(root).use {
                 CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
             }

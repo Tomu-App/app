@@ -4,13 +4,17 @@
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
-            <!-- Android 7.0 does not know the current roots of the authorities Cloudflare picks from. Fingerprints are
-                 SHA-256 and match the published ones: Google's in https://pki.goog/repo/repo.json, all four in the
-                 list of roots Mozilla includes (CCADB). -->
+            <!-- Android 7.0 does not know the current roots of the authorities Cloudflare picks from: Google, Let's
+                 Encrypt, SSL.com and Sectigo (for backup certificates). Fingerprints are SHA-256. All match the list of
+                 roots Mozilla includes (CCADB); Google's, SSL.com's and Sectigo's also match the authority's own
+                 download (pki.goog/repo/repo.json, ssl.com/repository, secure.sectigo.com). -->
             <certificates src="system" />
             <!-- GTS Root R1
                  D9:47:43:2A:BD:E7:B7:FA:90:FC:2E:6B:59:10:1B:12:80:E0:E1:C7:E4:E4:0F:A3:C6:88:7F:FF:57:A7:F4:CF -->
             <certificates src="@raw/gts_root_r1" />
+            <!-- GTS Root R3
+                 34:D8:A7:3E:E2:08:D9:BC:DB:0D:95:65:20:93:4B:4E:40:E6:94:82:59:6E:8B:6F:73:C8:42:6B:01:0A:6F:48 -->
+            <certificates src="@raw/gts_root_r3" />
             <!-- GTS Root R4
                  34:9D:FA:40:58:C5:E2:63:12:3B:39:8A:E7:95:57:3C:4E:13:13:C8:3F:E6:8F:93:55:6C:D5:E8:03:1B:3C:7D -->
             <certificates src="@raw/gts_root_r4" />
@@ -20,6 +24,24 @@
             <!-- ISRG Root X2
                  69:72:9B:8E:15:A8:6E:FC:17:7A:57:AF:B7:17:1D:FC:64:AD:D2:8C:2F:CA:8C:F1:50:7E:34:45:3C:CB:14:70 -->
             <certificates src="@raw/isrg_root_x2" />
+            <!-- SSL.com Root Certification Authority RSA
+                 85:66:6A:56:2E:E0:BE:5C:E9:25:C1:D8:89:0A:6F:76:A8:7E:C1:6D:4D:7D:5F:29:EA:74:19:CF:20:12:3B:69 -->
+            <certificates src="@raw/sslcom_root_rsa" />
+            <!-- SSL.com Root Certification Authority ECC
+                 34:17:BB:06:CC:60:07:DA:1B:96:1C:92:0B:8A:B4:CE:3F:AD:82:0E:4A:A3:0B:9A:CB:C4:A7:4E:BD:CE:BC:65 -->
+            <certificates src="@raw/sslcom_root_ecc" />
+            <!-- SSL.com TLS RSA Root CA 2022
+                 8F:AF:7D:2E:2C:B4:70:9B:B8:E0:B3:36:66:BF:75:A5:DD:45:B5:DE:48:0F:8E:A8:D4:BF:E6:BE:BC:17:F2:ED -->
+            <certificates src="@raw/sslcom_tls_root_rsa_2022" />
+            <!-- SSL.com TLS ECC Root CA 2022
+                 C3:2F:FD:9F:46:F9:36:D1:6C:36:73:99:09:59:43:4B:9A:D6:0A:AF:BB:9E:7C:F3:36:54:F1:44:CC:1B:A1:43 -->
+            <certificates src="@raw/sslcom_tls_root_ecc_2022" />
+            <!-- Sectigo Public Server Authentication Root R46
+                 7B:B6:47:A6:2A:EE:AC:88:BF:25:7A:A5:22:D0:1F:FE:A3:95:E0:AB:45:C7:3F:93:F6:56:54:EC:38:F2:5A:06 -->
+            <certificates src="@raw/sectigo_root_r46" />
+            <!-- Sectigo Public Server Authentication Root E46
+                 C9:0F:26:F0:FB:1B:40:18:B2:22:27:51:9B:5C:A2:B5:3E:2C:A5:B3:BE:5C:F1:8E:FE:1B:EF:47:38:0C:53:83 -->
+            <certificates src="@raw/sectigo_root_e46" />
         </trust-anchors>
     </base-config>
 </network-security-config>
