@@ -77,8 +77,8 @@ fun ItemRow(
                         toggleableState = ToggleableState(item.checked)
                         if (enabled) customActions = actions
                     }
-                    .heightIn(min = 56.dp)
-                    .padding(start = 18.dp, top = 8.dp, bottom = 8.dp),
+                    .heightIn(min = 64.dp)
+                    .padding(start = 18.dp, top = 12.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

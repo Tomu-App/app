@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import foo.tomu.R
 import java.time.Duration
@@ -193,6 +195,12 @@ class ItemEditTest {
         sheetField().assertIsFocused()
         val cursor = sheetField().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
         assertEquals(TextRange("Milk".length), cursor)
+    }
+
+    @Test
+    fun `an entry row is at least 64 dp high`() {
+        show(newList("Milk"))
+        entry("Milk").assertHeightIsAtLeast(64.dp)
     }
 
     @Test
