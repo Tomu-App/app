@@ -570,16 +570,20 @@ export class Tomu {
     for (const m of members) m.labels = m.labels.filter((l) => l !== labelId);
     try {
       // One commit: the label's ops, the removed private label and the lists without it.
-      await eng.localOps(labelId, ops, {
-        deleteLabels: [labelId],
-        putDocs: members.map((m) => structuredClone(m)),
-      });
+      // Taken back if it fails: ops that go out later would share the label that is private again.
+      await eng.localOps(
+        labelId,
+        ops,
+        { deleteLabels: [labelId], putDocs: members.map((m) => structuredClone(m)) },
+        { takeBack: true },
+      );
     } catch (err) {
       // Only this change is taken back: other labels may have been created meanwhile.
       if (at >= 0) this.#privLabels = this.#privLabels.toSpliced(at, 0, current);
       members.forEach((m, i) => {
         if (memberAt[i]! >= 0 && !m.labels.includes(labelId))
           m.labels = m.labels.toSpliced(memberAt[i]!, 0, labelId);
+        eng.markDirty(m.id);
       });
       this.#rebuild(null);
       throw err;

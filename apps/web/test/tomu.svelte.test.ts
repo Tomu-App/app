@@ -220,7 +220,8 @@ test.each(["deleteLabel", "shareLabel"] as const)(
     await t.createLabel("C");
     commit.fail();
     await failing;
-    expect(names(t.labels.filter((l) => !l.shared))).toEqual(["A", "B", "C"]);
+    expect(names(t.labels)).toEqual(["A", "B", "C"]);
+    expect(t.labels.some((l) => l.shared)).toBe(false);
     if (change === "shareLabel") expect(t.listInfo(id)!.labelIds).toContain(a);
     await t.stop();
   },
@@ -257,7 +258,7 @@ test("a failing shareLabel brings back the label with the name it has now", asyn
   await vi.waitFor(() => expect(commit.held()).toBe(true));
   commit.fail();
   await failing;
-  expect(names(t.labels.filter((l) => !l.shared))).toEqual(["Neu"]);
+  expect(t.labels).toEqual([{ id: a, name: "Neu", shared: false, owner: null }]);
   await t.stop();
 });
 
@@ -272,6 +273,34 @@ test("a failing deleteFolder keeps a folder that was created during its commit",
   await failing;
   expect(names(t.folders)).toEqual(["A", "B", "C"]);
   await t.stop();
+});
+
+test("a failed shareLabel leaves only the private label, and it can be shared again", async () => {
+  const opts = offlineOpts();
+  const t = await startTomu(opts);
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const id = await t.createList("Liste", [a]);
+  const commit = holdCommit("deleteLabels");
+  const failing = expect(t.shareLabel(a)).rejects.toThrow("commit failed");
+  await vi.waitFor(() => expect(commit.held()).toBe(true));
+  // The state timer writes the label doc with the ops applied.
+  await flushed();
+  commit.fail();
+  await failing;
+  const only = [{ id: a, name: "A", shared: false, owner: null }];
+  expect(t.labels).toEqual(only);
+  await t.stop();
+
+  const again = await startTomu(opts);
+  const labelOps = async () => (await outboxOf(opts.dbName!, {})).filter((e) => e.doc === a);
+  expect(again.labels).toEqual(only);
+  expect(again.listInfo(id)!.labelIds).toEqual([a]);
+  expect(await labelOps()).toEqual([]);
+  expect(parseLink(await again.shareLabel(a))!.docId).toBe(a);
+  expect(again.labels).toEqual([{ id: a, name: "A", shared: true, owner: null }]);
+  expect(types(await labelOps())).toEqual(["init", "meta", "link"]);
+  await again.stop();
 });
 
 test("shareLabel needs a display name", async () => {

@@ -5,6 +5,7 @@ import {
   emptyListState,
   labelOpSchema,
   listOpSchema,
+  type LabelState,
   type Op,
 } from "@tomu/shared";
 import type { DocRecord, Origin } from "./types.ts";
@@ -62,6 +63,27 @@ export function applyToDoc(rec: DocRecord, opId: string, op: Op): DocRecord {
     else console.warn(`ignored op not valid for a label (doc ${rec.id})`);
   }
   return rec;
+}
+
+/**
+ * Removes the label ops `ids` from `state` again; `before` is the state without them. What other ops brought stays.
+ * Only for ops without `unlink`.
+ */
+export function takeBackLabelOps(state: LabelState, before: LabelState, ids: ReadonlySet<string>): void {
+  for (const id of ids) {
+    delete state.seen[id];
+    delete state.links[id];
+  }
+  // Only the first ops of a label hold an `init`, so no other one can have set this meanwhile.
+  state.initialized = before.initialized;
+  if (ids.has(state.nameStamp?.id ?? "")) {
+    state.name = before.name;
+    state.nameStamp = before.nameStamp;
+  }
+  if (ids.has(state.ownerStamp?.id ?? "")) {
+    state.owner = before.owner;
+    state.ownerStamp = before.ownerStamp;
+  }
 }
 
 export function isDropped(rec: DocRecord): boolean {

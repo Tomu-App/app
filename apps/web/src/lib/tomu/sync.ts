@@ -10,7 +10,7 @@ import {
 } from "@tomu/shared";
 import { Connection, type Connect } from "./connection.ts";
 import type { LocalStore } from "./db.ts";
-import { applyToDoc, isDropped, newDocRecord } from "./docs.ts";
+import { applyToDoc, isDropped, newDocRecord, takeBackLabelOps } from "./docs.ts";
 import { Pacer, SEND_BURST, SEND_RATE } from "./pacer.ts";
 import { reconcile } from "./reconcile.ts";
 import type { Change, DocRecord, Snapshot, SyncStatus, TombstoneKind } from "./types.ts";
@@ -306,10 +306,12 @@ export class SyncEngine {
   /**
    * Applies local ops at once, stores them in the outbox (together with `extra`, in one commit) and sends them.
    * Encrypting comes first (async, may throw for an invalid or too large op): nothing changes then.
+   * When the commit fails, the ops stay and are sent all the same: an unsaved op is better than a lost one. With
+   * `takeBack` (label docs, no `unlink`) they are removed again, for a caller that undoes its whole change.
    */
-  async localOps(docId: string, ops: Op[], extra?: Change): Promise<void> {
+  async localOps(docId: string, ops: Op[], extra?: Change, opts?: { takeBack?: boolean }): Promise<void> {
     if (this.stopped) throw new Error("sync engine is stopped");
-    const run = this.runLocalOps(docId, ops, extra);
+    const run = this.runLocalOps(docId, ops, extra, opts?.takeBack);
     this.localRuns.add(run);
     try {
       await run;
@@ -318,7 +320,7 @@ export class SyncEngine {
     }
   }
 
-  private async runLocalOps(docId: string, ops: Op[], extra?: Change): Promise<void> {
+  private async runLocalOps(docId: string, ops: Op[], extra?: Change, takeBack?: boolean): Promise<void> {
     const rec = this.docs.get(docId);
     if (!rec) throw new Error(`unknown document ${docId}`);
     if (rec.full) throw new Error(`document ${docId} is full`);
@@ -328,6 +330,7 @@ export class SyncEngine {
     for (const o of ops) envs.push(await encryptOp(docId, key, o));
     if (this.docs.get(docId) !== rec) return;
     // From here on synchronous, so no other change can interleave.
+    const before = takeBack && rec.kind === "label" ? structuredClone(rec.state) : null;
     const rows: Pending[] = [];
     envs.forEach((env, i) => {
       const o = ops[i]!;
@@ -342,6 +345,16 @@ export class SyncEngine {
       await this.opts.store.commit(
         mergeChange({ addOutbox: rows.map((r) => ({ doc: r.doc, env: r.env })) }, extra),
       );
+    } catch (err) {
+      if (before && rec.kind === "label") {
+        // Not sent yet: `stored` is still false.
+        this.outbox = this.outbox.filter((e) => !rows.includes(e));
+        takeBackLabelOps(rec.state, before, new Set(rows.map((r) => r.env.id)));
+        // The state may have been written meanwhile, with these ops.
+        this.markDirty(docId);
+        this.emitStatus();
+      }
+      throw err;
     } finally {
       // Sending an unsaved op beats losing it; it is only held back until the commit has settled.
       for (const r of rows) r.stored = true;
@@ -801,7 +814,8 @@ export class SyncEngine {
 
   // ---- persistence ----
 
-  private markDirty(id: string): void {
+  /** Has `flush()` write the record again. */
+  markDirty(id: string): void {
     this.pending.add(id);
     this.scheduleFlush();
   }

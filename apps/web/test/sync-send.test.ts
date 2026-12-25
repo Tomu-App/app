@@ -1,4 +1,4 @@
-import type { ClientMessage } from "@tomu/shared";
+import type { ClientMessage, LabelState } from "@tomu/shared";
 import { afterEach, expect, test, vi } from "vitest";
 import { newDocRecord } from "../src/lib/tomu/docs.ts";
 import {
@@ -484,5 +484,28 @@ test("removing a list that was never created releases the link that waited for i
   await engine.removeDoc(D, { tombstone: "dropped" });
   expect(sentTo(ws())).toEqual([A]);
   answer("network");
+  await engine.stop();
+});
+
+test("ops that are taken back when they cannot be saved are never sent", async () => {
+  const { engine, store, ws } = await startEngine({ docs: [newDocRecord(A, KA, "link", "label")] });
+  let fail!: (err: Error) => void;
+  const commit = vi
+    .spyOn(store, "commit")
+    .mockImplementationOnce(() => new Promise<void>((_, reject) => (fail = reject)));
+  const failing = expect(
+    engine.localOps(A, [op({ t: "init", kind: "label" }), meta()], undefined, { takeBack: true }),
+  ).rejects.toThrow("commit failed");
+  await vi.waitFor(() => expect(commit).toHaveBeenCalled());
+  // Another change of the label while the commit is on its way: it stays, and is the only one sent.
+  await engine.localOps(A, [link(D)]);
+  fail(new Error("commit failed"));
+  await failing;
+  await settle(engine);
+  expect(opMsgs(ws()).length).toBe(1);
+  const state = engine.docs.get(A)!.state as LabelState;
+  expect(state).toMatchObject({ initialized: false, name: "", nameStamp: null, owner: "", ownerStamp: null });
+  expect(Object.values(state.links).map((l) => l.list)).toEqual([D]);
+  expect(Object.keys(state.seen)).toEqual([opMsgs(ws())[0]!.op.id]);
   await engine.stop();
 });
