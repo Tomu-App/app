@@ -51,10 +51,11 @@ fun NewListDialog(ui: Ui, state: TomuState, onClose: () -> Unit) {
     var busy by retain { mutableStateOf(false) }
     var tried by retain { mutableStateOf(false) }
     val failed by ui.failed.collectAsState()
-    val valid = jsTrim(title.text.toString()).isNotEmpty() && !busy
+    // Read when called, not taken from the last composition: a second tap can come before the next one.
+    fun valid() = jsTrim(title.text.toString()).isNotEmpty() && !busy
 
     fun save() {
-        if (!valid) return
+        if (!valid()) return
         busy = true
         tried = true
         ui.run {
@@ -77,7 +78,7 @@ fun NewListDialog(ui: Ui, state: TomuState, onClose: () -> Unit) {
         }
         DialogActions {
             GhostButton(stringResource(R.string.new_list_cancel), onClose)
-            SolidButton(stringResource(R.string.new_list_save), ::save, enabled = valid)
+            SolidButton(stringResource(R.string.new_list_save), ::save, enabled = valid())
         }
     }
 }

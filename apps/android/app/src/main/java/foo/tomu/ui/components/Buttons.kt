@@ -41,15 +41,22 @@ fun BarIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
 /** A primary action: solid ink. */
 @Composable
 fun SolidButton(text: String, onClick: () -> Unit, enabled: Boolean = true) =
-    TextAction(text, onClick, enabled, TomuTheme.colors.ink, TomuTheme.colors.sheet)
+    TextAction(text, onClick, enabled, TomuTheme.colors.ink, TomuTheme.colors.sheet, TomuTheme.colors.ink)
 
-/** Cancel and other secondary actions: the same border without the fill. */
+/** Cancel and other secondary actions: the same border without the fill. `color` is that of text and border. */
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit) =
-    TextAction(text, onClick, true, Color.Transparent, TomuTheme.colors.ink)
+fun GhostButton(text: String, onClick: () -> Unit, color: Color = TomuTheme.colors.ink) =
+    TextAction(text, onClick, true, Color.Transparent, color, color)
 
 @Composable
-private fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean, fill: Color, content: Color) {
+private fun TextAction(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    fill: Color,
+    content: Color,
+    line: Color,
+) {
     Surface(
         onClick,
         Modifier.alpha(if (enabled) 1f else 0.45f).semantics { role = Role.Button },
@@ -57,7 +64,7 @@ private fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean, fill
         shape = RoundedCornerShape(6.dp),
         color = fill,
         contentColor = content,
-        border = BorderStroke(3.dp, TomuTheme.colors.ink),
+        border = BorderStroke(3.dp, line),
     ) {
         Box(
             Modifier.heightIn(min = 54.dp).widthIn(min = 54.dp).padding(horizontal = 22.dp, vertical = 8.dp),

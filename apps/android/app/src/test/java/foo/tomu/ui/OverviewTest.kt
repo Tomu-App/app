@@ -1,6 +1,7 @@
 package foo.tomu.ui
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -108,6 +109,25 @@ class OverviewTest {
         val list = tomu.state.value.lists.single()
         assertEquals("Barbecue", list.title)
         assertEquals(Screen.ListDetail(list.id), harness.ui.nav.current)
+    }
+
+    @Test
+    fun `two saves before the dialog redraws make one list`() {
+        harness.show(Screen.Overview)
+        newListButton().performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("Barbecue")
+        val button = rule.onNodeWithText(string(R.string.new_list_save)).fetchSemanticsNode()
+        val save = button.config[SemanticsActions.OnClick].action!!
+
+        rule.runOnUiThread {
+            save()
+            save()
+        }
+        harness.await { tomu.state.value.lists.isNotEmpty() }
+        // Changes run in the order they were asked for: once this one is done, a second list would be there too.
+        runBlocking { tomu.createFolder("done") }
+
+        assertEquals(1, tomu.state.value.lists.size)
     }
 
     @Test
