@@ -5,6 +5,7 @@ import foo.tomu.core.LabelInfo
 import foo.tomu.core.ListInfo
 import foo.tomu.core.merge.ListView
 import foo.tomu.core.store.Folder
+import java.text.BreakIterator
 import java.text.Collator
 import java.util.Locale
 
@@ -39,10 +40,14 @@ fun canRename(label: LabelInfo): Boolean = label.owner == null
 fun daysLeft(binUntil: Long, now: Long): Int =
     Math.floorDiv(binUntil - now + DAY_MS - 1, DAY_MS).toInt().coerceAtLeast(1)
 
-/** `text` cut to at most `max` UTF-16 units. A character that needs two of them is dropped whole. */
+/**
+ * `text` cut to at most `max` UTF-16 units. What reads as one character but takes several of them (an emoji, a
+ * flag, a family) is dropped whole.
+ */
 fun limited(text: String, max: Int): String {
     if (text.length <= max) return text
-    val end = if (max > 0 && text[max - 1].isHighSurrogate()) max - 1 else max
+    val characters = BreakIterator.getCharacterInstance().apply { setText(text) }
+    val end = if (characters.isBoundary(max)) max else characters.preceding(max)
     return text.substring(0, end)
 }
 

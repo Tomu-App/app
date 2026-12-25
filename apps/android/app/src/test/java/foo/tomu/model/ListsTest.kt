@@ -92,6 +92,20 @@ class ListsTest {
     }
 
     @Test
+    fun `limited never cuts an emoji of several code points`() {
+        val head = "a".repeat(199)
+        // Family (joined with zero width joiners), flag, skin tone, keycap, variation selector.
+        for (emoji in listOf("👨‍👩‍👧", "🇩🇪", "👍🏽", "1️⃣", "❤️")) {
+            for (max in head.length + 1 until head.length + emoji.length) {
+                assertEquals("$emoji at $max", head, limited(head + emoji, max))
+            }
+            assertEquals(head + emoji, limited(head + emoji + "b", head.length + emoji.length))
+        }
+        assertEquals("🇩🇪", limited("🇩🇪🇫🇷", 6))
+        assertEquals("", limited("👨‍👩‍👧", 3))
+    }
+
+    @Test
     fun `legalLinks gives imprint and privacy policy in the language`() {
         assertEquals("https://tomu.foo/en/legal-notice" to "https://tomu.foo/en/privacy", legalLinks("en"))
         assertEquals("https://tomu.foo/impressum" to "https://tomu.foo/datenschutz", legalLinks("de"))
