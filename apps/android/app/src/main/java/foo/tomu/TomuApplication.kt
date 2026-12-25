@@ -10,7 +10,6 @@ import foo.tomu.data.openTomuDatabase
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /** One client per process: it starts with the app and lives as long as the process does. */
@@ -30,10 +29,9 @@ class TomuApplication : Application() {
             val store = RoomStore(openTomuDatabase(this@TomuApplication))
             Tomu.start(store, OkHttpTransport(httpClient), BuildConfig.API_URL)
         }
-        scope.launch {
-            // Watched only now: the client has to be started before it can go online. An app that is in front by
-            // then gets its start event right away.
-            val lifecycle = AppLifecycle(tomu.await(), this)
+        // Watched only once the client is started: it has to be before it can go online. An app that is in front by
+        // then gets its start event right away.
+        scope.launchAppLifecycle(tomu) { lifecycle ->
             ProcessLifecycleOwner.get().lifecycle.addObserver(lifecycle)
             getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(lifecycle.networkCallback)
         }

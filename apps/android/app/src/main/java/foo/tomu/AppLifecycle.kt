@@ -7,7 +7,16 @@ import androidx.lifecycle.LifecycleOwner
 import foo.tomu.core.Tomu
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+/**
+ * Hands [observe] the observer once the client is started. Its events run in this scope and not in the coroutine that
+ * waits for the client: that one is finished long before the first of them.
+ */
+fun CoroutineScope.launchAppLifecycle(tomu: Deferred<Tomu>, observe: (AppLifecycle) -> Unit): Job =
+    launch { observe(AppLifecycle(tomu.await(), this@launchAppLifecycle)) }
 
 /** Ties the client to the app: in front it syncs, behind it sends what waits and disconnects. */
 class AppLifecycle(private val tomu: Tomu, private val scope: CoroutineScope) : DefaultLifecycleObserver {
