@@ -113,9 +113,11 @@ data class Change(
 )
 
 /**
- * Both changes as one write: lists are concatenated, and where both put the same id or set the same tombstone or
- * setting, `other` wins. The parts still apply in field order, so this is not the same as committing one after the
- * other: a delete in either change also removes what the other puts.
+ * Both changes as one write. Lists are concatenated; where both put the same doc, label or folder, or set the same
+ * tombstone or setting, `other` wins. An outbox op that both add is added once.
+ *
+ * This is not the same as committing one after the other: the parts still apply in the order of the fields. So a
+ * delete, remove or clear in either change also takes away what the other one puts or adds.
  */
 operator fun Change.plus(other: Change): Change = Change(
     putDocs = putDocs + other.putDocs,
@@ -145,6 +147,7 @@ private fun merge(a: SettingsPatch?, b: SettingsPatch?): SettingsPatch? {
 }
 
 data class Snapshot(
+    /** In no particular order; the overview order is [StoredDoc.rank]. */
     val docs: List<StoredDoc>,
     /** In the order the ops were added. */
     val outbox: List<PendingOp>,
@@ -156,10 +159,14 @@ data class Snapshot(
 )
 
 interface LocalStore {
-    /** Everything stored. Creates the settings with a new client id on first use. */
+    /** Everything stored. Creates the settings with a new client id on first use. Fails after [close]. */
     suspend fun load(): Snapshot
 
-    /** Applies the change atomically; calls run in call order. */
+    /**
+     * Applies the change atomically; calls run in call order. It may come before the first [load]. After [close] it
+     * throws and writes nothing. A caller that is cancelled cannot tell whether the change was written: it is
+     * written whole or not at all.
+     */
     suspend fun commit(change: Change)
 
     /** Closes after the queued commits ran, so a write started just before stop still lands. */

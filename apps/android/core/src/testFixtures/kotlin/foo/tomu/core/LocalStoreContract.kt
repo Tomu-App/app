@@ -89,6 +89,25 @@ abstract class LocalStoreContract {
     }
 
     @Test
+    fun `a commit before the first load is kept`() = runTest {
+        val s = newStore()
+        s.commit(Change(putDocs = listOf(doc("L")), settings = SettingsPatch(displayName = "Lisa")))
+        val snap = s.load()
+        assertEquals(listOf("L"), snap.docs.map { it.id })
+        assertEquals("Lisa", snap.settings.displayName)
+        assertTrue(isId22(snap.settings.clientId))
+    }
+
+    @Test
+    fun `a closed store refuses commit and load and writes nothing`() = runTest {
+        val s = newStore()
+        s.close()
+        assertTrue(runCatching { s.commit(Change(putDocs = listOf(doc("L")))) }.isFailure)
+        assertTrue(runCatching { s.load() }.isFailure)
+        assertTrue(reopen(s).load().docs.isEmpty())
+    }
+
+    @Test
     fun `commit writes all stores in one transaction and load reads them back`() = runTest {
         val s = newStore()
         s.commit(
