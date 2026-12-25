@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.animalsniffer)
     `java-test-fixtures`
 }
 
@@ -23,6 +24,20 @@ sourceSets {
     test {
         resources.srcDir("../../../protocol/vectors")
     }
+}
+
+// This module is compiled against the JDK, which has more than Android 7. Android lint does not check the API level
+// of a JVM module, so the compiled classes are checked against the signatures of API 24 instead.
+animalsniffer {
+    // Only what ships: the tests run on this computer's JDK.
+    sourceSets = listOf(project.sourceSets.main.get())
+}
+
+// `./gradlew lint`, as CI runs it, includes the check.
+tasks.register("lint") {
+    group = "verification"
+    description = "Checks that no API above Android 7 is used."
+    dependsOn("animalsnifferMain")
 }
 
 testing {
@@ -57,4 +72,6 @@ dependencies {
     testFixturesImplementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+
+    signature(variantOf(libs.android.api24.signature) { artifactType("signature") })
 }
