@@ -163,6 +163,25 @@ test("addDoc that cannot be saved does not leave the record in memory", async ()
   await engine.stop();
 });
 
+test("a POST from before a dropped connection that fails late is tried again at once", async () => {
+  fakeTimers();
+  const f = fakeFetch();
+  const answer = f.hold();
+  const { engine, ws } = await startEngine({ fetch: f.fetch });
+  await engine.addDoc(newDocRecord(D, K, "own", "list"));
+  await settle(engine);
+  ws().drop();
+  await vi.advanceTimersByTimeAsync(2_000); // longer than the first backoff
+  ws().open();
+  await settle(engine);
+  expect(f.calls).toEqual([URL_D]);
+
+  answer("network");
+  await settle(engine);
+  expect(f.calls).toEqual([URL_D, URL_D]);
+  expect(subs(ws())).toEqual([{ type: "subscribe", docs: [{ doc: D, since: 0 }] }]);
+});
+
 test.each([429, "network" as const])(
   "POST failing with %s is retried after CREATE_RETRY_MS, ops wait",
   async (failure) => {

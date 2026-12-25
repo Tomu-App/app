@@ -658,6 +658,7 @@ export class SyncEngine {
       while (this.ready && this.started) {
         const rec = [...this.docs.values()].find((r) => r.origin === "own" && !r.created);
         if (!rec) break;
+        const attempt = this.gen;
         let status: number | null = null;
         try {
           const post = this.opts.fetch; // called unbound: a fetch with a foreign `this` throws in browsers
@@ -669,6 +670,9 @@ export class SyncEngine {
         if (!this.started) return;
         if (status !== 201 && status !== 409) {
           console.warn(`doc creation failed (doc ${rec.id}, ${status ?? "network"})`);
+          // The request belongs to a connection that is gone: its failure says nothing about this one, and the
+          // open handler of this one found us busy.
+          if (attempt !== this.gen) continue;
           this.scheduleCreateRetry();
           break;
         }
