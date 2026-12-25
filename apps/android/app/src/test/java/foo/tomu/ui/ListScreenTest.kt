@@ -2,7 +2,11 @@ package foo.tomu.ui
 
 import android.content.Context
 import android.os.Looper
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -37,6 +41,7 @@ import foo.tomu.core.protocol.newDocKey
 import foo.tomu.core.store.Change
 import foo.tomu.core.store.TombstoneKind
 import java.time.Duration
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -157,6 +162,72 @@ class ListScreenTest {
         field().assertIsFocused()
         entry("Milk").assertExists()
         rule.onNodeWithText(string(R.string.fresh_mark), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `an added entry below the fold is scrolled into view`() {
+        val id = newList(*Array(30) { "Entry $it" })
+        show(id)
+
+        field().performTextInput("Oat milk")
+        addButton().performClick()
+        harness.await { items(id).size == 31 }
+
+        entry("Oat milk").assertIsDisplayed()
+    }
+
+    @Test
+    fun `an added entry that shows anyway does not move the list`() {
+        val id = newList("Milk", *Array(30) { "Entry $it" })
+        repeat(30) { tick(id, "Entry $it") }
+        show(id)
+        val milkTop = top("Milk")
+
+        field().performTextInput("Oat milk")
+        addButton().performClick()
+        harness.await { items(id).size == 32 }
+
+        entry("Oat milk").assertIsDisplayed()
+        assertEquals(milkTop, top("Milk"), 1f)
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun `the keyboard starts sentences with a capital and keeps its enter key`() {
+        val id = newList()
+        harness.ui.nav.open(Screen.ListDetail(id))
+        var asked: EditorInfo? = null
+        rule.setContent {
+            InterceptPlatformTextInput({ request, _ ->
+                asked = EditorInfo().also { request.createInputConnection(it) }
+                awaitCancellation()
+            }) { Shell(harness.ui) }
+        }
+
+        field().performClick()
+        rule.waitForIdle()
+
+        val info = checkNotNull(asked)
+        assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0)
+        assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0)
+        assertEquals(EditorInfo.IME_ACTION_UNSPECIFIED, info.imeOptions and EditorInfo.IME_MASK_ACTION)
+    }
+
+    @Test
+    fun `back from sharing keeps the draft and the place in the list`() {
+        val id = newList(*Array(30) { "Entry $it" })
+        show(id)
+        field().performTextInput("Half typed")
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Entry 20"))
+        rule.waitForIdle()
+        val place = top("Entry 20")
+
+        rule.onNodeWithContentDescription(string(R.string.menu_share)).performClick()
+        field().assertDoesNotExist()
+        rule.runOnUiThread { harness.ui.nav.back() }
+
+        assertEquals("Half typed", typed())
+        assertEquals(place, top("Entry 20"), 1f)
     }
 
     @OptIn(ExperimentalTestApi::class)

@@ -18,11 +18,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -85,6 +85,8 @@ fun Shell(ui: Ui) {
     val failed by ui.failed.collectAsState()
     // Kept here, so that the overview is where it was left.
     val overviewScroll = rememberLazyListState()
+    // What a list screen saves (draft, scroll position) is kept per list while another screen is on top of it.
+    val lists = rememberSaveableStateHolder()
     val barShown = waiting != null || binned != null || failed
 
     LaunchedEffect(ui.nav.current) { ui.clearFailed() }
@@ -100,8 +102,10 @@ fun Shell(ui: Ui) {
                 Box(Modifier.weight(1f).then(above)) {
                     when (val screen = ui.nav.current) {
                         Screen.Overview -> OverviewScreen(ui, state, overviewScroll)
-                        // Keyed: another list starts with its own draft, marks and scroll position.
-                        is Screen.ListDetail -> key(screen.id) { ListScreen(screen.id, state, ui) }
+                        // Per id: another list starts with its own draft, marks and scroll position.
+                        is Screen.ListDetail -> lists.SaveableStateProvider(screen.id) {
+                            ListScreen(screen.id, state, ui)
+                        }
                         // The screens that do not exist yet.
                         else -> Column(Modifier.fillMaxSize()) {
                             Board()

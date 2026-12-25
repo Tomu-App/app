@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -104,7 +105,7 @@ private class Tear(val ids: Set<String>) {
     val progress = Animatable(0f)
 }
 
-/** One list. The caller keys it by `id`. */
+/** One list. The caller keeps its state apart by `id`. */
 @Composable
 fun ListScreen(id: String, state: TomuState, ui: Ui) {
     val view = state.views[id]
@@ -245,6 +246,24 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
         before[0] = view
     }
 
+    // The entry just added here, until it has been brought into view: the field is below the list, so a new entry
+    // can land out of sight.
+    var added by remember { mutableStateOf<String?>(null) }
+    val addedAt = open.indexOfFirst { it.id == added }
+    LaunchedEffect(added, addedAt) {
+        if (addedAt < 0) return@LaunchedEffect
+        // The list is laid out with the new entry from the next frame on.
+        withFrameNanos {}
+        val layout = listState.layoutInfo
+        val shows = layout.visibleItemsInfo.any {
+            it.key == added && it.offset >= layout.viewportStartOffset &&
+                it.offset + it.size <= layout.viewportEndOffset
+        }
+        // After the row at the top of the list.
+        if (!shows) listState.animateScrollToItem(addedAt + 1)
+        added = null
+    }
+
     val row: @Composable LazyItemScope.(ListItem) -> Unit = { item ->
         Box(Modifier.animateItem(null, tween(MOVE_MS), null).then(leaving(item.id in gone))) {
             ItemRow(
@@ -295,9 +314,10 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
                 }
             }
             if (!binned) {
-                AddField(id, ui, fieldHeight) { added ->
-                    fresh.own(listOf(added))
+                AddField(id, ui, fieldHeight) { entry ->
+                    fresh.own(listOf(entry))
                     marksChanged++
+                    added = entry
                 }
             }
         }
