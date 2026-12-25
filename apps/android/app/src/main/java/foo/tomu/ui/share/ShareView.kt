@@ -147,8 +147,9 @@ internal fun SharePage(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    // Before the scrolling, so that what scrolls ends above the keyboard: the window does not shrink.
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp, vertical = 20.dp),
                 content = content,
             )

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -19,6 +20,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.IntentCompat
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import foo.tomu.R
 import foo.tomu.core.MemoryStore
 import foo.tomu.core.id22
@@ -252,6 +256,34 @@ class ShareTest {
         content()
 
         rule.onNode(hasSetTextAction() and hasText("Sam")).assertExists()
+    }
+
+    // The window does not shrink for the keyboard: what scrolls has to end above it.
+    @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the name form ends above the keyboard`() {
+        val id = runBlocking { tomu.createLabel("Family") }
+        harness.show(Screen.LabelShare(id), largeView = true)
+        tap(R.string.share_label_create)
+        harness.await { shows(string(R.string.share_name_prompt)) }
+        val window = rule.activity.window.decorView
+        val keyboard = window.height / 2
+
+        rule.runOnUiThread {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard))
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(window, insets)
+        }
+        rule.waitForIdle()
+
+        val above = window.height - keyboard
+        val viewport = rule.onNode(hasScrollAction() and !hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("what scrolls ends above the keyboard", viewport.bottom <= above)
+        button(R.string.share_name_save).performScrollTo()
+        val save = button(R.string.share_name_save).fetchSemanticsNode()
+        assertTrue("Continue is whole above the keyboard", save.positionInRoot.y + save.size.height <= above)
     }
 
     @Test
