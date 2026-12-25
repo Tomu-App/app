@@ -270,7 +270,10 @@ test("two shareLabel calls at once share the label once", async () => {
   const real = LocalStore.prototype.commit;
   let shares = 0;
   // A second commit of the label's ops would fail and take them back, with the `init` of the first.
-  const spy = vi.spyOn(LocalStore.prototype, "commit").mockImplementation(function (this: LocalStore, change) {
+  const spy = vi.spyOn(LocalStore.prototype, "commit").mockImplementation(function (
+    this: LocalStore,
+    change,
+  ) {
     if (change.deleteLabels && ++shares > 1) return Promise.reject(new Error("commit failed"));
     return real.call(this, change);
   });
