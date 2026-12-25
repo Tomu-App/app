@@ -44,6 +44,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -87,6 +88,7 @@ import foo.tomu.ui.components.OfflineMark
 import foo.tomu.ui.components.Sheet
 import foo.tomu.ui.theme.TomuTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** How long an entry from elsewhere is marked new. */
 private const val FRESH_MS = 10_000L
@@ -249,6 +251,8 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
     // The entry just added here, until it has been brought into view: the field is below the list, so a new entry
     // can land out of sight.
     var added by remember { mutableStateOf<String?>(null) }
+    // Outside the effect: a touch cancels the scroll, and the effect must be done with the entry by then.
+    val scrolls = rememberCoroutineScope()
     val addedAt = open.indexOfFirst { it.id == added }
     LaunchedEffect(added, addedAt) {
         if (addedAt < 0) return@LaunchedEffect
@@ -260,7 +264,7 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
                 it.offset + it.size <= layout.viewportEndOffset
         }
         // After the row at the top of the list.
-        if (!shows) listState.animateScrollToItem(addedAt + 1)
+        if (!shows) scrolls.launch { listState.animateScrollToItem(addedAt + 1) }
         added = null
     }
 

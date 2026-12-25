@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.text.input.ImeAction
@@ -189,6 +190,45 @@ class ListScreenTest {
 
         entry("Oat milk").assertIsDisplayed()
         assertEquals(milkTop, top("Milk"), 1f)
+    }
+
+    @Test
+    fun `a touch ends the scroll to an added entry for good`() {
+        val id = newList(*Array(30) { "Entry $it" })
+        show(id)
+        field().performTextInput("Oat milk")
+        rule.mainClock.autoAdvance = false
+        addButton().performClick()
+        harness.await { items(id).size == 31 }
+        // Frame by frame until the list is on its way.
+        var frames = 0
+        while (rule.onAllNodes(hasText("Entry 3") and isToggleable()).fetchSemanticsNodes().isNotEmpty()) {
+            rule.mainClock.advanceTimeByFrame()
+            assertTrue(++frames < 100)
+        }
+
+        rule.onNode(hasScrollToNodeAction()).performTouchInput {
+            down(center)
+            up()
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        // Stopped on the way there, and the touch ticked nothing.
+        entry("Oat milk").assertDoesNotExist()
+        entry("Entry 0").assertDoesNotExist()
+        assertTrue(items(id).none { it.checked })
+        // The lowest row: nodes of rows that were just scrolled past can linger above.
+        val seen = (1 until 30).map { "Entry $it" }.last { text ->
+            rule.onAllNodes(hasText(text) and isToggleable()).fetchSemanticsNodes().isNotEmpty()
+        }
+        val place = top(seen)
+
+        // Something above the added entry changes.
+        runBlocking { tomu.deleteItem(id, items(id).first().id) }
+        rule.waitForIdle()
+
+        entry("Oat milk").assertDoesNotExist()
+        assertEquals(place, top(seen), 1f)
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
