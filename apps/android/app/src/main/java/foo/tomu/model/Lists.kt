@@ -1,0 +1,65 @@
+// What the screens derive from the client's state; apps/web/src/lib/app/lists.ts and legal.ts.
+package foo.tomu.model
+
+import foo.tomu.core.LabelInfo
+import foo.tomu.core.ListInfo
+import foo.tomu.core.merge.ListView
+import foo.tomu.core.store.Folder
+import java.text.Collator
+import java.util.Locale
+
+private const val DAY_MS = 86_400_000L
+private const val SITE = "https://tomu.foo"
+
+/** One block of the overview; `folder` is null for the lists without one. */
+data class ListGroup(val folder: Folder?, val lists: List<ListInfo>)
+
+/** Number of entries not yet checked off; 0 while the list content is unknown. */
+fun openCount(view: ListView?): Int = view?.items?.count { !it.checked } ?: 0
+
+/**
+ * Lists without folder first, then folders by name; empty groups are dropped. Lists keep the order they come in
+ * (`TomuState.lists` is sorted by rank), so the overview order is the user's own.
+ */
+fun groupLists(lists: List<ListInfo>, folders: List<Folder>, locale: Locale): List<ListGroup> {
+    val collator = Collator.getInstance(locale)
+    val known = folders.mapTo(HashSet()) { it.id }
+    val byFolder = lists.groupBy { list -> list.folderId?.takeIf { it in known } }
+    val sorted = folders.sortedWith { a, b -> collator.compare(a.name, b.name) }
+    return (listOf(null) + sorted).mapNotNull { folder -> byFolder[folder?.id]?.let { ListGroup(folder, it) } }
+}
+
+/** "Lisa / Familie" for foreign shared labels, else the plain name. */
+fun labelText(label: LabelInfo): String = if (label.owner != null) "${label.owner} / ${label.name}" else label.name
+
+/** Only own labels can be renamed. */
+fun canRename(label: LabelInfo): Boolean = label.owner == null
+
+/** Whole days until the wastebin purges a list, rounded up and never below 1. */
+fun daysLeft(binUntil: Long, now: Long): Int =
+    Math.floorDiv(binUntil - now + DAY_MS - 1, DAY_MS).toInt().coerceAtLeast(1)
+
+/** `text` cut to at most `max` UTF-16 units. A character that needs two of them is dropped whole. */
+fun limited(text: String, max: Int): String {
+    if (text.length <= max) return text
+    val end = if (max > 0 && text[max - 1].isHighSurrogate()) max - 1 else max
+    return text.substring(0, end)
+}
+
+/** Imprint and privacy policy on the website, in this order. */
+fun legalLinks(language: String): Pair<String, String> =
+    if (language == "en") {
+        "$SITE/en/legal-notice" to "$SITE/en/privacy"
+    } else {
+        "$SITE/impressum" to "$SITE/datenschutz"
+    }
+
+/**
+ * The ids before and after `moved` in `ids`; null at an end. Both are null too when `moved` is not in `ids`, so
+ * the caller checks that first.
+ */
+fun neighbours(ids: List<String>, moved: String): Pair<String?, String?> {
+    val at = ids.indexOf(moved)
+    if (at < 0) return null to null
+    return ids.getOrNull(at - 1) to ids.getOrNull(at + 1)
+}
