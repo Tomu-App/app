@@ -91,7 +91,10 @@ data class SettingsPatch(
     override fun toString() = "SettingsPatch"
 }
 
-/** One atomic write. A store applies the parts in the order of the fields. */
+/**
+ * One atomic write. A store applies the parts in the order of the fields.
+ * Every put inserts or replaces by id, and a tombstone added again takes the new kind.
+ */
 data class Change(
     val putDocs: List<StoredDoc> = emptyList(),
     val deleteDocs: List<String> = emptyList(),
@@ -109,7 +112,11 @@ data class Change(
     val settings: SettingsPatch? = null,
 )
 
-/** Both changes as one write; where they set the same thing, `other` wins. */
+/**
+ * Both changes as one write: lists are concatenated, and where both put the same id or set the same tombstone or
+ * setting, `other` wins. The parts still apply in field order, so this is not the same as committing one after the
+ * other: a delete in either change also removes what the other puts.
+ */
 operator fun Change.plus(other: Change): Change = Change(
     putDocs = putDocs + other.putDocs,
     deleteDocs = deleteDocs + other.deleteDocs,

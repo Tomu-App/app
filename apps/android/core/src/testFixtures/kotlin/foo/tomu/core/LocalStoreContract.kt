@@ -1,15 +1,18 @@
 package foo.tomu.core
 
+import foo.tomu.core.protocol.DocKind
 import foo.tomu.core.protocol.isId22
 import foo.tomu.core.store.Change
 import foo.tomu.core.store.Folder
 import foo.tomu.core.store.LocalLabel
 import foo.tomu.core.store.LocalStore
 import foo.tomu.core.store.OpRef
+import foo.tomu.core.store.Origin
 import foo.tomu.core.store.PendingOp
 import foo.tomu.core.store.STATE_VERSION
 import foo.tomu.core.store.Settings
 import foo.tomu.core.store.SettingsPatch
+import foo.tomu.core.store.StoredDoc
 import foo.tomu.core.store.TombstoneKind
 import foo.tomu.core.sync.toStored
 import kotlinx.coroutines.CoroutineStart
@@ -34,6 +37,23 @@ abstract class LocalStoreContract {
     protected abstract suspend fun failNextFolderWrite(store: LocalStore)
 
     private fun doc(id: String) = listDoc(id).toStored()
+
+    // No field has its default, so a store that loses one cannot pass.
+    private val fullDoc = StoredDoc(
+        id = "L",
+        key = key43("key"),
+        origin = Origin.LABEL,
+        created = true,
+        missing = true,
+        full = true,
+        lastSeq = 5_000_000_000,
+        labels = listOf("Q", "P"),
+        folder = "F",
+        rank = -3,
+        binUntil = 1_800_000_000_000,
+        kind = DocKind.LIST,
+        state = "{\"title\":\"M\u00fcll \ud83e\uddf9\\n\"}",
+    )
 
     @Test
     fun `first open creates settings with a client id that survives reopening`() = runTest {
@@ -88,6 +108,46 @@ abstract class LocalStoreContract {
         assertEquals(listOf(LocalLabel("P", "Familie")), snap.labels)
         assertEquals(listOf(Folder("F", "Haus")), snap.folders)
         assertEquals("Lisa", snap.settings.displayName)
+    }
+
+    @Test
+    fun `every field of a doc is read back as it was put`() = runTest {
+        val s = newStore()
+        // The flags differ between the docs, so that mixed up fields show.
+        val unknown = fullDoc.copy(
+            id = "U",
+            origin = Origin.LINK,
+            created = false,
+            full = false,
+            labels = emptyList(),
+            folder = null,
+            binUntil = null,
+            kind = null,
+            state = null,
+        )
+        val label = fullDoc.copy(id = "B", origin = Origin.OWN, created = false, missing = false, kind = DocKind.LABEL)
+        s.commit(Change(putDocs = listOf(fullDoc, unknown, label)))
+        s.close()
+        val docs = reopen(s).load().docs.associateBy { it.id }
+        assertEquals(mapOf("L" to fullDoc, "U" to unknown, "B" to label), docs)
+    }
+
+    @Test
+    fun `putting a doc again replaces it`() = runTest {
+        val s = newStore()
+        s.commit(Change(putDocs = listOf(fullDoc)))
+        val changed = fullDoc.copy(
+            origin = Origin.OWN,
+            missing = false,
+            lastSeq = 1,
+            labels = listOf("R"),
+            folder = null,
+            rank = 2,
+            binUntil = null,
+            state = "{}",
+        )
+        s.commit(Change(putDocs = listOf(changed)))
+        assertEquals(listOf(changed), s.load().docs)
     }
 
     @Test
@@ -192,6 +252,38 @@ abstract class LocalStoreContract {
             mapOf("a" to TombstoneKind.DROPPED, "b" to TombstoneKind.FORGOTTEN),
             reopen(s).load().tombstones,
         )
+    }
+
+    @Test
+    fun `adding a tombstone again replaces its kind`() = runTest {
+        val s = newStore()
+        s.commit(Change(addTombstones = mapOf("a" to TombstoneKind.DROPPED, "b" to TombstoneKind.FORGOTTEN)))
+        s.commit(Change(addTombstones = mapOf("a" to TombstoneKind.FORGOTTEN, "b" to TombstoneKind.DROPPED)))
+        assertEquals(
+            mapOf("a" to TombstoneKind.FORGOTTEN, "b" to TombstoneKind.DROPPED),
+            s.load().tombstones,
+        )
+    }
+
+    @Test
+    fun `a settings patch keeps the fields it leaves out`() = runTest {
+        val s = newStore()
+        s.commit(Change(settings = SettingsPatch(displayName = "Lisa", largeView = true, binDays = 30)))
+        s.commit(Change(settings = SettingsPatch(clockLast = 5_000_000_000, onboarded = true)))
+        val written = Settings(
+            clientId = s.load().settings.clientId,
+            displayName = "Lisa",
+            largeView = true,
+            binDays = 30,
+            clockLast = 5_000_000_000,
+            onboarded = true,
+        )
+        s.close()
+        val again = reopen(s)
+        assertEquals(written, again.load().settings)
+        // Off and empty are values to write, not fields left out.
+        again.commit(Change(settings = SettingsPatch(displayName = "", largeView = false, binDays = 0)))
+        assertEquals(written.copy(displayName = "", largeView = false, binDays = 0), again.load().settings)
     }
 
     @Test
