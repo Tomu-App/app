@@ -276,6 +276,76 @@ class TomuTest {
         t.stop()
     }
 
+    /** The first commit that [holds] picks hangs until the gate is opened, then fails. All others run. */
+    private class FailingStore(private val store: MemoryStore, private val holds: (Change) -> Boolean) :
+        LocalStore by store {
+        val gate = CompletableDeferred<Unit>()
+        private var held = false
+
+        override suspend fun commit(change: Change) {
+            if (held || !holds(change)) return store.commit(change)
+            held = true
+            gate.await()
+            error("commit failed")
+        }
+    }
+
+    private suspend fun TestScope.failingKeepsNewLabel(change: suspend Tomu.(String) -> Unit) {
+        val store = FailingStore(MemoryStore()) { it.deleteLabels.isNotEmpty() }
+        val t = startTomu(store)
+        t.setDisplayName("Lisa")
+        val a = t.createLabel("A")
+        t.createLabel("B")
+        val id = t.createList("Liste", listOf(a))
+        var failure: Throwable? = null
+        val failing = launch { failure = runCatching { t.change(a) }.exceptionOrNull() }
+        runCurrent()
+        t.createLabel("C")
+        store.gate.complete(Unit)
+        failing.join()
+        assertEquals("commit failed", failure?.message)
+        assertEquals(listOf("A", "B", "C"), t.labels.filter { !it.shared }.map { it.name })
+        assertTrue(a in t.info(id)!!.labelIds)
+    }
+
+    @Test
+    fun `a failing shareLabel keeps a label that was created during its commit`() = tomuTest {
+        failingKeepsNewLabel { shareLabel(it) }
+    }
+
+    // The lists of the deleted label are not rolled back, so only the labels are looked at.
+    @Test
+    fun `a failing deleteLabel keeps a label that was created during its commit`() = tomuTest {
+        val store = FailingStore(MemoryStore()) { it.deleteLabels.isNotEmpty() }
+        val t = startTomu(store)
+        val a = t.createLabel("A")
+        t.createLabel("B")
+        var failure: Throwable? = null
+        val failing = launch { failure = runCatching { t.deleteLabel(a) }.exceptionOrNull() }
+        runCurrent()
+        t.createLabel("C")
+        store.gate.complete(Unit)
+        failing.join()
+        assertEquals("commit failed", failure?.message)
+        assertEquals(listOf("A", "B", "C"), t.labels.map { it.name })
+    }
+
+    @Test
+    fun `a failing deleteFolder keeps a folder that was created during its commit`() = tomuTest {
+        val store = FailingStore(MemoryStore()) { it.deleteFolders.isNotEmpty() }
+        val t = startTomu(store)
+        val a = t.createFolder("A")
+        t.createFolder("B")
+        var failure: Throwable? = null
+        val failing = launch { failure = runCatching { t.deleteFolder(a) }.exceptionOrNull() }
+        runCurrent()
+        t.createFolder("C")
+        store.gate.complete(Unit)
+        failing.join()
+        assertEquals("commit failed", failure?.message)
+        assertEquals(listOf("A", "B", "C"), t.folders.map { it.name })
+    }
+
     @Test
     fun `shareLabel needs a display name`() = tomuTest {
         val t = startTomu()

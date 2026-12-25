@@ -308,17 +308,19 @@ class Tomu private constructor(
 
     /** Private labels only: a shared label has no delete. */
     suspend fun deleteLabel(id: String) = change {
-        val before = privateLabels
-        require(before.any { it.id == id }) { "only private labels can be deleted" }
+        val at = privateLabels.indexOfFirst { it.id == id }
+        require(at >= 0) { "only private labels can be deleted" }
+        val label = privateLabels[at]
         val affected = engine.docs.values.filter { it.kind == DocKind.LIST && id in it.labels }
-        privateLabels = before.filter { it.id != id }
+        privateLabels = privateLabels.filter { it.id != id }
         try {
             engine.updateDocs(
                 affected.map { rec -> rec.toStored().copy(labels = rec.labels.filter { it != id }) },
                 Change(deleteLabels = listOf(id)),
             )
         } catch (e: Exception) {
-            privateLabels = before
+            // Only this change is taken back: other labels may have been created meanwhile.
+            privateLabels = privateLabels.inserted(at, label)
             publish()
             throw e
         }
@@ -375,9 +377,9 @@ class Tomu private constructor(
         val rec = existing ?: newDocRecord(labelId, newDocKey(), Origin.OWN, DocKind.LABEL)
         if (existing == null) engine.addDoc(rec)
         // Read only now: another label may have been created while the doc was stored.
-        val before = privateLabels
-        val memberLabels = members.map { it.labels }
-        privateLabels = before.filter { it.id != labelId }
+        val at = privateLabels.indexOfFirst { it.id == labelId }
+        val memberAt = members.map { it.labels.indexOf(labelId) }
+        privateLabels = privateLabels.filter { it.id != labelId }
         for (m in members) m.labels = m.labels.filter { it != labelId }
         try {
             // One commit: the label's ops, the removed private label and the lists without it.
@@ -387,8 +389,11 @@ class Tomu private constructor(
                 Change(deleteLabels = listOf(labelId), putDocs = members.map { it.toStored() }),
             )
         } catch (e: Exception) {
-            privateLabels = before
-            members.forEachIndexed { i, m -> m.labels = memberLabels[i] }
+            // Only this change is taken back: other labels may have been created meanwhile.
+            if (at >= 0) privateLabels = privateLabels.inserted(at, private)
+            members.forEachIndexed { i, m ->
+                if (memberAt[i] >= 0 && labelId !in m.labels) m.labels = m.labels.inserted(memberAt[i], labelId)
+            }
             publish()
             throw e
         }
@@ -442,17 +447,19 @@ class Tomu private constructor(
 
     /** Lists in the folder move out of it. */
     suspend fun deleteFolder(id: String) = change {
-        val before = allFolders
-        require(before.any { it.id == id }) { "unknown folder $id" }
+        val at = allFolders.indexOfFirst { it.id == id }
+        require(at >= 0) { "unknown folder $id" }
+        val folder = allFolders[at]
         val affected = engine.docs.values.filter { it.kind == DocKind.LIST && it.folder == id }
-        allFolders = before.filter { it.id != id }
+        allFolders = allFolders.filter { it.id != id }
         try {
             engine.updateDocs(
                 affected.map { it.toStored().copy(folder = null) },
                 Change(deleteFolders = listOf(id)),
             )
         } catch (e: Exception) {
-            allFolders = before
+            // Only this change is taken back: other folders may have been created meanwhile.
+            allFolders = allFolders.inserted(at, folder)
             publish()
             throw e
         }
@@ -772,6 +779,10 @@ class Tomu private constructor(
         }
     }
 }
+
+/** A copy with `item` at `index`, or at the end of a list that has become shorter. */
+private fun <T> List<T>.inserted(index: Int, item: T): List<T> =
+    toMutableList().also { it.add(minOf(index, it.size), item) }
 
 /** Trims and checks the length (1..max). */
 private fun bounded(input: String, max: Int, what: String): String {
