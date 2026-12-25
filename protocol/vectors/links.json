@@ -1,0 +1,90 @@
+{
+  "build": [
+    {
+      "docId": "f3K9xQ2mLp7RvT1bN8cZaw",
+      "key": "Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "link": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT"
+    },
+    {
+      "docId": "-_-_-_-_-_-_-_-_-_-_-_",
+      "key": "_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9A",
+      "link": "https://app.tomu.foo/share/-_-_-_-_-_-_-_-_-_-_-_#_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9_-9A"
+    }
+  ],
+  "parse": [
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": {
+        "docId": "f3K9xQ2mLp7RvT1bN8cZaw",
+        "key": "Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT"
+      }
+    },
+    {
+      "input": "  \n https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT \r\n",
+      "result": {
+        "docId": "f3K9xQ2mLp7RvT1bN8cZaw",
+        "key": "Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT"
+      }
+    },
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw/#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": {
+        "docId": "f3K9xQ2mLp7RvT1bN8cZaw",
+        "key": "Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT"
+      }
+    },
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw?utm_source=x#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": {
+        "docId": "f3K9xQ2mLp7RvT1bN8cZaw",
+        "key": "Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT"
+      }
+    },
+    {
+      "input": "HTTPS://APP.TOMU.FOO/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": {
+        "docId": "f3K9xQ2mLp7RvT1bN8cZaw",
+        "key": "Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT"
+      }
+    },
+    {
+      "input": "https://app.tomu.foo:443/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": {
+        "docId": "f3K9xQ2mLp7RvT1bN8cZaw",
+        "key": "Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT"
+      }
+    },
+    {
+      "input": "http://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": null
+    },
+    {
+      "input": "https://evil.example/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": null
+    },
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw",
+      "result": null
+    },
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw#m8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": null
+    },
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw/extra#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT",
+      "result": null
+    },
+    {
+      "input": "",
+      "result": null
+    },
+    {
+      "input": "Here is our list: https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT See you!",
+      "result": null
+    },
+    {
+      "input": "https://app.tomu.foo/share/f3K9xQ2mLp7RvT1bN8cZaw#Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT is our list",
+      "result": null
+    }
+  ]
+}

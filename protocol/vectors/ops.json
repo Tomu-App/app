@@ -1,0 +1,297 @@
+[
+  {
+    "name": "spec example: init list",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"init\",\"kind\":\"list\"}",
+    "kind": "both"
+  },
+  {
+    "name": "spec example: init label",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"init\",\"kind\":\"label\"}",
+    "kind": "both"
+  },
+  {
+    "name": "spec example: title",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"title\",\"text\":\"Wochenende\"}",
+    "kind": "list"
+  },
+  {
+    "name": "spec example: drop",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"drop\"}",
+    "kind": "list"
+  },
+  {
+    "name": "spec example: add without pos",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "spec example: text",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"text\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Hafermilch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "spec example: check",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"check\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"value\":true}",
+    "kind": "list"
+  },
+  {
+    "name": "spec example: move",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"move\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"pos\":\"V\"}",
+    "kind": "list"
+  },
+  {
+    "name": "spec example: del",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"del\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\"}",
+    "kind": "list"
+  },
+  {
+    "name": "spec example: meta",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"meta\",\"name\":\"Familie\",\"owner\":\"Lisa\"}",
+    "kind": "label"
+  },
+  {
+    "name": "spec example: link",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"link\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\",\"key\":\"Qm8T0vXkJ2pLs9aB3cD4eF5gH6iJ7kL8mN9oP0qR1sT\"}",
+    "kind": "label"
+  },
+  {
+    "name": "spec example: unlink",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\",\"seen\":[\"Zx9Yw8Vu7Ts6Rq5Po4Nm3L\"]}",
+    "kind": "label"
+  },
+  {
+    "name": "unknown extra field is ignored",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\",\"extra\":{\"nested\":[1,\"x\"]}}",
+    "kind": "list"
+  },
+  {
+    "name": "ts written as 1.0",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1.0,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "ts written as 1e3",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1e3,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "ts is the largest safe integer",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":9007199254740991,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "v written as 1.0",
+    "json": "{\"v\":1.0,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "add with pos",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\",\"pos\":\"V\"}",
+    "kind": "list"
+  },
+  {
+    "name": "pos of 64 characters",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\",\"pos\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+    "kind": "list"
+  },
+  {
+    "name": "entry text with a line break",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\\nHafer\"}",
+    "kind": "list"
+  },
+  {
+    "name": "entry text of 900 units",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+    "kind": "list"
+  },
+  {
+    "name": "entry text of 450 emoji (900 units)",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+    "kind": "list"
+  },
+  {
+    "name": "unlink with empty seen",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\",\"seen\":[]}",
+    "kind": "label"
+  },
+  {
+    "name": "unlink with 100 seen",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\",\"seen\":[\"op00000000000000000000\",\"op00000000000000000001\",\"op00000000000000000002\",\"op00000000000000000003\",\"op00000000000000000004\",\"op00000000000000000005\",\"op00000000000000000006\",\"op00000000000000000007\",\"op00000000000000000008\",\"op00000000000000000009\",\"op00000000000000000010\",\"op00000000000000000011\",\"op00000000000000000012\",\"op00000000000000000013\",\"op00000000000000000014\",\"op00000000000000000015\",\"op00000000000000000016\",\"op00000000000000000017\",\"op00000000000000000018\",\"op00000000000000000019\",\"op00000000000000000020\",\"op00000000000000000021\",\"op00000000000000000022\",\"op00000000000000000023\",\"op00000000000000000024\",\"op00000000000000000025\",\"op00000000000000000026\",\"op00000000000000000027\",\"op00000000000000000028\",\"op00000000000000000029\",\"op00000000000000000030\",\"op00000000000000000031\",\"op00000000000000000032\",\"op00000000000000000033\",\"op00000000000000000034\",\"op00000000000000000035\",\"op00000000000000000036\",\"op00000000000000000037\",\"op00000000000000000038\",\"op00000000000000000039\",\"op00000000000000000040\",\"op00000000000000000041\",\"op00000000000000000042\",\"op00000000000000000043\",\"op00000000000000000044\",\"op00000000000000000045\",\"op00000000000000000046\",\"op00000000000000000047\",\"op00000000000000000048\",\"op00000000000000000049\",\"op00000000000000000050\",\"op00000000000000000051\",\"op00000000000000000052\",\"op00000000000000000053\",\"op00000000000000000054\",\"op00000000000000000055\",\"op00000000000000000056\",\"op00000000000000000057\",\"op00000000000000000058\",\"op00000000000000000059\",\"op00000000000000000060\",\"op00000000000000000061\",\"op00000000000000000062\",\"op00000000000000000063\",\"op00000000000000000064\",\"op00000000000000000065\",\"op00000000000000000066\",\"op00000000000000000067\",\"op00000000000000000068\",\"op00000000000000000069\",\"op00000000000000000070\",\"op00000000000000000071\",\"op00000000000000000072\",\"op00000000000000000073\",\"op00000000000000000074\",\"op00000000000000000075\",\"op00000000000000000076\",\"op00000000000000000077\",\"op00000000000000000078\",\"op00000000000000000079\",\"op00000000000000000080\",\"op00000000000000000081\",\"op00000000000000000082\",\"op00000000000000000083\",\"op00000000000000000084\",\"op00000000000000000085\",\"op00000000000000000086\",\"op00000000000000000087\",\"op00000000000000000088\",\"op00000000000000000089\",\"op00000000000000000090\",\"op00000000000000000091\",\"op00000000000000000092\",\"op00000000000000000093\",\"op00000000000000000094\",\"op00000000000000000095\",\"op00000000000000000096\",\"op00000000000000000097\",\"op00000000000000000098\",\"op00000000000000000099\"]}",
+    "kind": "label"
+  },
+  {
+    "name": "item is the nil UUID",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"00000000-0000-0000-0000-000000000000\",\"text\":\"Milch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "item is the max UUID",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"ffffffff-ffff-ffff-ffff-ffffffffffff\",\"text\":\"Milch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "item is an upper-case UUID",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0B6F3C2E-8A4D-4C1E-9F7A-2D5B6E8C9A10\",\"text\":\"Milch\"}",
+    "kind": "list"
+  },
+  {
+    "name": "unknown t",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"bogus\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "v is 2",
+    "json": "{\"v\":2,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "ts is -1",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":-1,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "ts is 1.5",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1.5,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "ts is above the largest safe integer",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":9007199254740992,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "ts is a string",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":\"1\",\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "pos is null",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\",\"pos\":null}",
+    "kind": null
+  },
+  {
+    "name": "pos is empty",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\",\"pos\":\"\"}",
+    "kind": null
+  },
+  {
+    "name": "pos ends in 0",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\",\"pos\":\"V0\"}",
+    "kind": null
+  },
+  {
+    "name": "pos of 65 characters",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\",\"pos\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+    "kind": null
+  },
+  {
+    "name": "entry text of 901 units",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+    "kind": null
+  },
+  {
+    "name": "entry text of 451 emoji (902 units)",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+    "kind": null
+  },
+  {
+    "name": "title of 100 emoji (200 units)",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"title\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+    "kind": "list"
+  },
+  {
+    "name": "title of 100 emoji and one letter (201 units)",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"title\",\"text\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a\"}",
+    "kind": null
+  },
+  {
+    "name": "label name of 50 emoji (100 units)",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"meta\",\"name\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"owner\":\"Lisa\"}",
+    "kind": "label"
+  },
+  {
+    "name": "label name of 50 emoji and one letter (101 units)",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"meta\",\"name\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a\",\"owner\":\"Lisa\"}",
+    "kind": null
+  },
+  {
+    "name": "owner of 25 emoji (50 units)",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"meta\",\"name\":\"Familie\",\"owner\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+    "kind": "label"
+  },
+  {
+    "name": "owner of 25 emoji and one letter (51 units)",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"meta\",\"name\":\"Familie\",\"owner\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a\"}",
+    "kind": null
+  },
+  {
+    "name": "entry text with a lone surrogate",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"a\\ud800b\"}",
+    "kind": null
+  },
+  {
+    "name": "entry text of only spaces",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"   \"}",
+    "kind": null
+  },
+  {
+    "name": "entry text of only U+FEFF",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"\\ufeff\"}",
+    "kind": null
+  },
+  {
+    "name": "tab in entry text",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"a\\tb\"}",
+    "kind": null
+  },
+  {
+    "name": "carriage return in entry text",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"a\\rb\"}",
+    "kind": null
+  },
+  {
+    "name": "line break in a title",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"title\",\"text\":\"a\\nb\"}",
+    "kind": null
+  },
+  {
+    "name": "client id of 21 characters",
+    "json": "{\"v\":1,\"c\":\"bCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "client id of 23 characters",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUvx\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "client id with a trailing line break",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\\n\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "item UUID with version digit 9",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-9c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}",
+    "kind": null
+  },
+  {
+    "name": "check value is 1",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"check\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"value\":1}",
+    "kind": null
+  },
+  {
+    "name": "unlink with 101 seen",
+    "json": "{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"unlink\",\"list\":\"f3K9xQ2mLp7RvT1bN8cZaw\",\"seen\":[\"op00000000000000000000\",\"op00000000000000000001\",\"op00000000000000000002\",\"op00000000000000000003\",\"op00000000000000000004\",\"op00000000000000000005\",\"op00000000000000000006\",\"op00000000000000000007\",\"op00000000000000000008\",\"op00000000000000000009\",\"op00000000000000000010\",\"op00000000000000000011\",\"op00000000000000000012\",\"op00000000000000000013\",\"op00000000000000000014\",\"op00000000000000000015\",\"op00000000000000000016\",\"op00000000000000000017\",\"op00000000000000000018\",\"op00000000000000000019\",\"op00000000000000000020\",\"op00000000000000000021\",\"op00000000000000000022\",\"op00000000000000000023\",\"op00000000000000000024\",\"op00000000000000000025\",\"op00000000000000000026\",\"op00000000000000000027\",\"op00000000000000000028\",\"op00000000000000000029\",\"op00000000000000000030\",\"op00000000000000000031\",\"op00000000000000000032\",\"op00000000000000000033\",\"op00000000000000000034\",\"op00000000000000000035\",\"op00000000000000000036\",\"op00000000000000000037\",\"op00000000000000000038\",\"op00000000000000000039\",\"op00000000000000000040\",\"op00000000000000000041\",\"op00000000000000000042\",\"op00000000000000000043\",\"op00000000000000000044\",\"op00000000000000000045\",\"op00000000000000000046\",\"op00000000000000000047\",\"op00000000000000000048\",\"op00000000000000000049\",\"op00000000000000000050\",\"op00000000000000000051\",\"op00000000000000000052\",\"op00000000000000000053\",\"op00000000000000000054\",\"op00000000000000000055\",\"op00000000000000000056\",\"op00000000000000000057\",\"op00000000000000000058\",\"op00000000000000000059\",\"op00000000000000000060\",\"op00000000000000000061\",\"op00000000000000000062\",\"op00000000000000000063\",\"op00000000000000000064\",\"op00000000000000000065\",\"op00000000000000000066\",\"op00000000000000000067\",\"op00000000000000000068\",\"op00000000000000000069\",\"op00000000000000000070\",\"op00000000000000000071\",\"op00000000000000000072\",\"op00000000000000000073\",\"op00000000000000000074\",\"op00000000000000000075\",\"op00000000000000000076\",\"op00000000000000000077\",\"op00000000000000000078\",\"op00000000000000000079\",\"op00000000000000000080\",\"op00000000000000000081\",\"op00000000000000000082\",\"op00000000000000000083\",\"op00000000000000000084\",\"op00000000000000000085\",\"op00000000000000000086\",\"op00000000000000000087\",\"op00000000000000000088\",\"op00000000000000000089\",\"op00000000000000000090\",\"op00000000000000000091\",\"op00000000000000000092\",\"op00000000000000000093\",\"op00000000000000000094\",\"op00000000000000000095\",\"op00000000000000000096\",\"op00000000000000000097\",\"op00000000000000000098\",\"op00000000000000000099\",\"op00000000000000000100\"]}",
+    "kind": null
+  },
+  {
+    "name": "an array instead of an op",
+    "json": "[{\"v\":1,\"c\":\"AbCdEfGhIjKlMnOpQrStUv\",\"ts\":1793900000000,\"t\":\"add\",\"item\":\"0b6f3c2e-8a4d-4c1e-9f7a-2d5b6e8c9a10\",\"text\":\"Milch\"}]",
+    "kind": null
+  },
+  {
+    "name": "null instead of an op",
+    "json": "null",
+    "kind": null
+  }
+]
