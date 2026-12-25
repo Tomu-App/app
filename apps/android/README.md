@@ -1,6 +1,6 @@
 # Tomu for Android
 
-Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. Of the screens there are the overview, where new lists are created, and the list itself, where entries are added, ticked, torn off, edited and reordered; the screens behind them are still empty.
+Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. Of the screens there are the overview, where new lists are created and put in order, and the list itself, where entries are added, ticked, torn off, edited and reordered. Both have the list menu (rename, labels, folder, delete or remove); the screens behind them are still empty.
 
 The app runs on Android 10 (API 29) and newer.
 
@@ -76,6 +76,7 @@ adb logcat -d -s ActivityTaskManager   # the last "Fully drawn" line
 | --- | --- | --- | --- | --- |
 | 2026-12-25 | Emulator, API 29 x86_64, 5 empty lists, offline | 269 ms | 236 ms | 242 ms |
 | 2026-12-25 | Emulator, API 29 x86_64, 5 lists, one with 200 entries, offline | 410 ms | 371 ms | 413 ms |
+| 2026-12-25 | Emulator, the same, with the list menu and list ordering | 342 ms | 268 ms | 296 ms |
 
 Scrolling that list of 200 entries in `perf` on the same emulator: no janky frame in three rounds of swiping down and up (`adb shell dumpsys gfxinfo foo.tomu.perf`, 1,378 frames).
 

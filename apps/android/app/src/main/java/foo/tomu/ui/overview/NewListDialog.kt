@@ -1,15 +1,6 @@
 package foo.tomu.ui.overview
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,19 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import foo.tomu.R
 import foo.tomu.core.TomuState
-import foo.tomu.core.protocol.MAX_TITLE
 import foo.tomu.core.protocol.jsTrim
-import foo.tomu.model.limited
 import foo.tomu.ui.Screen
 import foo.tomu.ui.Ui
 import foo.tomu.ui.components.DialogActions
@@ -38,6 +22,7 @@ import foo.tomu.ui.components.FolderPicker
 import foo.tomu.ui.components.GhostButton
 import foo.tomu.ui.components.LabelPicker
 import foo.tomu.ui.components.SolidButton
+import foo.tomu.ui.components.TitleField
 import foo.tomu.ui.components.TomuDialog
 import foo.tomu.ui.theme.TomuTheme
 
@@ -81,43 +66,4 @@ fun NewListDialog(ui: Ui, state: TomuState, onClose: () -> Unit) {
             SolidButton(stringResource(R.string.new_list_save), ::save, enabled = valid())
         }
     }
-}
-
-@Composable
-private fun TitleField(state: TextFieldState, onDone: () -> Unit) {
-    val colors = TomuTheme.colors
-    BasicTextField(
-        state,
-        Modifier.fillMaxWidth().padding(bottom = 18.dp),
-        inputTransformation = {
-            val text = asCharSequence().toString()
-            val kept = limited(text, MAX_TITLE).length
-            if (kept < text.length) replace(kept, length, "")
-        },
-        textStyle = TomuTheme.type.body.copy(color = colors.ink),
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Sentences,
-            imeAction = ImeAction.Done,
-        ),
-        onKeyboardAction = { onDone() },
-        lineLimits = TextFieldLineLimits.SingleLine,
-        cursorBrush = SolidColor(colors.ink),
-        decorator = { field ->
-            Column {
-                Text(
-                    stringResource(R.string.new_list_title_field),
-                    Modifier.padding(bottom = 4.dp),
-                    style = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold),
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 63.dp)
-                        .border(3.dp, colors.ink, RoundedCornerShape(6.dp))
-                        .padding(14.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) { field() }
-            }
-        },
-    )
 }

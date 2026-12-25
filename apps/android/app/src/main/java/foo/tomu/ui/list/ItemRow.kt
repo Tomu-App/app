@@ -21,9 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -33,6 +31,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import foo.tomu.R
 import foo.tomu.core.merge.ListItem
+import foo.tomu.ui.components.Grip
+import foo.tomu.ui.components.rowAction
 import foo.tomu.ui.theme.TomuTheme
 
 /**
@@ -57,9 +57,9 @@ fun ItemRow(
     val edit = stringResource(R.string.item_edit)
     val moveName = stringResource(R.string.item_move, item.text)
     val actions = listOfNotNull(
-        action(edit, onEdit),
-        onMoveUp?.let { action(stringResource(R.string.move_up), it) },
-        onMoveDown?.let { action(stringResource(R.string.move_down), it) },
+        rowAction(edit, onEdit),
+        onMoveUp?.let { rowAction(stringResource(R.string.move_up), it) },
+        onMoveDown?.let { rowAction(stringResource(R.string.move_down), it) },
     )
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -92,21 +92,10 @@ fun ItemRow(
                 )
                 if (fresh) FreshMark()
             }
-            // The grip is held, not tapped: it stays bare.
-            Box(
-                dragHandle.size(48.dp).semantics { if (enabled) contentDescription = moveName },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_grip), null, Modifier.size(24.dp), tint = colors.inkSoft)
-            }
+            Grip(moveName.takeIf { enabled }, dragHandle)
         }
         HorizontalDivider(thickness = 1.5.dp, color = colors.perf.copy(alpha = 0.45f))
     }
-}
-
-private fun action(label: String, run: () -> Unit) = CustomAccessibilityAction(label) {
-    run()
-    true
 }
 
 /** Filled with a tick once ticked: shape says it, not colour. */

@@ -5,11 +5,11 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,6 +47,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,7 +62,9 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -88,11 +91,15 @@ import foo.tomu.ui.Screen
 import foo.tomu.ui.Ui
 import foo.tomu.ui.components.BarIcon
 import foo.tomu.ui.components.Board
+import foo.tomu.ui.components.Drag
 import foo.tomu.ui.components.GhostButton
 import foo.tomu.ui.components.LabelTag
+import foo.tomu.ui.components.Lifted
 import foo.tomu.ui.components.LocalOffline
+import foo.tomu.ui.components.MOVE_MS
 import foo.tomu.ui.components.OfflineMark
 import foo.tomu.ui.components.Sheet
+import foo.tomu.ui.components.inOrder
 import foo.tomu.ui.theme.TomuTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -102,7 +109,6 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 /** How long an entry from elsewhere is marked new. */
 private const val FRESH_MS = 10_000L
 
-private const val MOVE_MS = 150
 private const val TEAR_MS = 450
 
 private const val HINTS = "hints"
@@ -121,22 +127,6 @@ private class Tear(val ids: Set<String>) {
 
 /** The entries of one zone, open or ticked, that are not waiting to be deleted. */
 private class Zone(val checked: Boolean, val ids: List<String>)
-
-/** An entry held by its grip. `order` is what shows while it is held, `start` what showed when it was taken. */
-private data class Drag(
-    val checked: Boolean,
-    val moved: String,
-    val start: List<String>,
-    val order: List<String> = start,
-) {
-    /** The held entry takes the place of `to`; anything outside its zone is passed over. */
-    fun over(from: Any, to: Any): Drag {
-        val at = order.indexOf(from)
-        val target = order.indexOf(to)
-        if (at < 0 || target < 0) return this
-        return copy(order = order.toMutableList().apply { add(target, removeAt(at)) })
-    }
-}
 
 /** The hint that holding an entry edits it. It is shown until a sheet opens or the list it showed on is left. */
 private class HoldHint(context: Context) {
@@ -175,6 +165,8 @@ fun ListScreen(id: String, state: TomuState, ui: Ui) {
     }
 
     val title = view?.title ?: stringResource(R.string.menu_title)
+    // The page the menu opened on; null while it is closed.
+    var menu by retain { mutableStateOf<MenuPage?>(null) }
 
     Column(Modifier.fillMaxSize().semantics { paneTitle = title }) {
         Board(
@@ -185,19 +177,22 @@ fun ListScreen(id: String, state: TomuState, ui: Ui) {
                     BarIcon(R.drawable.ic_share, stringResource(R.string.menu_share)) {
                         ui.nav.open(Screen.ListShare(id))
                     }
-                    // The list menu is not built yet.
-                    BarIcon(R.drawable.ic_menu, stringResource(R.string.menu_open)) {}
+                    BarIcon(R.drawable.ic_menu, stringResource(R.string.menu_open)) { menu = MenuPage.MENU }
                 }
             },
         )
         Sheet(LocalOffline.current) {
             if (view != null && info != null) {
                 val labels = state.labels.filter { it.id in info.labelIds }
-                Content(info, view, labels, hint, ui)
+                Content(info, view, labels, hint, ui) { menu = MenuPage.RENAME }
             } else {
                 Missing(status, ui)
             }
         }
+    }
+
+    menu?.let { page ->
+        ListMenu(id, state, ui, page, onChangeOrder = null, onClose = { menu = null }, onRemoved = { ui.nav.home() })
     }
 }
 
@@ -234,6 +229,7 @@ private fun ColumnScope.Content(
     labels: List<LabelInfo>,
     hint: HoldHint,
     ui: Ui,
+    onRename: () -> Unit,
 ) {
     val id = info.id
     val binned = info.binUntil != null
@@ -267,11 +263,10 @@ private fun ColumnScope.Content(
     }
     val torn = tear?.ids.orEmpty()
     // The held zone keeps its own order until the drop is saved; removals and new entries still show.
-    var held by remember { mutableStateOf<Drag?>(null) }
+    var held by remember { mutableStateOf<Drag<Boolean>?>(null) }
     fun inHeldOrder(zone: List<ListItem>, checked: Boolean): List<ListItem> {
-        val drag = held?.takeIf { it.checked == checked } ?: return zone
-        val places = drag.order.withIndex().associate { (place, itemId) -> itemId to place }
-        return zone.sortedBy { places[it.id] ?: Int.MAX_VALUE }
+        val drag = held?.takeIf { it.group == checked } ?: return zone
+        return zone.inOrder(drag.order) { it.id }
     }
     val open = inHeldOrder(view.items.filter { !it.checked && it.id !in gone }, checked = false)
     val done = inHeldOrder(view.items.filter { it.checked && (it.id !in gone || it.id in torn) }, checked = true)
@@ -318,7 +313,7 @@ private fun ColumnScope.Content(
             try {
                 // Deleted, ticked or unticked elsewhere while it was held: there is nothing left to place.
                 val zone = zoneOf(ui, id, drag.moved)
-                if (zone?.checked == drag.checked) place(id, drag.moved, drag.order, zone)
+                if (zone?.checked == drag.group) place(id, drag.moved, drag.order, zone)
             } finally {
                 if (held === drag) held = null
             }
@@ -385,21 +380,10 @@ private fun ColumnScope.Content(
             item.id,
             modifier = leaving(item.id in gone),
             // One range per zone: the held entry only changes places with its own.
-            enabled = held.let { it == null || it.checked == item.checked },
+            enabled = held.let { it == null || it.group == item.checked },
             animateItemModifier = Modifier.animateItem(null, tween(MOVE_MS), null),
         ) { dragging ->
-            val lift by animateFloatAsState(if (dragging) 1f else 0f, tween(MOVE_MS))
-            val sheet = TomuTheme.colors.sheet
-            Box(
-                Modifier
-                    .graphicsLayer {
-                        scaleX = 1f + 0.02f * lift
-                        scaleY = scaleX
-                        shadowElevation = 8.dp.toPx() * lift
-                    }
-                    // Only while lifted: at rest it would cover the dashed edge of the offline sheet.
-                    .then(if (dragging) Modifier.background(sheet) else Modifier),
-            ) {
+            Lifted(dragging) {
                 ItemRow(
                     item,
                     fresh = item.id in marked,
@@ -429,7 +413,9 @@ private fun ColumnScope.Content(
         Column(Modifier.fillMaxSize()) {
             UnderHeader(
                 Modifier.weight(1f),
-                header = { Header(view.title, open.size, labels, binned) { ui.run { restoreList(id) } } },
+                header = {
+                    Header(view.title, open.size, labels, binned, onRename) { ui.run { restoreList(id) } }
+                },
             ) { header ->
                 LazyColumn(Modifier.fillMaxSize(), listState, PaddingValues(bottom = 12.dp)) {
                     // Always there, so that the first entry is not the row the list holds on to at the top.
@@ -546,7 +532,14 @@ private fun UnderHeader(
 
 /** Labels, title and open count, closed by the rule. */
 @Composable
-private fun Header(title: String, count: Int, labels: List<LabelInfo>, binned: Boolean, onRestore: () -> Unit) {
+private fun Header(
+    title: String,
+    count: Int,
+    labels: List<LabelInfo>,
+    binned: Boolean,
+    onRename: () -> Unit,
+    onRestore: () -> Unit,
+) {
     val colors = TomuTheme.colors
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp)) {
         if (binned) {
@@ -569,14 +562,17 @@ private fun Header(title: String, count: Int, labels: List<LabelInfo>, binned: B
                 labels.forEach { LabelTag(it, plain = true) }
             }
         }
-        TitleAndCount(title, count)
+        TitleAndCount(title, count, onRename.takeUnless { binned })
         HorizontalDivider(Modifier.padding(top = 12.dp), thickness = 4.dp, color = colors.ink)
     }
 }
 
-/** Title at the left, the count of open entries at the right; where that would squeeze the title, the count goes above. */
+/**
+ * Title at the left, the count of open entries at the right; where that would squeeze the title, the count goes above.
+ * Tapping the title renames; `onRename` is null where that is not possible.
+ */
 @Composable
-private fun TitleAndCount(title: String, count: Int) {
+private fun TitleAndCount(title: String, count: Int, onRename: (() -> Unit)?) {
     val number = count.toString()
     val label = stringResource(R.string.open_label)
     // The box of each line is as high as its line height, so "open" follows the figures closely.
@@ -585,6 +581,7 @@ private fun TitleAndCount(title: String, count: Int) {
     )
     val labelStyle = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold)
     val measurer = rememberTextMeasurer()
+    val rename = stringResource(R.string.rename_list_named, title)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // The web's 10rem for the title, in relation to the type, which grows with the system font size.
         val narrow = with(LocalDensity.current) {
@@ -597,7 +594,12 @@ private fun TitleAndCount(title: String, count: Int) {
         val name = @Composable { modifier: Modifier ->
             Text(
                 title,
-                modifier.semantics { heading() },
+                modifier
+                    .then(if (onRename == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onRename))
+                    .semantics {
+                        heading()
+                        if (onRename != null) contentDescription = rename
+                    },
                 style = TomuTheme.type.title.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
             )
         }

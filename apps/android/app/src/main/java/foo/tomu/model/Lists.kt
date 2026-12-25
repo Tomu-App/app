@@ -1,10 +1,13 @@
 // What the screens derive from the client's state; apps/web/src/lib/app/lists.ts and legal.ts.
 package foo.tomu.model
 
+import androidx.annotation.StringRes
+import foo.tomu.R
 import foo.tomu.core.LabelInfo
 import foo.tomu.core.ListInfo
 import foo.tomu.core.merge.ListView
 import foo.tomu.core.store.Folder
+import foo.tomu.core.store.Origin
 import java.text.BreakIterator
 import java.text.Collator
 import java.util.Locale
@@ -28,6 +31,20 @@ fun groupLists(lists: List<ListInfo>, folders: List<Folder>, locale: Locale): Li
     val byFolder = lists.groupBy { list -> list.folderId?.takeIf { it in known } }
     val sorted = folders.sortedWith { a, b -> collator.compare(a.name, b.name) }
     return (listOf(null) + sorted).mapNotNull { folder -> byFolder[folder?.id]?.let { ListGroup(folder, it) } }
+}
+
+/** The question before a list goes for good; the three are string resources. */
+data class RemovalText(@StringRes val title: Int, @StringRes val body: Int, @StringRes val confirm: Int)
+
+/**
+ * Own lists are deleted for everyone, lists from others only leave this device. Shared by the list menu and the
+ * wastebin.
+ */
+fun finalRemovalText(origin: Origin): RemovalText = if (origin == Origin.OWN) {
+    RemovalText(R.string.delete_list_title, R.string.delete_list_body, R.string.delete_list_confirm)
+} else {
+    val body = if (origin == Origin.LABEL) R.string.remove_list_body_label else R.string.remove_list_body_link
+    RemovalText(R.string.remove_list_title, body, R.string.remove_list_confirm)
 }
 
 /** "Lisa / Familie" for foreign shared labels, else the plain name. */

@@ -1,6 +1,8 @@
 package foo.tomu.ui.overview
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawn
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -45,32 +48,88 @@ import androidx.compose.ui.unit.dp
 import foo.tomu.R
 import foo.tomu.core.LabelInfo
 import foo.tomu.core.ListInfo
+import foo.tomu.core.Tomu
 import foo.tomu.core.TomuState
 import foo.tomu.core.merge.ListView
 import foo.tomu.currentLanguage
+import foo.tomu.model.ListGroup
 import foo.tomu.model.groupLists
 import foo.tomu.model.openCount
 import foo.tomu.ui.Screen
 import foo.tomu.ui.Ui
 import foo.tomu.ui.components.BarIcon
 import foo.tomu.ui.components.Board
+import foo.tomu.ui.components.Drag
 import foo.tomu.ui.components.FloatingAction
+import foo.tomu.ui.components.Grip
 import foo.tomu.ui.components.LabelTag
+import foo.tomu.ui.components.Lifted
 import foo.tomu.ui.components.LocalOffline
+import foo.tomu.ui.components.MOVE_MS
 import foo.tomu.ui.components.OfflineMark
 import foo.tomu.ui.components.Sheet
+import foo.tomu.ui.components.inOrder
+import foo.tomu.ui.components.rowAction
+import foo.tomu.ui.list.ListMenu
+import foo.tomu.ui.list.MenuPage
 import foo.tomu.ui.theme.TomuTheme
 import java.util.Locale
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** All lists: those without a folder first, then folders by name. */
 @Composable
 fun OverviewScreen(ui: Ui, state: TomuState, scroll: LazyListState) {
     var creating by retain { mutableStateOf(false) }
+    // The list whose menu is open.
+    var menuFor by retain { mutableStateOf<String?>(null) }
+    // Whether the rows show grips.
+    var ordering by retain { mutableStateOf(false) }
     val context = LocalContext.current
-    val groups = remember(state.lists, state.folders, context) {
-        groupLists(state.lists, state.folders, Locale.forLanguageTag(currentLanguage(context)))
-    }
+    val locale = remember(context) { Locale.forLanguageTag(currentLanguage(context)) }
+    val groups = remember(state.lists, state.folders, locale) { groupLists(state.lists, state.folders, locale) }
     val title = stringResource(R.string.overview_title)
+
+    BackHandler(enabled = ordering) { ordering = false }
+
+    // The held group keeps its own order until the drop is saved. A list never leaves its folder by dragging.
+    var held by remember { mutableStateOf<Drag<String?>?>(null) }
+    val reorder = rememberReorderableLazyListState(scroll) { from, to -> held = held?.over(from.key, to.key) }
+
+    // What the grip calls outlives the composition it was made in, so these read the current state.
+    fun grab(listId: String) {
+        val group = ui.tomu.groupOf(listId, locale) ?: return
+        held = Drag(group.folder?.id, listId, group.lists.map { it.id })
+    }
+
+    fun drop() {
+        val drag = held ?: return
+        if (drag.order == drag.start) {
+            held = null
+            return
+        }
+        ui.run {
+            try {
+                // Lists that went away while this one was held are passed over.
+                val live = ui.tomu.state.value.lists.mapTo(HashSet()) { it.id }
+                reorderLists(drag.order.filter { it in live })
+            } finally {
+                if (held === drag) held = null
+            }
+        }
+    }
+
+    fun step(listId: String, by: Int) = ui.run {
+        val ids = ui.tomu.groupOf(listId, locale)?.lists?.map { it.id } ?: return@run
+        val target = ids.indexOf(listId) + by
+        if (target !in ids.indices) return@run
+        reorderLists(
+            ids.toMutableList().apply {
+                remove(listId)
+                add(target, listId)
+            },
+        )
+    }
 
     // The lists are on screen: this is when the start counts as done.
     ReportDrawn()
@@ -111,27 +170,80 @@ fun OverviewScreen(ui: Ui, state: TomuState, scroll: LazyListState) {
                         }
                     }
                     for (group in groups) {
+                        val folderId = group.folder?.id
+                        val drag = held?.takeIf { it.group == folderId }
+                        val rows = drag?.let { d -> group.lists.inOrder(d.order) { it.id } } ?: group.lists
                         group.folder?.let { folder ->
                             item(key = "folder ${folder.id}") { FolderCaption(folder.name) }
                         }
-                        items(group.lists, key = { it.id }) { list ->
-                            ListRow(list, state.views[list.id], state.labels) {
-                                ui.nav.open(Screen.ListDetail(list.id))
+                        itemsIndexed(rows, key = { _, list -> list.id }) { index, list ->
+                            ReorderableItem(
+                                reorder,
+                                list.id,
+                                // One range per folder: the held list only changes places with its own.
+                                enabled = held.let { it == null || it.group == folderId },
+                                animateItemModifier = Modifier.animateItem(null, tween(MOVE_MS), null),
+                            ) { dragging ->
+                                Lifted(dragging) {
+                                    ListRow(
+                                        list,
+                                        state.views[list.id],
+                                        state.labels,
+                                        onOpen = { ui.nav.open(Screen.ListDetail(list.id)) },
+                                        onMenu = { menuFor = list.id },
+                                        grip = if (ordering) {
+                                            Modifier.draggableHandle(
+                                                onDragStarted = { grab(list.id) },
+                                                onDragStopped = ::drop,
+                                            )
+                                        } else {
+                                            null
+                                        },
+                                        onMoveUp = if (ordering && index > 0) ({ step(list.id, -1) }) else null,
+                                        onMoveDown = if (ordering && index < rows.lastIndex) {
+                                            ({ step(list.id, 1) })
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                FloatingAction(
-                    stringResource(R.string.new_list),
-                    { creating = true },
-                    Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
-                )
+                val corner = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)
+                if (ordering) {
+                    FloatingAction(
+                        stringResource(R.string.onboarding_done),
+                        { ordering = false },
+                        corner,
+                        R.drawable.ic_check,
+                    )
+                } else {
+                    FloatingAction(stringResource(R.string.new_list), { creating = true }, corner)
+                }
             }
         }
     }
 
     if (creating) NewListDialog(ui, state, onClose = { creating = false })
+    menuFor?.let { listId ->
+        ListMenu(
+            listId,
+            state,
+            ui,
+            MenuPage.MENU,
+            onChangeOrder = { ordering = true },
+            onClose = { menuFor = null },
+            // The overview is where one is already.
+            onRemoved = {},
+        )
+    }
 }
+
+/** The group of the overview that `listId` is in now; null when the list is gone. */
+private fun Tomu.groupOf(listId: String, locale: Locale): ListGroup? =
+    groupLists(state.value.lists, state.value.folders, locale).find { group -> group.lists.any { it.id == listId } }
 
 @Composable
 private fun FolderCaption(name: String) {
@@ -149,43 +261,71 @@ private fun FolderCaption(name: String) {
     )
 }
 
+/**
+ * One list. Tapping opens it once it has loaded, holding it opens its menu, also while it loads. `grip` is set while
+ * the order is being changed; `onMoveUp` and `onMoveDown` are null where there is nowhere to move to.
+ */
+// `grip` is for the grip alone, not for the row.
+@Suppress("ModifierParameter")
 @Composable
-private fun ListRow(list: ListInfo, view: ListView?, labels: List<LabelInfo>, onOpen: () -> Unit) {
+private fun ListRow(
+    list: ListInfo,
+    view: ListView?,
+    labels: List<LabelInfo>,
+    onOpen: () -> Unit,
+    onMenu: () -> Unit,
+    grip: Modifier?,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+) {
     val colors = TomuTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            // The long press gets the list menu.
-            .combinedClickable(enabled = view != null, onLongClick = {}, onClick = onOpen)
-            .heightIn(min = 78.dp)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(list.title, style = TomuTheme.type.rowTitle)
-            val own = labels.filter { it.id in list.labelIds }
-            if (own.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    own.forEach { LabelTag(it) }
+    val actions = listOfNotNull(
+        onMoveUp?.let { rowAction(stringResource(R.string.move_up), it) },
+        onMoveDown?.let { rowAction(stringResource(R.string.move_down), it) },
+    )
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .combinedClickable(
+                        onLongClickLabel = stringResource(R.string.menu_open),
+                        onLongClick = onMenu,
+                        onClick = { if (view != null) onOpen() },
+                    )
+                    .semantics { if (actions.isNotEmpty()) customActions = actions }
+                    .heightIn(min = 78.dp)
+                    .padding(start = 18.dp, end = if (grip == null) 18.dp else 0.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(list.title, style = TomuTheme.type.rowTitle)
+                    val own = labels.filter { it.id in list.labelIds }
+                    if (own.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            own.forEach { LabelTag(it) }
+                        }
+                    }
+                }
+                if (view != null) {
+                    val count = openCount(view)
+                    val spoken = stringResource(R.string.list_open_count, count)
+                    Text(
+                        count.toString(),
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
+                        color = if (count == 0) colors.inkSoft else colors.open,
+                        style = TomuTheme.type.rowCount,
+                    )
+                } else {
+                    Text(stringResource(R.string.list_loading), color = colors.inkSoft, style = TomuTheme.type.body)
                 }
             }
+            if (grip != null) Grip(stringResource(R.string.list_move, list.title), grip)
         }
-        if (view != null) {
-            val count = openCount(view)
-            val spoken = stringResource(R.string.list_open_count, count)
-            Text(
-                count.toString(),
-                Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
-                color = if (count == 0) colors.inkSoft else colors.open,
-                style = TomuTheme.type.rowCount,
-            )
-        } else {
-            Text(stringResource(R.string.list_loading), color = colors.inkSoft, style = TomuTheme.type.body)
-        }
+        HorizontalDivider(thickness = 1.5.dp, color = colors.perf.copy(alpha = 0.45f))
     }
-    HorizontalDivider(thickness = 1.5.dp, color = colors.perf.copy(alpha = 0.45f))
 }

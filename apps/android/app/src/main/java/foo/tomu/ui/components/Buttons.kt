@@ -82,7 +82,12 @@ private fun TextAction(
 
 /** The action that floats over a screen, bottom right. */
 @Composable
-fun FloatingAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun FloatingAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int = R.drawable.ic_add,
+) {
     Surface(
         onClick,
         modifier.semantics { role = Role.Button },
@@ -96,7 +101,7 @@ fun FloatingAction(text: String, onClick: () -> Unit, modifier: Modifier = Modif
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(R.drawable.ic_add), null, Modifier.size(26.dp))
+            Icon(painterResource(icon), null, Modifier.size(26.dp))
             Text(text, style = TomuTheme.type.button)
         }
     }
