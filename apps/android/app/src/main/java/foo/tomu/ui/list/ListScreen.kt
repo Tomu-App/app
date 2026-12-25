@@ -1,9 +1,11 @@
 // apps/web/src/routes/list/[id]/+page.svelte.
 package foo.tomu.ui.list
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -28,7 +30,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -54,6 +58,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -68,6 +73,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import foo.tomu.R
 import foo.tomu.core.LabelInfo
 import foo.tomu.core.ListInfo
@@ -77,6 +83,7 @@ import foo.tomu.core.merge.ListItem
 import foo.tomu.core.merge.ListView
 import foo.tomu.core.sync.DocStatus
 import foo.tomu.model.FreshItems
+import foo.tomu.model.neighbours
 import foo.tomu.ui.Screen
 import foo.tomu.ui.Ui
 import foo.tomu.ui.components.BarIcon
@@ -89,12 +96,17 @@ import foo.tomu.ui.components.Sheet
 import foo.tomu.ui.theme.TomuTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** How long an entry from elsewhere is marked new. */
 private const val FRESH_MS = 10_000L
 
 private const val MOVE_MS = 150
 private const val TEAR_MS = 450
+
+private const val HINTS = "hints"
+private const val HINT_HOLD_SEEN = "hint_hold_seen"
 
 /** The web's `cubicIn`. */
 private val CubicIn = Easing { it * it * it }
@@ -105,6 +117,40 @@ private val MIN_ENTRY_ROOM = 168.dp
 /** The ticked entries on their way out. `progress` runs from 0 to 1. */
 private class Tear(val ids: Set<String>) {
     val progress = Animatable(0f)
+}
+
+/** The entries of one zone, open or ticked, that are not waiting to be deleted. */
+private class Zone(val checked: Boolean, val ids: List<String>)
+
+/** An entry held by its grip. `order` is what shows while it is held, `start` what showed when it was taken. */
+private data class Drag(
+    val checked: Boolean,
+    val moved: String,
+    val start: List<String>,
+    val order: List<String> = start,
+) {
+    /** The held entry takes the place of `to`; anything outside its zone is passed over. */
+    fun over(from: Any, to: Any): Drag {
+        val at = order.indexOf(from)
+        val target = order.indexOf(to)
+        if (at < 0 || target < 0) return this
+        return copy(order = order.toMutableList().apply { add(target, removeAt(at)) })
+    }
+}
+
+/** The hint that holding an entry edits it. It is shown until a sheet opens or the list it showed on is left. */
+private class HoldHint(context: Context) {
+    private val prefs = context.getSharedPreferences(HINTS, Context.MODE_PRIVATE)
+    var seen by mutableStateOf(prefs.getBoolean(HINT_HOLD_SEEN, false))
+        private set
+
+    /** Set once the hint was on screen here. */
+    var shown = false
+
+    fun end() {
+        prefs.edit { putBoolean(HINT_HOLD_SEEN, true) }
+        seen = true
+    }
 }
 
 /** One list. The caller keeps its state apart by `id`. */
@@ -119,6 +165,13 @@ fun ListScreen(id: String, state: TomuState, ui: Ui) {
     // A list deleted or removed elsewhere takes its waiting undo with it.
     LaunchedEffect(status) {
         if (status == DocStatus.GONE || status == DocStatus.REMOVED) ui.pending.drop(id)
+    }
+
+    val context = LocalContext.current
+    val hint = remember(id) { HoldHint(context) }
+    DisposableEffect(id) {
+        // Also disposed when the screen is only recreated, which does not leave the list.
+        onDispose { if (hint.shown && ui.nav.current != Screen.ListDetail(id)) hint.end() }
     }
 
     val title = view?.title ?: stringResource(R.string.menu_title)
@@ -140,7 +193,7 @@ fun ListScreen(id: String, state: TomuState, ui: Ui) {
         Sheet(LocalOffline.current) {
             if (view != null && info != null) {
                 val labels = state.labels.filter { it.id in info.labelIds }
-                Content(info, view, labels, ui)
+                Content(info, view, labels, hint, ui)
             } else {
                 Missing(status, ui)
             }
@@ -175,7 +228,13 @@ private fun ColumnScope.Missing(status: DocStatus, ui: Ui) {
 
 /** The list itself: header, entries and, unless it is binned, the add field below them. */
 @Composable
-private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<LabelInfo>, ui: Ui) {
+private fun ColumnScope.Content(
+    info: ListInfo,
+    view: ListView,
+    labels: List<LabelInfo>,
+    hint: HoldHint,
+    ui: Ui,
+) {
     val id = info.id
     val binned = info.binUntil != null
 
@@ -207,8 +266,15 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
         }
     }
     val torn = tear?.ids.orEmpty()
-    val open = view.items.filter { !it.checked && it.id !in gone }
-    val done = view.items.filter { it.checked && (it.id !in gone || it.id in torn) }
+    // The held zone keeps its own order until the drop is saved; removals and new entries still show.
+    var held by remember { mutableStateOf<Drag?>(null) }
+    fun inHeldOrder(zone: List<ListItem>, checked: Boolean): List<ListItem> {
+        val drag = held?.takeIf { it.checked == checked } ?: return zone
+        val places = drag.order.withIndex().associate { (place, itemId) -> itemId to place }
+        return zone.sortedBy { places[it.id] ?: Int.MAX_VALUE }
+    }
+    val open = inHeldOrder(view.items.filter { !it.checked && it.id !in gone }, checked = false)
+    val done = inHeldOrder(view.items.filter { it.checked && (it.id !in gone || it.id in torn) }, checked = true)
     val doneLeft = done.count { it.id !in gone }
     // Undo puts an entry back where it was, also in the middle of the animation.
     fun leaving(tornOff: Boolean): Modifier {
@@ -234,6 +300,51 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
     }
 
     val listState = rememberLazyListState()
+    val reorder = rememberReorderableLazyListState(listState) { from, to -> held = held?.over(from.key, to.key) }
+
+    // What the grip calls outlives the composition it was made in, so these read the current state.
+    fun grab(itemId: String) {
+        val zone = zoneOf(ui, id, itemId) ?: return
+        held = Drag(zone.checked, itemId, zone.ids)
+    }
+
+    fun drop() {
+        val drag = held ?: return
+        if (drag.order == drag.start) {
+            held = null
+            return
+        }
+        ui.run {
+            try {
+                // Deleted, ticked or unticked elsewhere while it was held: there is nothing left to place.
+                val zone = zoneOf(ui, id, drag.moved)
+                if (zone?.checked == drag.checked) place(id, drag.moved, drag.order, zone)
+            } finally {
+                if (held === drag) held = null
+            }
+        }
+    }
+
+    fun step(itemId: String, by: Int) = ui.run {
+        val zone = zoneOf(ui, id, itemId) ?: return@run
+        val target = zone.ids.indexOf(itemId) + by
+        if (target !in zone.ids.indices) return@run
+        val order = zone.ids.toMutableList().apply {
+            remove(itemId)
+            add(target, itemId)
+        }
+        place(id, itemId, order, zone)
+    }
+
+    // The entry whose sheet is open.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val edited = view.items.find { it.id == editing }
+    // Deleted elsewhere: the sheet goes with it.
+    if (editing != null && edited == null) SideEffect { editing = null }
+
+    val hinting = !hint.seen && !binned && (open.isNotEmpty() || done.isNotEmpty())
+    if (hinting) SideEffect { hint.shown = true }
+
     // A lazy list follows its first visible row by key. When that row is ticked or unticked and moves away, the
     // scroll position has to stay.
     val before = remember { arrayOf(view) }
@@ -268,16 +379,45 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
         added = null
     }
 
-    val row: @Composable LazyItemScope.(ListItem) -> Unit = { item ->
-        Box(Modifier.animateItem(null, tween(MOVE_MS), null).then(leaving(item.id in gone))) {
-            ItemRow(
-                item,
-                fresh = item.id in marked,
-                onToggle = { ui.run { setChecked(id, item.id, !item.checked) } },
-                onEdit = {},
-                dragHandle = Modifier,
-                enabled = !binned,
-            )
+    val row: @Composable LazyItemScope.(ListItem, Int, Int) -> Unit = { item, index, count ->
+        ReorderableItem(
+            reorder,
+            item.id,
+            modifier = leaving(item.id in gone),
+            // One range per zone: the held entry only changes places with its own.
+            enabled = held.let { it == null || it.checked == item.checked },
+            animateItemModifier = Modifier.animateItem(null, tween(MOVE_MS), null),
+        ) { dragging ->
+            val lift by animateFloatAsState(if (dragging) 1f else 0f, tween(MOVE_MS))
+            val sheet = TomuTheme.colors.sheet
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        scaleX = 1f + 0.02f * lift
+                        scaleY = scaleX
+                        shadowElevation = 8.dp.toPx() * lift
+                    }
+                    // Only while lifted: at rest it would cover the dashed edge of the offline sheet.
+                    .then(if (dragging) Modifier.background(sheet) else Modifier),
+            ) {
+                ItemRow(
+                    item,
+                    fresh = item.id in marked,
+                    onToggle = { ui.run { setChecked(id, item.id, !item.checked) } },
+                    onEdit = {
+                        hint.end()
+                        editing = item.id
+                    },
+                    dragHandle = if (binned) {
+                        Modifier
+                    } else {
+                        Modifier.draggableHandle(onDragStarted = { grab(item.id) }, onDragStopped = ::drop)
+                    },
+                    enabled = !binned,
+                    onMoveUp = if (index > 0) ({ step(item.id, -1) }) else null,
+                    onMoveDown = if (index < count - 1) ({ step(item.id, 1) }) else null,
+                )
+            }
         }
     }
 
@@ -293,15 +433,20 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
             ) { header ->
                 LazyColumn(Modifier.fillMaxSize(), listState, PaddingValues(bottom = 12.dp)) {
                     // Always there, so that the first entry is not the row the list holds on to at the top.
-                    item(key = "top") { if (header != null) header() else Spacer(Modifier.height(8.dp)) }
-                    items(open, key = { it.id }) { row(it) }
+                    item(key = "top") {
+                        Column {
+                            if (header != null) header() else Spacer(Modifier.height(8.dp))
+                            if (hinting) Hint()
+                        }
+                    }
+                    itemsIndexed(open, key = { _, item -> item.id }) { index, item -> row(item, index, open.size) }
                     if (done.isNotEmpty()) {
                         item(key = "tear") {
                             Box(Modifier.animateItem(null, tween(MOVE_MS), null).then(leaving(doneLeft == 0))) {
                                 TearLine(done.size)
                             }
                         }
-                        items(done, key = { it.id }) { row(it) }
+                        itemsIndexed(done, key = { _, item -> item.id }) { index, item -> row(item, index, done.size) }
                     }
                     if (doneLeft > 0 && !binned) {
                         item(key = "tearOff") {
@@ -326,6 +471,25 @@ private fun ColumnScope.Content(info: ListInfo, view: ListView, labels: List<Lab
             }
         }
     }
+
+    if (edited != null && !binned) {
+        key(edited.id) { ItemSheet(id, edited, ui) { editing = null } }
+    }
+}
+
+/** The zone of `itemId` as it is now; null when the entry is gone. */
+private fun zoneOf(ui: Ui, listId: String, itemId: String): Zone? {
+    val items = ui.tomu.state.value.views[listId]?.items.orEmpty()
+    val checked = items.find { it.id == itemId }?.checked ?: return null
+    val hidden = ui.pending.hidden.value[listId].orEmpty()
+    return Zone(checked, items.filter { it.checked == checked && it.id !in hidden }.map { it.id })
+}
+
+/** Saves `itemId` between its neighbours in `order`. What has left the zone meanwhile is passed over. */
+private suspend fun Tomu.place(listId: String, itemId: String, order: List<String>, zone: Zone) {
+    val live = zone.ids.toHashSet()
+    val (prev, next) = neighbours(order.filter { it in live }, itemId)
+    if (prev != null || next != null) moveItem(listId, itemId, prev, next)
 }
 
 /**
@@ -340,6 +504,17 @@ private fun tearOffLater(ui: Ui, listId: String, ids: List<String>) {
             if (items.any { it.id == itemId && it.checked }) tomu.deleteItem(listId, itemId)
         }
     }
+}
+
+/** Said once, above the first entries. */
+@Composable
+private fun Hint() {
+    Text(
+        stringResource(R.string.hint_hold),
+        Modifier.padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 8.dp),
+        color = TomuTheme.colors.inkSoft,
+        style = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold),
+    )
 }
 
 /**

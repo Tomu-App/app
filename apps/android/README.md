@@ -1,6 +1,6 @@
 # Tomu for Android
 
-Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. Of the screens there are the overview, where new lists are created, and the list itself, where entries are added, ticked and torn off; the screens behind them are still empty.
+Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. Of the screens there are the overview, where new lists are created, and the list itself, where entries are added, ticked, torn off, edited and reordered; the screens behind them are still empty.
 
 The app runs on Android 10 (API 29) and newer.
 
