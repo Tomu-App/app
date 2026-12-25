@@ -15,7 +15,7 @@ import kotlinx.coroutines.async
 import okhttp3.OkHttpClient
 
 /** One client per process: it starts with the app and lives as long as the process does. */
-class TomuApplication : Application() {
+open class TomuApplication : Application() {
     /** The app's scope, on the main thread: what runs in it outlives every screen. */
     val scope = MainScope()
 
@@ -30,14 +30,15 @@ class TomuApplication : Application() {
     lateinit var tomu: Deferred<Tomu?>
         private set
 
+    /** Open for tests, which bring a client without a server. */
+    protected open suspend fun startClient(): Tomu {
+        val store = RoomStore(openTomuDatabase(this))
+        return Tomu.start(store, OkHttpTransport(httpClient), BuildConfig.API_URL)
+    }
+
     override fun onCreate() {
         super.onCreate()
-        tomu = scope.async {
-            startOrNull {
-                val store = RoomStore(openTomuDatabase(this@TomuApplication))
-                Tomu.start(store, OkHttpTransport(httpClient), BuildConfig.API_URL)
-            }
-        }
+        tomu = scope.async { startOrNull(::startClient) }
         // Watched only once the client is started: it has to be before it can go online. An app that is in front by
         // then gets its start event right away.
         scope.launchAppLifecycle(tomu) { lifecycle ->

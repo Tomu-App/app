@@ -1,5 +1,6 @@
 package foo.tomu.ui
 
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,10 +26,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import foo.tomu.LinkInbox
 import foo.tomu.R
 import foo.tomu.core.Tomu
+import foo.tomu.core.protocol.parseLink
 import foo.tomu.core.sync.SyncStatus
 import foo.tomu.model.BinUndo
 import foo.tomu.model.PendingDeletes
@@ -46,6 +50,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /** Offline is only said once it has lasted this long, so it does not flash at every start. */
 private const val OFFLINE_AFTER_MS = 2_000L
@@ -53,19 +58,53 @@ private const val OFFLINE_AFTER_MS = 2_000L
 /** The start of the client has ended; `client` is null when it failed. */
 private class Started(val client: Tomu?)
 
-/** The app: an empty sheet while the client starts, then its screens. */
+/**
+ * The app: an empty sheet while the client starts, then its screens. A share link in `links` is stored and shown;
+ * `onLinkDone` then lets go of the other copy of it.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
-fun TomuApp(tomu: Deferred<Tomu?>, pending: PendingDeletes, binUndo: BinUndo, scope: CoroutineScope) {
+fun TomuApp(
+    tomu: Deferred<Tomu?>,
+    pending: PendingDeletes,
+    binUndo: BinUndo,
+    scope: CoroutineScope,
+    links: LinkInbox,
+    onLinkDone: () -> Unit,
+) {
     // Outside the branch below, so that it is restored before the client is there.
     val nav = rememberSaveable(saver = Navigator.Saver) { Navigator() }
     // A client that already runs shows at once, without an empty frame.
     val started by produceState(if (tomu.isCompleted) Started(tomu.getCompleted()) else null) {
         value = Started(tomu.await())
     }
+    val link by links.pending.collectAsState()
+    // Here and not on the link's screen: the link is stored even when that screen is left right away.
+    LaunchedEffect(link) {
+        val opening = link ?: return@LaunchedEffect
+        nav.home()
+        // Only the id goes into navigation, and with it into saved state.
+        nav.open(Screen.Link(parseLink(opening)?.docId.orEmpty()))
+        val client = tomu.await() ?: return@LaunchedEffect
+        try {
+            client.openLink(opening)
+        } catch (e: Exception) {
+            ensureActive()
+            // Only the kind: the message of the exception may quote the link.
+            Log.w("Tomu", "link failed: ${e.javaClass.simpleName}")
+        }
+        onLinkDone()
+        links.pending.value = null
+    }
     val client = started?.client
     if (client != null) {
-        Shell(remember(client, nav) { Ui(client, nav, pending, binUndo, scope) })
+        val state by client.state.collectAsState()
+        // Who follows a link sees its list before anything else.
+        if (!state.onboarded && !nav.viaShare) {
+            TomuTheme(largeView = state.largeView) { Onboarding() }
+        } else {
+            Shell(remember(client, nav) { Ui(client, nav, pending, binUndo, scope) }, opening = link != null)
+        }
     } else {
         TomuTheme {
             Column(Modifier.fillMaxSize()) {
@@ -79,9 +118,18 @@ fun TomuApp(tomu: Deferred<Tomu?>, pending: PendingDeletes, binUndo: BinUndo, sc
     }
 }
 
-/** The current screen and what lies over all of them. */
+/** The first start. A placeholder until the screen is built. */
 @Composable
-fun Shell(ui: Ui) {
+private fun Onboarding() {
+    Column(Modifier.fillMaxSize().testTag("onboarding")) {
+        Board()
+        Sheet(offline = false) {}
+    }
+}
+
+/** The current screen and what lies over all of them. `opening` while a share link is not stored yet. */
+@Composable
+fun Shell(ui: Ui, opening: Boolean = false) {
     val state by ui.tomu.state.collectAsState()
     val waiting by ui.pending.waiting.collectAsState()
     val binned by ui.binUndo.current.collectAsState()
@@ -112,6 +160,7 @@ fun Shell(ui: Ui) {
                         is Screen.ListShare -> ListShareScreen(screen.id, state, ui)
                         Screen.Labels -> LabelsScreen(state, ui)
                         is Screen.LabelShare -> LabelShareScreen(screen.id, state, ui)
+                        is Screen.Link -> LinkScreen(screen.docId, opening, state, ui)
                         // The screens that do not exist yet.
                         else -> Column(Modifier.fillMaxSize()) {
                             Board()
