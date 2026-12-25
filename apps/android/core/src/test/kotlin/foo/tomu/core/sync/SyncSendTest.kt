@@ -83,6 +83,22 @@ private suspend inline fun <reified T : Throwable> assertFails(block: () -> Unit
     return failure as T
 }
 
+private fun link(list: String) = op("link", "list" to list, "key" to K, ts = 5)
+private fun meta() = op("meta", "name" to "Familie", "owner" to "Lisa", ts = 6)
+private fun FakeSocket.sentTo() = opMsgs().map { it.doc }
+
+/** A shared label the server has, and a new own list `D` whose `POST` is answered by the test. */
+private suspend fun TestScope.newListInLabel(): Pair<Harness, CompletableDeferred<Int?>> {
+    val h = startEngine(listOf(labelDoc(A, emptyList(), Origin.LINK, KA)))
+    val answer = CompletableDeferred<Int?>()
+    h.transport.heldPost = answer
+    h.engine.addDoc(own())
+    h.engine.localOps(D, listOf(init(), title("Einkauf")))
+    h.engine.localOps(A, listOf(link(D)))
+    runCurrent()
+    return h to answer
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncSendTest {
     // Encrypting does not suspend here, so the op is held in its commit instead.
@@ -620,5 +636,50 @@ class SyncSendTest {
         h.ws().receive(nothing(A))
         runCurrent()
         assertEquals(listOf(MAX_SUBSCRIBE, 1), h.ws().subs().drop(before).map { it.docs.size })
+    }
+
+    @Test
+    fun `a link to a new list is sent only once the list exists on the server`() = runTest {
+        val (h, answer) = newListInLabel()
+        assertEquals(emptyList<String>(), h.ws().sentTo())
+        answer.complete(201)
+        runCurrent()
+        assertEquals(listOf(D, D, A), h.ws().sentTo())
+    }
+
+    @Test
+    fun `a list that cannot be created does not hold back other ops of its label`() = runTest {
+        val (h, answer) = newListInLabel()
+        h.transport.postStatus = 429
+        answer.complete(429)
+        runCurrent()
+        h.engine.localOps(A, listOf(meta()))
+        assertEquals(listOf(A), h.ws().sentTo())
+        h.transport.postStatus = 201
+        advanceAnswering(h, CREATE_RETRY_MS)
+        assertEquals(listOf(A, D, D, A), h.ws().sentTo())
+    }
+
+    @Test
+    fun `after a restart the link of a list not yet created is still held back`() = runTest {
+        // The app dies here: nothing was sent, and the `POST` has no answer.
+        val (first, _) = newListInLabel()
+        val second = startEngine(store = first.store, autoOpen = false)
+        val answer = CompletableDeferred<Int?>()
+        second.transport.heldPost = answer
+        second.ws().open()
+        second.engine.flush()
+        runCurrent()
+        assertEquals(emptyList<String>(), second.ws().sentTo())
+        answer.complete(201)
+        runCurrent()
+        assertEquals(listOf(D, D, A), second.ws().sentTo())
+    }
+
+    @Test
+    fun `removing a list that was never created releases the link that waited for it`() = runTest {
+        val (h, _) = newListInLabel()
+        h.engine.removeDoc(D, TombstoneKind.DROPPED)
+        assertEquals(listOf(A), h.ws().sentTo())
     }
 }

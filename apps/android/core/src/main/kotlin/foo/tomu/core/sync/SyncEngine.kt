@@ -8,6 +8,7 @@ import foo.tomu.core.protocol.DocKey
 import foo.tomu.core.protocol.DocKind
 import foo.tomu.core.protocol.Envelope
 import foo.tomu.core.protocol.ErrorCode
+import foo.tomu.core.protocol.Link
 import foo.tomu.core.protocol.MAX_SUBSCRIBE
 import foo.tomu.core.protocol.Op
 import foo.tomu.core.protocol.Sequenced
@@ -52,8 +53,11 @@ enum class SyncStatus { OFFLINE, SYNCING, SYNCED }
 
 enum class DocStatus { LOADING, MISSING, LIST, LABEL, GONE, REMOVED }
 
-/** In-memory mirror of an outbox row (FIFO order). `stored` is false until the row is committed to the store. */
-private class Pending(val doc: String, val env: Envelope, var stored: Boolean)
+/**
+ * In-memory mirror of an outbox row (FIFO order). `stored` is false until the row is committed to the store.
+ * `link` is the list that a `link` op names.
+ */
+private class Pending(val doc: String, val env: Envelope, var stored: Boolean, var link: String? = null)
 
 /**
  * Sync engine. Structure:
@@ -212,6 +216,7 @@ class SyncEngine(
                 log.warning("undecryptable outbox entry skipped (doc ${e.doc})")
                 continue
             }
+            e.link = (plain.op as? Link)?.list
             rec.apply(plain.opId, plain.op)
             clock.observe(plain.op.ts)
             changed += e.doc
@@ -357,7 +362,7 @@ class SyncEngine(
         val rows = envs.mapIndexed { i, env ->
             rec.apply(env.id, ops[i])
             clock.observe(ops[i].ts)
-            Pending(docId, env, stored = false)
+            Pending(docId, env, stored = false, link = (ops[i] as? Link)?.list)
         }
         outbox += rows
         markDirty(docId)
@@ -632,6 +637,8 @@ class SyncEngine(
         // An own doc the server never had: nothing to tell it, so its queued ops go too.
         val clear = !keepOutbox || !rec.created
         if (clear) dropOutbox(id)
+        // A link that waited for this list to be created can go now.
+        if (!rec.created) pump()
         conn.send(ClientMessage.Unsubscribe(listOf(id)))
         store.commit(
             Change(
@@ -668,6 +675,9 @@ class SyncEngine(
             if (!e.stored || e.env.id in sent) continue
             val rec = records[e.doc]
             if (rec != null && (!rec.created || rec.full)) continue
+            // Others would subscribe a list the server does not have yet, and try again only much later. The link may
+            // be overtaken by later ops of its label: they merge in any order.
+            if (records[e.link]?.created == false) continue
             if (!pacer.take()) {
                 val wait = pacer.waitMs()
                 pumpJob = scope.launch {

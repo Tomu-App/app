@@ -62,7 +62,7 @@ class SyncIntegrationTest {
 
     /** Starts a client against the test server and connects it. */
     private suspend fun client(net: Transport = OkHttpTransport(), store: MemoryStore = MemoryStore()): Tomu {
-        val t = Tomu.start(SuspendingStore(store), net, server.url, backoff = Backoff(baseMs = 20, maxMs = 100))
+        val t = Tomu.start(store, net, server.url, backoff = Backoff(baseMs = 20, maxMs = 100))
         clients += t
         if (net is SwitchableTransport) net.onOnline = t::nudge
         t.foreground()

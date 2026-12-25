@@ -2,8 +2,6 @@
 package foo.tomu.core
 
 import foo.tomu.core.protocol.LINK_ORIGIN
-import foo.tomu.core.store.Change
-import foo.tomu.core.store.LocalStore
 import foo.tomu.core.sync.OkHttpTransport
 import foo.tomu.core.sync.Socket
 import foo.tomu.core.sync.SocketListener
@@ -127,18 +125,6 @@ class SwitchableTransport(private val net: Transport = OkHttpTransport()) : Tran
     fun online() {
         up = true
         onOnline()
-    }
-}
-
-/**
- * A store that suspends while it writes, as Room does and as IndexedDB does in the web tests. [MemoryStore] never
- * suspends, so without this the engine sends the link of a new list before the `POST` that creates the list has even
- * started. The other devices then subscribe too early and try again only after 60 s.
- */
-class SuspendingStore(private val store: LocalStore) : LocalStore by store {
-    override suspend fun commit(change: Change) {
-        delay(10)
-        store.commit(change)
     }
 }
 
