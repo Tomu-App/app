@@ -108,47 +108,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # The commit of the last web deploy that succeeded ("web" is the only job in "production"). Comparing
-      # with it keeps a web change whose deploy failed from being skipped by the next push.
       - id: deployed
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          api="repos/$GITHUB_REPOSITORY/deployments"
-          gh api "$api?environment=production&per_page=30" --jq '.[] | "\(.id) \(.sha)"' |
-            while read -r id sha; do
-              if gh api "$api/$id/statuses" --jq '.[].state' | grep -qx success; then
-                echo "sha=$sha" >> "$GITHUB_OUTPUT"
-                break
-              fi
-            done
+        run: bash scripts/ci/last-web-deploy.sh
       - id: diff
         env:
           BEFORE: ${{ github.event.before }}
           DEPLOYED: ${{ steps.deployed.outputs.sha }}
-        run: |
-          # Paths changed since a commit. Without rename detection, so that moving a file out of a watched
-          # folder counts too. Fails without a usable commit (first push, force push): then build to be safe.
-          changed() {
-            git cat-file -e "$1^{commit}" 2>/dev/null && git diff --name-only --no-renames "$1" "$GITHUB_SHA"
-          }
-          # Server and shared code, the lockfile, the toolchain and this workflow; not tests or docs.
-          # Since the previous push.
-          server=true
-          if files=$(changed "$BEFORE"); then
-            grep -vE '^apps/server/(test|deploy)/|\.md$' <<< "$files" \
-              | grep -qE '^(apps/server/|packages/shared/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.bun-version$|\.github/workflows/ci\.yml$)' \
-              || server=false
-          fi
-          # The same for the web app, since its last deploy. Markdown under src/ is page content (the privacy
-          # policy), so it counts.
-          web=true
-          if files=$(changed "$DEPLOYED"); then
-            grep -vE '^(apps/web|packages/shared)/(test/|vitest\.config\.ts$|[^/]+\.md$)' <<< "$files" \
-              | grep -qE '^(apps/web/|packages/shared/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig\.base\.json$|\.node-version$|\.github/workflows/ci\.yml$)' \
-              || web=false
-          fi
-          printf 'server=%s\nweb=%s\n' "$server" "$web" >> "$GITHUB_OUTPUT"
+        run: bash scripts/ci/changed.sh
 
   image:
     needs: [ci, changes, release]
@@ -182,22 +150,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # "latest" follows main only, so tagging an older commit never moves it back. A release that did not
-      # change the image leaves it alone too.
-      # A version tag v1.2.3, pushed or created by the "release" job, publishes ghcr.io/tomu-app/server:1.2.3.
       - id: tags
         env:
           RELEASED: ${{ needs.release.outputs.version }}
           SERVER_CHANGED: ${{ needs.changes.outputs.server }}
-        run: |
-          {
-            echo "list<<EOF"
-            if [[ "$GITHUB_REF" == refs/heads/main && "$SERVER_CHANGED" == true ]]; then echo "ghcr.io/tomu-app/server:latest"; fi
-            echo "ghcr.io/tomu-app/server:sha-$GITHUB_SHA"
-            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "ghcr.io/tomu-app/server:${GITHUB_REF_NAME#v}"; fi
-            if [[ -n "$RELEASED" ]]; then echo "ghcr.io/tomu-app/server:$RELEASED"; fi
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+        run: bash scripts/ci/image-tags.sh
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: apps/server
