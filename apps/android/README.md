@@ -56,7 +56,7 @@ On an emulator below Android 17, `-Ptomu.apiUrl=http://10.0.2.2:3000` works with
 
 ## Share links
 
-Android opens `https://app.tomu.foo/share/...` in the app by itself only once `https://app.tomu.foo/.well-known/assetlinks.json` names the app and its signing key. That file does not exist yet. Until then, hand the link to the debug build directly:
+Android opens `https://app.tomu.foo/share/...` in the app by itself after it has verified the app link against `https://app.tomu.foo/.well-known/assetlinks.json`. The file is [`apps/web/static/.well-known/assetlinks.json`](../web/static/.well-known/assetlinks.json) and is served from `app.tomu.foo` once the web app is deployed. It names the package `foo.tomu` and the release key, so verification works only for APKs signed with that key. To open a link in a debug build, hand it to the app directly:
 
 ```sh
 adb shell "am start -a android.intent.action.VIEW -d '<link>' -n foo.tomu.debug/foo.tomu.MainActivity"
