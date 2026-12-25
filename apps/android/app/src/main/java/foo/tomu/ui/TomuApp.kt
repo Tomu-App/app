@@ -1,0 +1,124 @@
+package foo.tomu.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import foo.tomu.R
+import foo.tomu.core.Tomu
+import foo.tomu.core.sync.SyncStatus
+import foo.tomu.model.BinUndo
+import foo.tomu.model.PendingDeletes
+import foo.tomu.ui.components.Board
+import foo.tomu.ui.components.LocalOffline
+import foo.tomu.ui.components.Sheet
+import foo.tomu.ui.components.UndoBar
+import foo.tomu.ui.overview.OverviewScreen
+import foo.tomu.ui.theme.TomuTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+
+/** Offline is only said once it has lasted this long, so it does not flash at every start. */
+private const val OFFLINE_AFTER_MS = 2_000L
+
+/** The start of the client has ended; `client` is null when it failed. */
+private class Started(val client: Tomu?)
+
+/** The app: an empty sheet while the client starts, then its screens. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@Composable
+fun TomuApp(tomu: Deferred<Tomu?>, pending: PendingDeletes, binUndo: BinUndo, scope: CoroutineScope) {
+    // Outside the branch below, so that it is restored before the client is there.
+    val nav = rememberSaveable(saver = Navigator.Saver) { Navigator() }
+    // A client that already runs shows at once, without an empty frame.
+    val started by produceState(if (tomu.isCompleted) Started(tomu.getCompleted()) else null) {
+        value = Started(tomu.await())
+    }
+    val client = started?.client
+    if (client != null) {
+        Shell(remember(client, nav) { Ui(client, nav, pending, binUndo, scope) })
+    } else {
+        TomuTheme {
+            Column(Modifier.fillMaxSize()) {
+                Board()
+                Sheet(offline = false) {
+                    // No spinner: the database opens fast.
+                    if (started != null) Note(stringResource(R.string.start_failed))
+                }
+            }
+        }
+    }
+}
+
+/** The current screen and what lies over all of them. */
+@Composable
+fun Shell(ui: Ui) {
+    val state by ui.tomu.state.collectAsState()
+    val waiting by ui.pending.waiting.collectAsState()
+    val binned by ui.binUndo.current.collectAsState()
+    val failed by ui.failed.collectAsState()
+    // Kept here, so that the overview is where it was left.
+    val overviewScroll = rememberLazyListState()
+    val barShown = waiting != null || binned != null || failed
+
+    LaunchedEffect(ui.nav.current) { ui.clearFailed() }
+
+    TomuTheme(largeView = state.largeView) {
+        CompositionLocalProvider(LocalOffline provides rememberOffline(state.status)) {
+            BackHandler(enabled = ui.nav.canGoBack) { ui.nav.back() }
+            Column(Modifier.fillMaxSize().background(TomuTheme.colors.sheet)) {
+                // The bar below takes the navigation bar's space, the screen must not leave it free a second time.
+                val above = if (barShown) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier
+                Box(Modifier.weight(1f).then(above)) {
+                    when (ui.nav.current) {
+                        Screen.Overview -> OverviewScreen(ui, state, overviewScroll)
+                        // The screens that do not exist yet.
+                        else -> Column(Modifier.fillMaxSize()) {
+                            Board()
+                            Sheet(LocalOffline.current) {}
+                        }
+                    }
+                }
+                UndoBar(ui)
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberOffline(status: SyncStatus): Boolean {
+    val offline = status == SyncStatus.OFFLINE
+    var lasted by remember { mutableStateOf(false) }
+    LaunchedEffect(offline) {
+        if (offline) delay(OFFLINE_AFTER_MS)
+        lasted = offline
+    }
+    return offline && lasted
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, Modifier.padding(horizontal = 18.dp, vertical = 32.dp), style = TomuTheme.type.item)
+}

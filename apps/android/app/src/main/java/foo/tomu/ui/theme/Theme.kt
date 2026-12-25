@@ -1,6 +1,8 @@
 package foo.tomu.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +26,10 @@ object TomuTheme {
         @Composable @ReadOnlyComposable get() = LocalTomuColors.current
 
     val type: TomuType get() = Type
+
+    /** Whether [LargeScale] is on here. A dialog, sheet or menu asks this to pass it into its own window. */
+    val largeView: Boolean
+        @Composable @ReadOnlyComposable get() = LocalDensity.current is Scaled
 }
 
 /** [largeView] makes everything a third larger, like the web's switch in settings. */
@@ -39,6 +45,9 @@ fun TomuTheme(
             // 3rem, the web's smallest tap target.
             CompositionLocalProvider(
                 LocalTomuColors provides colors,
+                // Material would mark text with `primary`, which is ink.
+                LocalTextSelectionColors provides
+                    TextSelectionColors(colors.select, colors.select.copy(alpha = 0.4f)),
                 LocalMinimumInteractiveComponentSize provides 54.dp,
                 content = content,
             )

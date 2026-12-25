@@ -1,6 +1,6 @@
 # Tomu for Android
 
-Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. The screens do not exist yet: the app only shows the sync status and the number of lists.
+Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. Of the screens there is the overview, where new lists are created; the screens behind it are still empty.
 
 The app runs on Android 10 (API 29) and newer.
 
@@ -9,7 +9,7 @@ The app runs on Android 10 (API 29) and newer.
 - `core`: plain Kotlin on the JVM, no Android. Protocol (IDs, share links, ops, encryption), merge rules, sync engine, OkHttp transport, the `LocalStore` interface and the client API `Tomu`. It ports `packages/shared` and `apps/web/src/lib/tomu`, which are the reference. It has two further source sets:
   - `testFixtures`: in-memory store, fake transport and the tests every `LocalStore` has to pass. `app` uses them too.
   - `integrationTest`: the client against the real server.
-- `app`: the Android app. Room storage (`data/`), one client per process (`TomuApplication`) that syncs while the app is in front and disconnects behind it (`AppLifecycle`), and a placeholder screen (`MainActivity`).
+- `app`: the Android app. Room storage (`data/`), one client per process (`TomuApplication`) that syncs while the app is in front and disconnects behind it (`AppLifecycle`), and the Compose screens (`ui/`, started by `MainActivity`).
 
 ## Requirements
 

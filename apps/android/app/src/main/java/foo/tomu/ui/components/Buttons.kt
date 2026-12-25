@@ -1,0 +1,91 @@
+package foo.tomu.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import foo.tomu.R
+import foo.tomu.ui.theme.TomuTheme
+
+/** A plain icon on the board. */
+@Composable
+fun BarIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    IconButton(onClick, colors = IconButtonDefaults.iconButtonColors(contentColor = LocalContentColor.current)) {
+        Icon(painterResource(icon), label, Modifier.size(24.dp))
+    }
+}
+
+/** A primary action: solid ink. */
+@Composable
+fun SolidButton(text: String, onClick: () -> Unit, enabled: Boolean = true) =
+    TextAction(text, onClick, enabled, TomuTheme.colors.ink, TomuTheme.colors.sheet)
+
+/** Cancel and other secondary actions: the same border without the fill. */
+@Composable
+fun GhostButton(text: String, onClick: () -> Unit) =
+    TextAction(text, onClick, true, Color.Transparent, TomuTheme.colors.ink)
+
+@Composable
+private fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean, fill: Color, content: Color) {
+    Surface(
+        onClick,
+        Modifier.alpha(if (enabled) 1f else 0.45f).semantics { role = Role.Button },
+        enabled = enabled,
+        shape = RoundedCornerShape(6.dp),
+        color = fill,
+        contentColor = content,
+        border = BorderStroke(3.dp, TomuTheme.colors.ink),
+    ) {
+        Box(
+            Modifier.heightIn(min = 54.dp).widthIn(min = 54.dp).padding(horizontal = 22.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, style = TomuTheme.type.button, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** The action that floats over a screen, bottom right. */
+@Composable
+fun FloatingAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick,
+        modifier.semantics { role = Role.Button },
+        shape = RoundedCornerShape(14.dp),
+        color = TomuTheme.colors.ink,
+        contentColor = TomuTheme.colors.sheet,
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            Modifier.heightIn(min = 58.dp).padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_add), null, Modifier.size(26.dp))
+            Text(text, style = TomuTheme.type.button)
+        }
+    }
+}

@@ -1,7 +1,9 @@
 package foo.tomu.ui
 
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -24,6 +26,24 @@ class ThemeTest {
 
     @Composable
     private fun density() = LocalDensity.current
+
+    // DESIGN.md: a selection is `select`, not the ink that primary is.
+    @Test
+    fun `selected text is marked in the select colour`() {
+        var handle = Color.Unspecified
+        var background = Color.Unspecified
+        var select = Color.Unspecified
+        rule.setContent {
+            TomuTheme {
+                select = TomuTheme.colors.select
+                handle = LocalTextSelectionColors.current.handleColor
+                background = LocalTextSelectionColors.current.backgroundColor
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(select, handle)
+        assertEquals(select.copy(alpha = 0.4f), background)
+    }
 
     @Test
     fun `large view scales dp and sp by one third`() {

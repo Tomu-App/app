@@ -7,6 +7,8 @@ import foo.tomu.core.Tomu
 import foo.tomu.core.sync.OkHttpTransport
 import foo.tomu.data.RoomStore
 import foo.tomu.data.openTomuDatabase
+import foo.tomu.model.BinUndo
+import foo.tomu.model.PendingDeletes
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
@@ -14,7 +16,12 @@ import okhttp3.OkHttpClient
 
 /** One client per process: it starts with the app and lives as long as the process does. */
 class TomuApplication : Application() {
-    private val scope = MainScope()
+    /** The app's scope, on the main thread: what runs in it outlives every screen. */
+    val scope = MainScope()
+
+    /** Here and not in a screen: a waiting delete and its undo stay when the screen changes or is recreated. */
+    val pending = PendingDeletes(scope)
+    val binUndo = BinUndo(scope) { tomu.await()?.restoreList(it) }
 
     /** Without logging: URLs name documents. */
     val httpClient by lazy { OkHttpClient() }
