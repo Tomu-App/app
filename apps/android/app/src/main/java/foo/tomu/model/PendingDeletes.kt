@@ -55,6 +55,11 @@ class PendingDeletes(private val scope: CoroutineScope, private val delayMs: Lon
         if (take() != null) publish()
     }
 
+    /** Ends the window now, as if its time had run out. */
+    fun expire() {
+        commitNow()
+    }
+
     /** Runs the waiting operation now. It runs to its end even when the caller is cancelled. */
     suspend fun flush() {
         commitNow()?.join()
