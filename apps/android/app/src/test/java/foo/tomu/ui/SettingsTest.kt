@@ -170,6 +170,23 @@ class SettingsTest {
     }
 
     @Test
+    fun `a screen change animates forward and back`() {
+        show()
+        rule.mainClock.autoAdvance = false
+        for (change in listOf<() -> Unit>({ harness.ui.nav.open(Screen.Licences) }, { harness.ui.nav.back() })) {
+            rule.runOnUiThread { change() }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(100)
+            rule.onNodeWithText(string(R.string.settings_name_heading)).assertExists()
+            assertEquals(2, rule.onAllNodes(hasText(string(R.string.settings_licences))).fetchSemanticsNodes().size)
+            rule.mainClock.advanceTimeBy(2_000)
+            assertEquals(1, rule.onAllNodes(hasText(string(R.string.settings_licences))).fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test
     fun `wastebin choice is saved`() {
         show()
         button(R.string.settings_bin_off).assertExists()

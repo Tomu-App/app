@@ -34,6 +34,10 @@ class Navigator private constructor(initial: List<Screen>, viaShare: Boolean) {
     var viaShare by mutableStateOf(viaShare)
         private set
 
+    /** Whether the last change went deeper or stayed on its level, not back: the direction screens move in. */
+    var forward by mutableStateOf(true)
+        private set
+
     val current: Screen get() = stack.last()
 
     /** False on the overview alone: then back is the system's, which closes the app. */
@@ -52,6 +56,7 @@ class Navigator private constructor(initial: List<Screen>, viaShare: Boolean) {
     fun home() = show(listOf(Screen.Overview))
 
     private fun show(next: List<Screen>) {
+        forward = next.size >= stack.size
         stack = next
         viaShare = when (current) {
             is Screen.Link -> true

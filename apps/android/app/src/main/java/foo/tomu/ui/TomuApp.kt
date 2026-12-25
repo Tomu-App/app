@@ -2,8 +2,15 @@ package foo.tomu.ui
 
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -135,7 +142,11 @@ fun Shell(ui: Ui, opening: Boolean = false) {
     val overviewScroll = rememberLazyListState()
     // The same for the settings, from the wastebin and the licences. Opened from the overview, they start at the top.
     val settingsScroll = rememberScrollState()
-    if (ui.nav.current == Screen.Overview) LaunchedEffect(Unit) { settingsScroll.scrollTo(0) }
+    val transition = updateTransition(ui.nav.current, label = "screen")
+    // Only once the overview has arrived: before, the settings are still seen sliding out.
+    if (transition.currentState == Screen.Overview && transition.targetState == Screen.Overview) {
+        LaunchedEffect(Unit) { settingsScroll.scrollTo(0) }
+    }
     // What a list screen saves (draft, scroll position) is kept per list while another screen is on top of it.
     val lists = rememberSaveableStateHolder()
     val barShown = waiting != null || binned != null || failed
@@ -153,8 +164,11 @@ fun Shell(ui: Ui, opening: Boolean = false) {
                 // free a second time.
                 val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                 val above = if (barShown) Modifier.consumeWindowInsets(bottom) else Modifier
-                Box(Modifier.weight(1f).then(above)) {
-                    when (val screen = ui.nav.current) {
+                transition.AnimatedContent(
+                    Modifier.weight(1f).then(above),
+                    transitionSpec = { screenChange(ui.nav.forward) },
+                ) { screen ->
+                    when (screen) {
                         Screen.Overview -> OverviewScreen(ui, state, overviewScroll)
                         // Per id: another list starts with its own draft, marks and scroll position.
                         is Screen.ListDetail -> lists.SaveableStateProvider(screen.id) {
@@ -173,6 +187,13 @@ fun Shell(ui: Ui, opening: Boolean = false) {
             }
         }
     }
+}
+
+/** Forward, the next screen comes in from the end; back, the screen leaves that way. */
+private fun AnimatedContentTransitionScope<Screen>.screenChange(forward: Boolean): ContentTransform {
+    val towards = if (forward) SlideDirection.Start else SlideDirection.End
+    return (slideIntoContainer(towards) { it / 4 } + fadeIn()) togetherWith
+        (slideOutOfContainer(towards) { it / 4 } + fadeOut())
 }
 
 @Composable
