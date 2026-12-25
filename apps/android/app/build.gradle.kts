@@ -95,6 +95,25 @@ androidComponents {
     }
 }
 
+// A network security config cannot include another file, so the release and the debug one both list the trust
+// anchors. Every build checks that they still agree.
+val checkTrustAnchors = tasks.register("checkTrustAnchors") {
+    val configs = listOf("main", "debug").map { file("src/$it/res/xml/network_security_config.xml") }
+    inputs.files(configs)
+    doLast {
+        val anchors = configs.map { config ->
+            val xml = config.readText()
+                .replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+                .replace(Regex("\\s+"), "")
+            Regex("<trust-anchors>.*?</trust-anchors>").findAll(xml).map { it.value }.toList()
+        }
+        check(anchors.first().isNotEmpty() && anchors.distinct().size == 1) {
+            "The <trust-anchors> of src/main and src/debug res/xml/network_security_config.xml differ: change both."
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(checkTrustAnchors) }
+
 room3 {
     schemaDirectory("$projectDir/schemas")
 }

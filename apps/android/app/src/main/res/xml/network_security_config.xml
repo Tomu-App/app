@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The debug build has its own copy of this file: keep the trust anchors of both the same. -->
+<!-- A change to the trust anchors goes into src/debug/res/xml/network_security_config.xml too: the debug build has
+     its own copy of this file, and the build fails when the two differ. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
