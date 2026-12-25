@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The release file plus cleartext for a sync server on the developer's computer. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <!-- Android 7.0 does not know the current roots of the authorities Cloudflare picks from. Fingerprints are
+                 SHA-256 and match the published ones: Google's in https://pki.goog/repo/repo.json, all four in the
+                 list of roots Mozilla includes (CCADB). -->
+            <certificates src="system" />
+            <!-- GTS Root R1
+                 D9:47:43:2A:BD:E7:B7:FA:90:FC:2E:6B:59:10:1B:12:80:E0:E1:C7:E4:E4:0F:A3:C6:88:7F:FF:57:A7:F4:CF -->
+            <certificates src="@raw/gts_root_r1" />
+            <!-- GTS Root R4
+                 34:9D:FA:40:58:C5:E2:63:12:3B:39:8A:E7:95:57:3C:4E:13:13:C8:3F:E6:8F:93:55:6C:D5:E8:03:1B:3C:7D -->
+            <certificates src="@raw/gts_root_r4" />
+            <!-- ISRG Root X1
+                 96:BC:EC:06:26:49:76:F3:74:60:77:9A:CF:28:C5:A7:CF:E8:A3:C0:AA:E1:1A:8F:FC:EE:05:C0:BD:DF:08:C6 -->
+            <certificates src="@raw/isrg_root_x1" />
+            <!-- ISRG Root X2
+                 69:72:9B:8E:15:A8:6E:FC:17:7A:57:AF:B7:17:1D:FC:64:AD:D2:8C:2F:CA:8C:F1:50:7E:34:45:3C:CB:14:70 -->
+            <certificates src="@raw/isrg_root_x2" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <!-- The developer's computer as an emulator sees it. -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

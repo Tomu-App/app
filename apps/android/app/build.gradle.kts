@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.room)
 }
 
+private val apiUrl = "https://api.tomu.foo"
+
 android {
     namespace = "foo.tomu"
     compileSdk {
@@ -20,9 +22,17 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            // For a sync server of your own: -Ptomu.apiUrl=http://localhost:3000 and `adb reverse tcp:3000 tcp:3000`.
+            // 10.0.2.2 works on emulators only below Android 17, which asks a permission for the local network.
+            providers.gradleProperty("tomu.apiUrl").orNull?.let { buildConfigField("String", "API_URL", "\"$it\"") }
+        }
         release {
             optimization {
                 enable = true
@@ -36,6 +46,11 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+    sourceSets {
+        // Test vectors shared with the other clients, see protocol/README.md.
+        getByName("androidTest").resources.directories.add("../../../protocol/vectors")
     }
     testOptions {
         unitTests {
@@ -75,6 +90,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)
