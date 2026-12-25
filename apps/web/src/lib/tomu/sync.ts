@@ -38,8 +38,11 @@ export type EngineOptions = {
 
 type Sequenced = Envelope & { seq: number };
 
-/** In-memory mirror of an outbox row (FIFO order). `stored` is false until the row is committed to IndexedDB. */
-type Pending = { doc: string; env: Envelope; stored: boolean };
+/**
+ * In-memory mirror of an outbox row (FIFO order). `stored` is false until the row is committed to IndexedDB.
+ * `link` is the list that a `link` op names.
+ */
+type Pending = { doc: string; env: Envelope; stored: boolean; link?: string };
 
 const LIST_KEYS = [
   "putDocs",
@@ -175,6 +178,7 @@ export class SyncEngine {
         continue;
       }
       if (this.docs.get(e.doc) !== rec) continue;
+      if (plain.op.t === "link") e.link = plain.op.list;
       applyToDoc(rec, plain.opId, plain.op);
       this.clock.observe(plain.op.ts);
       changed.add(e.doc);
@@ -294,9 +298,10 @@ export class SyncEngine {
     // From here on synchronous, so no other change can interleave.
     const rows: Pending[] = [];
     envs.forEach((env, i) => {
-      applyToDoc(rec, env.id, ops[i]!);
-      this.clock.observe(ops[i]!.ts);
-      rows.push({ doc: docId, env, stored: false });
+      const o = ops[i]!;
+      applyToDoc(rec, env.id, o);
+      this.clock.observe(o.ts);
+      rows.push({ doc: docId, env, stored: false, link: o.t === "link" ? o.list : undefined });
     });
     this.outbox.push(...rows);
     this.markDirty(docId);
@@ -606,6 +611,8 @@ export class SyncEngine {
       change.clearOutbox = [id];
       this.dropOutbox(id);
     }
+    // A link that waited for this list to be created can go now.
+    if (!rec.created) this.pump();
     if (tombstone) change.addTombstones = [{ id, kind: tombstone }];
     this.conn.send({ type: "unsubscribe", docs: [id] });
     await this.opts.store.commit(change);
@@ -638,6 +645,9 @@ export class SyncEngine {
       if (!e.stored || this.sent.has(e.env.id)) continue;
       const rec = this.docs.get(e.doc);
       if (rec && (!rec.created || rec.full)) continue;
+      // Others would subscribe a list the server does not have yet, and try again only much later. The link may be
+      // overtaken by later ops of its label: they merge in any order.
+      if (e.link !== undefined && this.docs.get(e.link)?.created === false) continue;
       if (!this.pacer.take()) {
         this.pumpTimer = setTimeout(() => {
           this.pumpTimer = null;

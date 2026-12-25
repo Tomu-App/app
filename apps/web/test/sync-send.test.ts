@@ -425,3 +425,64 @@ test("status goes offline at once on a drop, even while a slow decrypt is pendin
     spy.mockRestore();
   }
 });
+
+const link = (list: string) => op({ t: "link", list, key: K }, 5);
+const meta = () => op({ t: "meta", name: "Familie", owner: "Lisa" }, 6);
+const sentTo = (ws: FakeWs): string[] => opMsgs(ws).map((m) => m.doc);
+
+/** A shared label the server has, and a new own list `D` whose `POST` is answered by the test. */
+const newListInLabel = async (dbName?: string) => {
+  const f = fakeFetch();
+  const answer = f.hold();
+  const h = await startEngine({ docs: [labelDoc(A, [], "link", KA)], fetch: f.fetch, dbName });
+  await h.engine.addDoc(newDocRecord(D, K, "own", "list"));
+  await h.engine.localOps(D, [init(), title("Einkauf")]);
+  await h.engine.localOps(A, [link(D)]);
+  await settle(h.engine);
+  return { ...h, f, answer };
+};
+
+test("a link to a new list is sent only once the list exists on the server", async () => {
+  const { engine, ws, answer } = await newListInLabel();
+  expect(sentTo(ws())).toEqual([]);
+  answer(201);
+  await vi.waitFor(() => expect(sentTo(ws())).toEqual([D, D, A]));
+  await engine.stop();
+});
+
+test("a list that cannot be created does not hold back other ops of its label", async () => {
+  fakeTimers();
+  const { engine, ws, f, answer } = await newListInLabel();
+  f.respond(429);
+  answer(429);
+  await settle(engine);
+  await engine.localOps(A, [meta()]);
+  expect(sentTo(ws())).toEqual([A]);
+  f.respond(201);
+  await advance(engine, ws, CREATE_RETRY_MS);
+  expect(sentTo(ws())).toEqual([A, D, D, A]);
+  await engine.stop();
+});
+
+test("after a restart the link of a list not yet created is still held back", async () => {
+  const first = await newListInLabel();
+  // The app dies here: nothing was sent, and the `POST` has no answer.
+  const f = fakeFetch();
+  const answer = f.hold();
+  const second = await startEngine({ store: first.store, fetch: f.fetch });
+  await settle(second.engine);
+  expect(sentTo(second.ws())).toEqual([]);
+  answer(201);
+  await vi.waitFor(() => expect(sentTo(second.ws())).toEqual([D, D, A]));
+  await second.engine.stop();
+  first.answer("network");
+  await first.engine.stop();
+});
+
+test("removing a list that was never created releases the link that waited for it", async () => {
+  const { engine, ws, answer } = await newListInLabel();
+  await engine.removeDoc(D, { tombstone: "dropped" });
+  expect(sentTo(ws())).toEqual([A]);
+  answer("network");
+  await engine.stop();
+});
