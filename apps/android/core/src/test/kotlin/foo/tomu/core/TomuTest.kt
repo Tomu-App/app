@@ -30,6 +30,7 @@ import foo.tomu.core.store.LocalLabel
 import foo.tomu.core.store.LocalStore
 import foo.tomu.core.store.Origin
 import foo.tomu.core.store.PendingOp
+import foo.tomu.core.store.Snapshot
 import foo.tomu.core.sync.DocRecord
 import foo.tomu.core.sync.DocStatus
 import foo.tomu.core.sync.SyncStatus
@@ -83,6 +84,7 @@ private val started = mutableListOf<Tomu>()
  * timer or ping loop that is left over would keep `runTest` advancing the virtual clock forever.
  */
 private fun tomuTest(block: suspend TestScope.() -> Unit) = runTest {
+    var stopFailure: Throwable? = null
     try {
         block()
     } finally {
@@ -94,13 +96,40 @@ private fun tomuTest(block: suspend TestScope.() -> Unit) = runTest {
             for (t in clients) {
                 try {
                     withTimeout(1_000) { t.stop() }
-                } catch (_: Throwable) {
-                    // Dropped below; a failed test keeps its own failure.
+                } catch (e: Throwable) {
+                    // Dropped below.
+                    if (stopFailure == null) stopFailure = e
                 }
             }
         }
         clients.forEach { it.abandon() }
     }
+    // Only reached when the test body passed: a failed test keeps its own failure.
+    stopFailure?.let { throw AssertionError("a client failed to stop", it) }
+}
+
+/** What :core logs while `block` runs; nothing of it reaches the test output. */
+private suspend fun warningsOf(block: suspend () -> Unit): List<String> {
+    val warnings = mutableListOf<String>()
+    val capture = object : Handler() {
+        override fun publish(record: LogRecord) {
+            warnings += record.message
+        }
+
+        override fun flush() = Unit
+
+        override fun close() = Unit
+    }
+    val logger = Logger.getLogger("foo.tomu.core")
+    logger.addHandler(capture)
+    logger.useParentHandlers = false
+    try {
+        block()
+    } finally {
+        logger.removeHandler(capture)
+        logger.useParentHandlers = true
+    }
+    return warnings
 }
 
 private class FakeClock(var time: Long) {
@@ -1217,30 +1246,14 @@ class TomuTest {
         val link = id22("linkbin")
         seedBinned(store, bad, Origin.OWN, 5, key = "x")
         seedBinned(store, link, Origin.LINK, 5)
-        val warnings = mutableListOf<String>()
-        val capture = object : Handler() {
-            override fun publish(record: LogRecord) {
-                warnings += record.message
-            }
-
-            override fun flush() = Unit
-
-            override fun close() = Unit
-        }
-        val logger = Logger.getLogger("foo.tomu.core")
-        logger.addHandler(capture)
-        logger.useParentHandlers = false
-        try {
+        val warnings = warningsOf {
             val t = startTomu(store, now = { 10 })
             t.foreground()
             assertEquals(DocStatus.REMOVED, t.docStatus(link))
             assertEquals(listOf(bad), t.bin.map { it.id })
-            assertTrue("purging list $bad failed" in warnings)
             t.stop()
-        } finally {
-            logger.removeHandler(capture)
-            logger.useParentHandlers = true
         }
+        assertTrue("purging list $bad failed" in warnings)
     }
 
     @Test
@@ -1458,21 +1471,110 @@ class TomuTest {
         t.stop()
     }
 
+    /** Holds commits and `close` until their gates are opened, so that one held call does not block the other. */
+    private class GatedStore(val memory: MemoryStore = MemoryStore()) : LocalStore by memory {
+        var commitGate: CompletableDeferred<Unit>? = null
+        var closeGate: CompletableDeferred<Unit>? = null
+
+        /** Set as soon as `close` is called, whether or not it has returned. */
+        var closing = false
+            private set
+
+        override suspend fun commit(change: Change) {
+            commitGate?.await()
+            memory.commit(change)
+        }
+
+        override suspend fun close() {
+            closing = true
+            closeGate?.await()
+            memory.close()
+        }
+    }
+
     @Test
     fun `stop lets a running change finish before it closes the store`() = tomuTest {
-        val store = MemoryStore()
+        val store = GatedStore()
         val t = startTomu(store)
         val gate = CompletableDeferred<Unit>()
-        store.gate = gate
+        store.commitGate = gate
+        // Held in the commit of the new doc, which only the wait for running changes covers.
         val creating = launch { t.createList("A") }
         runCurrent()
         val stopping = launch { t.stop() }
         runCurrent()
-        assertFalse(stopping.isCompleted)
+        assertFalse(store.closing)
         gate.complete(Unit)
         stopping.join()
         creating.join()
-        assertEquals(listOf("Init", "Title"), store.reopen().outbox().types())
+        assertTrue(store.closing)
+        assertEquals(listOf("Init", "Title"), store.memory.reopen().outbox().types())
+    }
+
+    @Test
+    fun `a cancelled caller of stop does not leave the store open`() = tomuTest {
+        val store = GatedStore()
+        val t = startTomu(store)
+        val gate = CompletableDeferred<Unit>()
+        store.commitGate = gate
+        val creating = launch { t.createList("A") }
+        runCurrent()
+        val caller = launch { t.stop() }
+        runCurrent()
+        caller.cancel()
+        runCurrent()
+        assertTrue(caller.isCompleted)
+        gate.complete(Unit)
+        runCurrent()
+        creating.join()
+        assertTrue(store.closing)
+    }
+
+    @Test
+    fun `a cancelled caller of background does not keep the client connected`() = tomuTest {
+        val transport = FakeTransport()
+        val (t, id) = connected(MemoryStore(), transport)
+        t.addItem(id, "Milch")
+        runCurrent()
+        val caller = launch { t.background() }
+        advance(1_000)
+        caller.cancel()
+        runCurrent()
+        assertTrue(caller.isCompleted)
+        assertFalse(transport.last().closed)
+        advance(BACKGROUND_GRACE_MS - 1_000)
+        assertTrue(transport.last().closed)
+        assertEquals(SyncStatus.OFFLINE, t.state.value.status)
+    }
+
+    @Test
+    fun `a start that cannot load closes the store`() = tomuTest {
+        var closed = false
+        val store = object : LocalStore by MemoryStore() {
+            override suspend fun load(): Snapshot = error("unreadable")
+
+            override suspend fun close() {
+                closed = true
+            }
+        }
+        val failure = assertFails<IllegalStateException> { startTomu(store) }
+        assertEquals("unreadable", failure.message)
+        assertTrue(closed)
+    }
+
+    @Test
+    fun `a start that cannot write closes the store`() = tomuTest {
+        // A drop that was still to be sent is finished at start, which writes.
+        val id = id22("dropped")
+        val key = newDocKey()
+        val store = GatedStore()
+        store.memory.put(seeded(id, key = key))
+        val drop = encryptOp(id, DocKey.import(key)!!, op("drop", ts = 3))
+        store.commit(Change(addOutbox = listOf(PendingOp(id, drop))))
+        store.memory.failNextCommit = true
+        val failure = assertFails<IllegalStateException> { startTomu(store) }
+        assertEquals("commit failed", failure.message)
+        assertTrue(store.closing)
     }
 
     @Test
