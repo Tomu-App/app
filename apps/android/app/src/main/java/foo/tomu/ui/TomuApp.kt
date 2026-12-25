@@ -38,6 +38,9 @@ import foo.tomu.ui.components.Sheet
 import foo.tomu.ui.components.UndoBar
 import foo.tomu.ui.list.ListScreen
 import foo.tomu.ui.overview.OverviewScreen
+import foo.tomu.ui.share.LabelShareScreen
+import foo.tomu.ui.share.LabelsScreen
+import foo.tomu.ui.share.ListShareScreen
 import foo.tomu.ui.theme.TomuTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -106,6 +109,9 @@ fun Shell(ui: Ui) {
                         is Screen.ListDetail -> lists.SaveableStateProvider(screen.id) {
                             ListScreen(screen.id, state, ui)
                         }
+                        is Screen.ListShare -> ListShareScreen(screen.id, state, ui)
+                        Screen.Labels -> LabelsScreen(state, ui)
+                        is Screen.LabelShare -> LabelShareScreen(screen.id, state, ui)
                         // The screens that do not exist yet.
                         else -> Column(Modifier.fillMaxSize()) {
                             Board()

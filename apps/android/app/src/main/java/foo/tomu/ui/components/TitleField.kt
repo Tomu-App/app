@@ -26,21 +26,31 @@ import foo.tomu.core.protocol.MAX_TITLE
 import foo.tomu.model.limited
 import foo.tomu.ui.theme.TomuTheme
 
-/** The field for the title of a list; the keyboard's "Done" calls `onDone`. */
+/**
+ * The field for one line, by default the title of a list; the keyboard's "Done" calls `onDone`. `modifier` is that of
+ * the text input itself.
+ */
 @Composable
-fun TitleField(state: TextFieldState, onDone: () -> Unit) {
+fun TitleField(
+    state: TextFieldState,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.new_list_title_field),
+    maxLength: Int = MAX_TITLE,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+) {
     val colors = TomuTheme.colors
     BasicTextField(
         state,
-        Modifier.fillMaxWidth().padding(bottom = 18.dp),
+        modifier.fillMaxWidth().padding(bottom = 18.dp),
         inputTransformation = {
             val text = asCharSequence().toString()
-            val kept = limited(text, MAX_TITLE).length
+            val kept = limited(text, maxLength).length
             if (kept < text.length) replace(kept, length, "")
         },
         textStyle = TomuTheme.type.body.copy(color = colors.ink),
         keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Sentences,
+            capitalization = capitalization,
             imeAction = ImeAction.Done,
         ),
         onKeyboardAction = { onDone() },
@@ -49,7 +59,7 @@ fun TitleField(state: TextFieldState, onDone: () -> Unit) {
         decorator = { field ->
             Column {
                 Text(
-                    stringResource(R.string.new_list_title_field),
+                    label,
                     Modifier.padding(bottom = 4.dp),
                     style = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold),
                 )
