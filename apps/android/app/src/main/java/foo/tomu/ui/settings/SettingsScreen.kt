@@ -3,12 +3,7 @@ package foo.tomu.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,21 +29,16 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -77,7 +67,6 @@ import foo.tomu.model.legalLinks
 import foo.tomu.setLanguage
 import foo.tomu.ui.Screen
 import foo.tomu.ui.Ui
-import foo.tomu.ui.components.BarIcon
 import foo.tomu.ui.components.Choice
 import foo.tomu.ui.components.ConfirmDialog
 import foo.tomu.ui.components.DashedRule
@@ -88,10 +77,8 @@ import foo.tomu.ui.components.Hint
 import foo.tomu.ui.components.LabelTag
 import foo.tomu.ui.components.Page
 import foo.tomu.ui.components.PageNote
-import foo.tomu.ui.components.PageTitle
 import foo.tomu.ui.components.RadioMark
 import foo.tomu.ui.components.SolidButton
-import foo.tomu.ui.components.SquareButton
 import foo.tomu.ui.components.TitleField
 import foo.tomu.ui.components.TomuDialog
 import foo.tomu.ui.theme.TomuTheme
@@ -133,22 +120,7 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
     }
 
     Page(title, ui, back = R.string.back_to_lists, scroll = scroll) {
-        AnimatedContent(
-            searching,
-            transitionSpec = {
-                (fadeIn() + expandHorizontally(expandFrom = Alignment.End)) togetherWith fadeOut()
-            },
-            label = "search",
-        ) { open ->
-            if (open) {
-                SearchField(search, ::closeSearch)
-            } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.weight(1f).padding(end = 12.dp)) { PageTitle(title) }
-                    SquareButton(R.drawable.ic_search, stringResource(R.string.settings_search), { searching = true })
-                }
-            }
-        }
+        SearchHeader(title, searching, search, onOpen = { searching = true }, onClose = ::closeSearch)
         Filtered(R.string.settings_name_heading, R.string.settings_name_hint, R.string.settings_name_field) {
             Name(state, ui)
         }
@@ -229,23 +201,6 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
             )
         }
     }
-}
-
-/** In place of the title while searching. */
-@Composable
-private fun SearchField(state: TextFieldState, onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalFocusManager.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    val name = stringResource(R.string.settings_search)
-    TitleField(
-        state,
-        { keyboard.clearFocus() },
-        Modifier.focusRequester(focus).semantics { contentDescription = name },
-        label = name,
-        showLabel = false,
-        trailing = { BarIcon(R.drawable.ic_close, stringResource(R.string.settings_search_close), onClose) },
-    )
 }
 
 /** The name of the label or folder; null when it is gone. */

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -134,6 +135,26 @@ class SettingsTest {
         heading(R.string.settings_language_heading).assertExists()
         heading(R.string.settings_name_heading).assertDoesNotExist()
         heading(R.string.settings_about_heading).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the search button grows into the field from the end`() {
+        show()
+        fun bar() = rule.onNodeWithTag("search_bar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val closed = bar()
+        rule.mainClock.autoAdvance = false
+
+        rule.onNodeWithContentDescription(string(R.string.settings_search)).performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(100)
+        val growing = bar()
+        rule.mainClock.advanceTimeBy(1_000)
+        val open = bar()
+
+        assertEquals("the end stays", closed.right, growing.right, 1f)
+        assertEquals("the end stays", closed.right, open.right, 1f)
+        assertTrue("grows", closed.width < growing.width && growing.width < open.width)
     }
 
     @Test

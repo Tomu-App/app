@@ -71,19 +71,13 @@ fun DeleteButton(text: String, onClick: () -> Unit, spoken: String = text) {
         val name = if (spoken == text) Modifier else Modifier.semantics { contentDescription = spoken }
         GhostButton(text, onClick, name, red)
     } else {
-        SquareButton(R.drawable.ic_delete, spoken, onClick, red)
-    }
-}
-
-/** An icon in a square frame. `color` is that of icon and border. */
-@Composable
-fun SquareButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, color: Color = TomuTheme.colors.ink) {
-    IconButton(
-        onClick,
-        Modifier.size(54.dp).border(3.dp, color, RoundedCornerShape(6.dp)),
-        colors = IconButtonDefaults.iconButtonColors(contentColor = color),
-    ) {
-        Icon(painterResource(icon), label, Modifier.size(26.dp))
+        IconButton(
+            onClick,
+            Modifier.size(54.dp).border(3.dp, red, RoundedCornerShape(6.dp)),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = red),
+        ) {
+            Icon(painterResource(R.drawable.ic_delete), spoken, Modifier.size(26.dp))
+        }
     }
 }
 

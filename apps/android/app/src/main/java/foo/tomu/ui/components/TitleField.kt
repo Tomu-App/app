@@ -3,7 +3,6 @@ package foo.tomu.ui.components
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -39,9 +38,6 @@ fun TitleField(
     label: String = stringResource(R.string.new_list_title_field),
     maxLength: Int = MAX_TITLE,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
-    // Without it, `modifier` has to name the field for screen readers.
-    showLabel: Boolean = true,
-    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = TomuTheme.colors
     BasicTextField(
@@ -62,23 +58,19 @@ fun TitleField(
         cursorBrush = SolidColor(colors.ink),
         decorator = { field ->
             Column {
-                if (showLabel) {
-                    Text(
-                        label,
-                        Modifier.padding(bottom = 4.dp),
-                        style = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold),
-                    )
-                }
-                Row(
+                Text(
+                    label,
+                    Modifier.padding(bottom = 4.dp),
+                    style = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold),
+                )
+                Box(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 63.dp)
-                        .border(3.dp, colors.ink, RoundedCornerShape(6.dp)),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f).padding(14.dp)) { field() }
-                    trailing?.invoke()
-                }
+                        .border(3.dp, colors.ink, RoundedCornerShape(6.dp))
+                        .padding(14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) { field() }
             }
         },
     )
