@@ -43,6 +43,8 @@ fun LinkScreen(docId: String, opening: Boolean, state: TomuState, ui: Ui) {
     // restored after the process died has no link any more and goes by the document alone.
     val status = if (opening) DocStatus.LOADING else state.docStatus[docId] ?: DocStatus.MISSING
     LaunchedEffect(status) {
+        // Left already: the screen stays composed while it slides out, and must not lead anywhere then.
+        if (ui.nav.current != Screen.Link(docId)) return@LaunchedEffect
         when (status) {
             DocStatus.LIST -> ui.nav.replace(Screen.ListDetail(docId))
             DocStatus.LABEL -> ui.nav.home()
