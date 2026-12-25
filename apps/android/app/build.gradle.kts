@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -60,6 +62,33 @@ android {
                 test.jvmArgs("--enable-native-access=ALL-UNNAMED")
                 if (JavaVersion.current() >= JavaVersion.VERSION_23) {
                     test.jvmArgs("--sun-misc-unsafe-memory-access=allow")
+                }
+            }
+        }
+    }
+}
+
+// Guards the keep rule in src/main/keepRules: without it the release build crashes at start, which no other check
+// runs into. R8 reports every class as "old.name -> new.name:", so the package of both names must be the same.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val mapping = variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE)
+        tasks.register("checkReleasePackageNames") {
+            inputs.file(mapping)
+            doLast {
+                val classLine = Regex("""^([^ #]\S*) -> (\S+):$""")
+                val classes = mapping.get().asFile.readLines()
+                    .mapNotNull { classLine.find(it)?.destructured }
+                    .map { (old, new) -> old to new }
+                    // R8's own name for a class it removed.
+                    .filterNot { (_, new) -> new.startsWith("R8\$\$REMOVED\$\$") }
+                check(classes.isNotEmpty()) { "no classes found in the R8 mapping" }
+                val moved = classes.filter { (old, new) ->
+                    old.substringBeforeLast('.', "") != new.substringBeforeLast('.', "")
+                }
+                check(moved.isEmpty()) {
+                    "R8 moved ${moved.size} classes to another package, for example ${moved.first().first}. " +
+                        "Is -keeppackagenames still in src/main/keepRules?"
                 }
             }
         }

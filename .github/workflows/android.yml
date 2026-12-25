@@ -44,7 +44,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - run: ./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug
+      # The release build is unsigned; checkReleasePackageNames guards the R8 keep rule it needs to start.
+      - run: ./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug assembleRelease checkReleasePackageNames
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

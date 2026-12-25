@@ -22,12 +22,14 @@ The app runs on Android 7.0 (API 24) and newer.
 Run these in `apps/android` (PowerShell: `.\gradlew`):
 
 ```sh
-./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug   # what CI runs
+# what CI runs:
+./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug assembleRelease checkReleasePackageNames
 ./gradlew :core:test                    # unit tests of the sync layer
 ./gradlew :core:integrationTest         # against the real server, runs every time
 ./gradlew testDebugUnitTest             # unit tests of the app (Robolectric, no device needed)
 ./gradlew installDebug                  # install on a device or emulator
 ./gradlew :app:connectedDebugAndroidTest   # smoke test, see below
+./gradlew checkReleasePackageNames     # builds with R8 and fails if it moved classes to another package
 ```
 
 The unit tests of `core` read the shared test vectors in [`protocol/vectors`](../../protocol/README.md).
