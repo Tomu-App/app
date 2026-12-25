@@ -6,7 +6,8 @@ plugins {
 android {
     namespace = "foo.tomu"
     compileSdk {
-        version = release(37)
+        // Compose 1.13 needs a minor API level above 37.0.
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
@@ -34,15 +35,10 @@ android {
     buildFeatures {
         compose = true
     }
-    // Test vectors shared with the other clients, see protocol/README.md.
-    sourceSets {
-        getByName("test") {
-            resources.directories.add("../../../protocol/vectors")
-        }
-    }
 }
 
 dependencies {
+    implementation(project(":core"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -52,7 +48,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.serialization.json)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

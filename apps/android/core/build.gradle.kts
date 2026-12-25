@@ -1,0 +1,51 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+// The part of the app that needs no Android: protocol, reducers, sync engine and client API.
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    `java-test-fixtures`
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
+    }
+}
+
+// Test vectors shared with the other clients, see protocol/README.md.
+sourceSets {
+    test {
+        resources.srcDir("../../../protocol/vectors")
+    }
+}
+
+testing {
+    suites {
+        // Runs against the real server, so it is deliberately not part of `check`.
+        register<JvmTestSuite>("integrationTest") {
+            useJUnit(libs.versions.junit)
+            dependencies {
+                implementation(project())
+                implementation(testFixtures(project()))
+            }
+        }
+    }
+}
+
+dependencies {
+    // api: the public client API has StateFlow and suspend functions, so :app needs coroutines.
+    api(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
+
+    testFixturesApi(libs.junit)
+    testFixturesApi(libs.kotlinx.coroutines.test)
+
+    testImplementation(libs.junit)
+}
