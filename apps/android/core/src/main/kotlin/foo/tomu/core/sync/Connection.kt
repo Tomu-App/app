@@ -23,9 +23,9 @@ data class Backoff(val baseMs: Long = 1_000, val maxMs: Long = 10_000)
  * One WebSocket with reconnect (exponential backoff, +-20 % jitter) and ping/pong liveness.
  *
  * There are no locks: `scope` must run one coroutine at a time and queue what is launched into it in FIFO order (so
- * never `Dispatchers.Unconfined`), and every function here is called from inside it. It needs a `SupervisorJob`, so
- * that one failing handler does not cancel the reconnect and ping timers. Only the socket callbacks may come from other
- * threads.
+ * never `Dispatchers.Unconfined` or `Dispatchers.Main.immediate`), and every function here is called from inside it.
+ * It needs a `SupervisorJob`, so that one failing handler does not cancel the reconnect and ping timers. Only the
+ * socket callbacks may come from other threads.
  */
 class Connection(
     private val url: String,

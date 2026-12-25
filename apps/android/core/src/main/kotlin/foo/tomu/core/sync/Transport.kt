@@ -24,7 +24,8 @@ interface SocketListener {
 
     /**
      * The socket is gone: closed by either side, failed, or never opened. A failed attempt must be reported too, this
-     * is what starts the reconnect.
+     * is what starts the reconnect. The report may come late, or from inside [Socket.close]: [Connection] ignores the
+     * reports of a socket it has given up. It does not wait for one either, a half-open socket may never send it.
      */
     fun onClose()
 }

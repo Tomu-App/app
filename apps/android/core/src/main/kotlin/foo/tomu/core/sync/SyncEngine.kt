@@ -101,8 +101,8 @@ private fun DocRecord.takeBack(before: LocalFields, after: LocalFields) {
  * - Deletions and tombstones are committed immediately (`removeDoc`).
  *
  * There are no locks: `scope` must run one coroutine at a time and queue what is launched into it in FIFO order (so
- * never `Dispatchers.Unconfined`), and every function here is called from inside it. It needs a `SupervisorJob`, so
- * that one failing coroutine does not cancel the others. Cancelling it ends the engine.
+ * never `Dispatchers.Unconfined` or `Dispatchers.Main.immediate`), and every function here is called from inside it.
+ * It needs a `SupervisorJob`, so that one failing coroutine does not cancel the others. Cancelling it ends the engine.
  */
 class SyncEngine(
     private val store: LocalStore,
