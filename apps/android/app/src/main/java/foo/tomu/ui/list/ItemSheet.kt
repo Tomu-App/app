@@ -24,6 +24,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -33,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
@@ -127,6 +130,9 @@ fun ItemSheet(listId: String, item: ListItem, ui: Ui, onClose: () -> Unit) {
         LargeScale(largeView) {
             val colors = TomuTheme.colors
             val label = stringResource(R.string.item_text_field)
+            // Typing can start at once. The focus brings up the keyboard, the state puts the cursor at the end.
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
             Column(
                 Modifier
                     .verticalScroll(rememberScrollState())
@@ -147,6 +153,7 @@ fun ItemSheet(listId: String, item: ListItem, ui: Ui, onClose: () -> Unit) {
                     field,
                     Modifier
                         .fillMaxWidth()
+                        .focusRequester(focus)
                         // A long text scrolls inside the field, so the buttons stay near.
                         .heightIn(min = 63.dp, max = 180.dp)
                         .semantics { contentDescription = label }

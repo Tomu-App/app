@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasClickAction
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ApplicationProvider
 import foo.tomu.R
 import java.time.Duration
@@ -181,6 +183,16 @@ class ItemEditTest {
         sheetField().performTextReplacement("a".repeat(900))
         button(R.string.item_save).assertIsEnabled()
         rule.onNodeWithText(string(R.string.item_too_long)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the sheet opens with the cursor at the end of its field`() {
+        show(newList("Milk"))
+        hold("Milk")
+        rule.waitForIdle()
+        sheetField().assertIsFocused()
+        val cursor = sheetField().fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+        assertEquals(TextRange("Milk".length), cursor)
     }
 
     @Test
