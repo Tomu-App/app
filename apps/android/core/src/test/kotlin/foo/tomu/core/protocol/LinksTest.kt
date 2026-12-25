@@ -2,7 +2,6 @@ package foo.tomu.core.protocol
 
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -21,14 +20,14 @@ class LinksTest {
     @Test
     fun `builds the vector links`() {
         assertEquals("https://app.tomu.foo", LINK_ORIGIN)
-        vectors.getValue("build").jsonArray.map { it.jsonObject }.forEachIndexed { i, v ->
+        vectors.getValue("build").vectors("links.json build").forEachIndexed { i, v ->
             assertEquals("links.json build[$i]", v.text("link"), buildLink(v.text("docId"), v.text("key")))
         }
     }
 
     @Test
     fun `parses the vector links`() {
-        vectors.getValue("parse").jsonArray.map { it.jsonObject }.forEachIndexed { i, v ->
+        vectors.getValue("parse").vectors("links.json parse").forEachIndexed { i, v ->
             val result = v.getValue("result")
             val expected = if (result is JsonNull) {
                 null

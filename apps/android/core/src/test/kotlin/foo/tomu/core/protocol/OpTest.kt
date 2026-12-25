@@ -2,7 +2,6 @@ package foo.tomu.core.protocol
 
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +20,7 @@ private fun add(text: String) = Add(CLIENT, TS, ITEM, text, null)
 
 private class OpVector(val name: String, val json: String, val kind: String?)
 
-private fun opVectors(): List<OpVector> = vectorFile("ops.json").jsonArray.map { it.jsonObject }.map { v ->
+private fun opVectors(): List<OpVector> = vectorFile("ops.json").vectors("ops.json").map { v ->
     val kind = v.getValue("kind")
     OpVector(
         v.getValue("name").jsonPrimitive.content,

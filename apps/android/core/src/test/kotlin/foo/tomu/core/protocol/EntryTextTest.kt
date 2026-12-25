@@ -1,7 +1,5 @@
 package foo.tomu.core.protocol
 
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -9,7 +7,7 @@ import org.junit.Test
 class EntryTextTest {
     @Test
     fun `cleans the vector texts`() {
-        vectorFile("clean-text.json").jsonArray.map { it.jsonObject }.forEachIndexed { i, v ->
+        vectorFile("clean-text.json").vectors("clean-text.json").forEachIndexed { i, v ->
             val input = v.getValue("input").jsonPrimitive.content
             val output = v.getValue("output").jsonPrimitive.content
             assertEquals("clean-text.json[$i]", output, cleanMultiline(input))

@@ -17,7 +17,7 @@ class OrderingTest {
 
     @Test
     fun `keyBetween gives the vector keys`() {
-        vectors.getValue("keyBetween").jsonArray.map { it.jsonObject }.forEachIndexed { i, v ->
+        vectors.getValue("keyBetween").vectors("order.json keyBetween").forEachIndexed { i, v ->
             val a = v.getValue("a").jsonPrimitive.contentOrNull
             val b = v.getValue("b").jsonPrimitive.contentOrNull
             val key = v.getValue("key").jsonPrimitive.content
@@ -27,7 +27,7 @@ class OrderingTest {
 
     @Test
     fun `spreadKeys gives the vector keys`() {
-        for (v in vectors.getValue("spreadKeys").jsonArray.map { it.jsonObject }) {
+        for (v in vectors.getValue("spreadKeys").vectors("order.json spreadKeys")) {
             val n = v.getValue("n").jsonPrimitive.int
             val keys = v.getValue("keys").jsonArray.map { it.jsonPrimitive.content }
             assertEquals("order.json spreadKeys n=$n", keys, spreadKeys(n))

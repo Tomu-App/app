@@ -3,6 +3,7 @@ package foo.tomu.core.merge
 import foo.tomu.core.protocol.Op
 import foo.tomu.core.protocol.parseOp
 import foo.tomu.core.protocol.vectorFile
+import foo.tomu.core.protocol.vectors
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -12,7 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 internal fun mergeVectors(file: String): List<JsonObject> =
-    vectorFile(file).jsonArray.map { it.jsonObject }.also { assertTrue("$file is empty", it.isNotEmpty()) }
+    vectorFile(file).vectors(file)
 
 internal val JsonObject.name: String get() = getValue("name").jsonPrimitive.content
 
