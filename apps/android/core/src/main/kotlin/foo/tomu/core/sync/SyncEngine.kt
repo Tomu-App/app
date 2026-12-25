@@ -9,25 +9,30 @@ import foo.tomu.core.protocol.DocKind
 import foo.tomu.core.protocol.Envelope
 import foo.tomu.core.protocol.ErrorCode
 import foo.tomu.core.protocol.MAX_SUBSCRIBE
+import foo.tomu.core.protocol.Op
 import foo.tomu.core.protocol.Sequenced
 import foo.tomu.core.protocol.ServerMessage
 import foo.tomu.core.protocol.decryptOp
+import foo.tomu.core.protocol.encryptOp
 import foo.tomu.core.store.Change
 import foo.tomu.core.store.LocalStore
 import foo.tomu.core.store.OpRef
 import foo.tomu.core.store.Origin
+import foo.tomu.core.store.PendingOp
 import foo.tomu.core.store.SettingsPatch
 import foo.tomu.core.store.Snapshot
 import foo.tomu.core.store.StoredDoc
 import foo.tomu.core.store.TombstoneKind
 import foo.tomu.core.store.plus
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
@@ -36,6 +41,9 @@ const val STATE_FLUSH_MS = 250L
 
 /** Pause after a `rate_limited` error before unacked ops are sent again. */
 const val RATE_LIMIT_WAIT_MS = 1_000L
+
+/** Wait before an own doc whose `POST` failed is created again. */
+const val CREATE_RETRY_MS = 60_000L
 
 /** Wait before a foreign doc the server did not know is subscribed again. */
 const val MISSING_RETRY_MS = 60_000L
@@ -66,8 +74,8 @@ private class Pending(val doc: String, val env: Envelope, var stored: Boolean)
 class SyncEngine(
     private val store: LocalStore,
     snapshot: Snapshot,
-    apiUrl: String,
-    transport: Transport,
+    private val apiUrl: String,
+    private val transport: Transport,
     private val scope: CoroutineScope,
     now: () -> Long,
     backoff: Backoff = Backoff(),
@@ -110,13 +118,20 @@ class SyncEngine(
     /** Open, close, stop and messages share one serial queue, so `catchingUp` changes in arrival order. */
     private val inbox = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private var reconcileDue = false
-    private var started = false
+
+    /** STARTED once [start] has applied the stored outbox; STOPPED as soon as [stop] is called. */
+    private enum class Phase { NEW, STARTING, STARTED, STOPPED }
+
+    private var phase = Phase.NEW
 
     /** Between `goOnline()` and `goOffline()` or `stop()`: the engine wants a connection. */
     private var online = false
 
-    /** Set by `stop()`: the database closes next, so nothing may write any more. */
+    /** Set by `stop()` once running local ops are done: the database closes next, so nothing may write any more. */
     private var stopped = false
+
+    /** Local ops that are being stored. `stop()` waits for them. */
+    private val localRuns = LinkedHashSet<Job>()
 
     private val outbox = mutableListOf<Pending>()
 
@@ -131,9 +146,12 @@ class SyncEngine(
 
     /** Sending is paused after `rate_limited`. */
     private var paused = false
+    private var creating = false
+    private val pacer = Pacer(SEND_RATE, SEND_BURST, now)
     private var lastStatus: SyncStatus? = null
     private var pumpJob: Job? = null
     private var rateJob: Job? = null
+    private var createJob: Job? = null
     private var missingJob: Job? = null
 
     init {
@@ -145,9 +163,10 @@ class SyncEngine(
             for (task in inbox) {
                 try {
                     task()
-                } catch (e: CancellationException) {
-                    throw e
                 } catch (_: Exception) {
+                    // A task may report a cancellation of its own (e.g. a timeout in the store):
+                    // only cancelling the engine ends the queue.
+                    ensureActive()
                     // The message of the exception may quote content.
                     log.warning("failed to process message")
                 }
@@ -158,15 +177,16 @@ class SyncEngine(
 
     /** Applies the stored outbox. Does not connect. */
     suspend fun start() {
-        if (started || stopped) return
-        started = true
+        if (phase != Phase.NEW) return
+        phase = Phase.STARTING
         emitStatus()
         applyStoredOutbox()
+        if (phase == Phase.STARTING) phase = Phase.STARTED
     }
 
-    /** Connects (call it after [start] returned); no effect when already online or when the engine is not started. */
+    /** Connects; no effect when already online, or before [start] has returned, or after [stop]. */
     fun goOnline() {
-        if (!started || online) return
+        if (phase != Phase.STARTED || online) return
         online = true
         scheduleMissing()
         conn.start()
@@ -201,10 +221,11 @@ class SyncEngine(
         if (changed.isNotEmpty()) onChange(changed)
     }
 
-    /** Closes the socket and writes pending state. Final. */
+    /** Closes the socket, lets running local ops finish and writes pending state. Final. */
     suspend fun stop() {
-        started = false
+        phase = Phase.STOPPED
         disconnect()
+        while (localRuns.isNotEmpty()) localRuns.toList().joinAll()
         stopped = true
         flush()
         emitStatus()
@@ -215,6 +236,8 @@ class SyncEngine(
         gen++
         ready = false
         resetSending()
+        createJob?.cancel()
+        createJob = null
         missingJob?.cancel()
         missingJob = null
         conn.stop()
@@ -238,12 +261,10 @@ class SyncEngine(
             // Converted now so the written pair is exactly what exists at this moment.
             val putDocs = ids.mapNotNull { records[it]?.toStored() }
             store.commit(Change(putDocs = putDocs, settings = SettingsPatch(clockLast = clock.last)))
-        } catch (e: CancellationException) {
-            pending.addAll(ids)
-            throw e
         } catch (_: Exception) {
-            log.warning("state flush failed")
             pending.addAll(ids)
+            currentCoroutineContext().ensureActive()
+            log.warning("state flush failed")
             scheduleFlush()
         }
     }
@@ -260,7 +281,89 @@ class SyncEngine(
         }
     }
 
+    /** Something of this device is not on the server yet: an op in the outbox or an own doc not created. */
+    val hasUnsent: Boolean
+        get() = outbox.isNotEmpty() || records.values.any { it.origin == Origin.OWN && !it.created }
+
     // ---- local changes ----
+
+    /** Stores a new or opened doc. Own docs are created on the server first (POST), others are subscribed. */
+    suspend fun addDoc(rec: DocRecord, extra: Change = Change()) {
+        check(!stopped) { "sync engine is stopped" }
+        val before = records[rec.id]
+        records[rec.id] = rec
+        var saved = false
+        try {
+            store.commit(Change(putDocs = listOf(rec.toStored())) + extra)
+            saved = true
+        } finally {
+            // Not stored: memory must not keep a record the database does not have.
+            if (!saved && records[rec.id] === rec) {
+                if (before != null) records[rec.id] = before else records.remove(rec.id)
+            }
+        }
+        onChange(setOf(rec.id))
+        enqueue {
+            if (!ready || records[rec.id] !== rec) return@enqueue
+            if (rec.created) {
+                subscribeDocs(listOf(rec))
+                pump()
+            } else {
+                createDocs()
+            }
+        }
+        emitStatus()
+    }
+
+    /**
+     * Applies local ops at once, stores them in the outbox (together with `extra`, in one commit) and sends them.
+     * Encrypting comes first (it may throw for an invalid or too large op): nothing changes then.
+     */
+    suspend fun localOps(docId: String, ops: List<Op>, extra: Change = Change()) {
+        check(!stopped) { "sync engine is stopped" }
+        val run = Job()
+        localRuns += run
+        try {
+            runLocalOps(docId, ops, extra)
+        } finally {
+            localRuns -= run
+            run.complete()
+        }
+    }
+
+    private suspend fun runLocalOps(docId: String, ops: List<Op>, extra: Change) {
+        val rec = checkNotNull(records[docId]) { "unknown document $docId" }
+        check(!rec.full) { "document $docId is full" }
+        val key = checkNotNull(keyFor(rec)) { "document $docId has no usable key" }
+        val envs = ops.map { encryptOp(docId, key, it) }
+        // Nothing suspends up to the commit, so no other change can interleave.
+        val rows = envs.mapIndexed { i, env ->
+            rec.apply(env.id, ops[i])
+            clock.observe(ops[i].ts)
+            Pending(docId, env, stored = false)
+        }
+        outbox += rows
+        markDirty(docId)
+        emitStatus()
+        try {
+            store.commit(Change(addOutbox = rows.map { PendingOp(it.doc, it.env) }) + extra)
+        } finally {
+            // Sending an unsaved op beats losing it; it is only held back until the commit has settled.
+            for (r in rows) r.stored = true
+        }
+        onChange(setOf(docId))
+        pump()
+        if (rec.kind == DocKind.LABEL) {
+            // A local link or unlink changes which lists exist: check again, through the queue so the catch-up
+            // gate applies.
+            reconcileDue = true
+            enqueue {
+                val changed = LinkedHashSet<String>()
+                maybeReconcile(changed)
+                if (changed.isNotEmpty()) onChange(changed)
+            }
+        }
+    }
 
     /**
      * Deletes the record and unsubscribes. The outbox entries stay, so that a `drop` still goes out
@@ -539,10 +642,86 @@ class SyncEngine(
         rateJob = null
     }
 
-    // The sending half is not ported yet: these two are the places where it starts.
-    private fun pump() {}
+    /** Sends outbox entries in FIFO order until the pacer runs dry; then waits for the next token. */
+    private fun pump() {
+        if (!ready || paused || !conn.isOpen) return
+        pumpJob?.cancel()
+        pumpJob = null
+        for (e in outbox) {
+            if (!e.stored || e.env.id in sent) continue
+            val rec = records[e.doc]
+            if (rec != null && (!rec.created || rec.full)) continue
+            if (!pacer.take()) {
+                val wait = pacer.waitMs()
+                pumpJob = scope.launch {
+                    delay(wait)
+                    pumpJob = null
+                    pump()
+                }
+                return
+            }
+            if (!conn.send(ClientMessage.SendOp(e.doc, e.env))) return
+            sent += e.env.id
+        }
+    }
 
-    private fun createDocs() {}
+    /** Creates own docs on the server one after another; ops of a doc wait until it exists. */
+    private fun createDocs() {
+        if (creating) return
+        creating = true
+        scope.launch {
+            try {
+                while (ready && phase == Phase.STARTED) {
+                    val rec = records.values.firstOrNull { it.origin == Origin.OWN && !it.created } ?: break
+                    val status = post(rec.id)
+                    if (phase != Phase.STARTED) break
+                    if (status != 201 && status != 409) {
+                        log.warning("doc creation failed (doc ${rec.id}, ${status ?: "network"})")
+                        scheduleCreateRetry()
+                        break
+                    }
+                    if (records[rec.id] !== rec) continue
+                    rec.created = true
+                    try {
+                        store.commit(Change(putDocs = listOf(rec.toStored())))
+                    } catch (_: Exception) {
+                        ensureActive()
+                        log.warning("could not save created doc ${rec.id}")
+                        markDirty(rec.id)
+                    }
+                    // In the queue, so catchingUp and the socket state are seen in arrival order.
+                    enqueue {
+                        if (!ready || records[rec.id] !== rec) return@enqueue
+                        // From 0, whatever the record says by now: the doc is new on the server.
+                        catchingUp += rec.id
+                        conn.send(ClientMessage.Subscribe(listOf(rec.id to 0L)))
+                        pump()
+                    }
+                }
+            } finally {
+                creating = false
+            }
+        }
+    }
+
+    /** The status of the `POST` that creates a doc; null when there was no response. */
+    private suspend fun post(id: String): Int? = try {
+        transport.post("${apiUrl.trimEnd('/')}/api/docs/$id")
+    } catch (_: Exception) {
+        // A request timeout may come as a cancellation too.
+        currentCoroutineContext().ensureActive()
+        null
+    }
+
+    private fun scheduleCreateRetry() {
+        // While offline none is needed: the next open handler creates the docs.
+        if (createJob != null || !online) return
+        createJob = scope.launch {
+            delay(CREATE_RETRY_MS)
+            createJob = null
+            createDocs()
+        }
+    }
 
     /** Foreign docs the server did not know are subscribed again later (the creator may have been offline). */
     private fun scheduleMissing() {
@@ -567,10 +746,8 @@ class SyncEngine(
 
     private fun emitStatus() {
         var s = SyncStatus.OFFLINE
-        if (started && ready && conn.isOpen) {
-            val creating = records.values.any { it.origin == Origin.OWN && !it.created }
-            val busy = catchingUp.isNotEmpty() || outbox.isNotEmpty() || creating
-            s = if (busy) SyncStatus.SYNCING else SyncStatus.SYNCED
+        if (phase == Phase.STARTED && ready && conn.isOpen) {
+            s = if (catchingUp.isNotEmpty() || hasUnsent) SyncStatus.SYNCING else SyncStatus.SYNCED
         }
         if (s == lastStatus) return
         lastStatus = s

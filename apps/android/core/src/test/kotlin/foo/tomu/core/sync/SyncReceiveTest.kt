@@ -123,7 +123,7 @@ internal class Harness(
     suspend fun stored(id: String): StoredDoc? = store.load().docs.find { it.id == id }
 }
 
-/** Fresh (or given) store, engine started and online on a fake socket that is opened right away. */
+/** Fresh (or given) store, engine started and online on a fake socket that is opened right away (`autoOpen`). */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal suspend fun TestScope.startEngine(
     docs: List<DocRecord> = emptyList(),
@@ -131,6 +131,7 @@ internal suspend fun TestScope.startEngine(
     backoff: Backoff = Backoff(),
     now: () -> Long = { currentTime },
     online: Boolean = true,
+    autoOpen: Boolean = true,
     onStatus: (SyncStatus) -> Unit = {},
 ): Harness {
     if (docs.isNotEmpty()) store.commit(Change(putDocs = docs.map { it.toStored() }))
@@ -150,8 +151,10 @@ internal suspend fun TestScope.startEngine(
     engine.start()
     if (online) {
         engine.goOnline()
-        transport.last().open()
-        engine.flush() // lets the queued open handler subscribe
+        if (autoOpen) {
+            transport.last().open()
+            engine.flush() // lets the queued open handler subscribe
+        }
     }
     return Harness(engine, store, transport, changes)
 }
@@ -694,5 +697,133 @@ class SyncReceiveTest {
         assertEquals(emptyList<ClientMessage>(), h.subs())
         advance(1)
         assertEquals(listOf(subscribe(D, 0)), h.subs())
+    }
+
+    @Test
+    fun `goOnline during a suspended goOffline keeps the new connection`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.LINK, K)))
+        h.ws().receive(ops(D, encrypted(D, K, listOf(o1 to init("list"), o2 to title("a"))), 2))
+        runCurrent() // applied, not written yet
+        val gate = CompletableDeferred<Unit>()
+        h.store.gate = gate
+        val offline = launch { h.engine.goOffline() }
+        runCurrent()
+        assertFalse(offline.isCompleted) // the state is being written
+        h.engine.goOnline()
+        h.ws().open()
+        runCurrent()
+        gate.complete(Unit)
+        offline.join()
+        assertEquals(2, h.transport.sockets.size)
+        assertFalse(h.ws().closed)
+        assertEquals(listOf(subscribe(D, 2)), h.subs())
+        assertEquals(2L, h.stored(D)!!.lastSeq)
+    }
+
+    @Test
+    fun `changed state is written after STATE_FLUSH_MS`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.LINK, K)))
+        h.ws().receive(ops(D, encrypted(D, K, listOf(o1 to init("list"), o2 to title("a"))), 2))
+        advance(STATE_FLUSH_MS - 1)
+        assertEquals(0L, h.stored(D)!!.lastSeq)
+        advance(1)
+        assertEquals(2L, h.stored(D)!!.lastSeq)
+    }
+
+    @Test
+    fun `a failed state flush is retried`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.LINK, K)))
+        h.ws().receive(ops(D, encrypted(D, K, listOf(o1 to init("list"), o2 to title("a"))), 2))
+        h.store.failNextCommit = true
+        advance(STATE_FLUSH_MS)
+        assertEquals(0L, h.stored(D)!!.lastSeq)
+        assertTrue("state flush failed" in warnings)
+        advance(STATE_FLUSH_MS)
+        assertEquals(2L, h.stored(D)!!.lastSeq)
+    }
+
+    @Test
+    fun `a commit that reports a cancellation does not end the message queue`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.LINK, K)))
+        h.store.gate = CompletableDeferred<Unit>().apply { cancel() }
+        h.ws().receive(serverError("not_found", id22("unknown")))
+        runCurrent()
+        h.store.gate = null
+        h.ws().receive(ops(D, encrypted(D, K, listOf(o1 to init("list"), o2 to title("a"))), 2))
+        runCurrent()
+        assertEquals(2L, h.engine.docs.getValue(D).lastSeq)
+    }
+
+    @Test
+    fun `a state flush whose commit reports a cancellation is retried`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.LINK, K)))
+        h.ws().receive(ops(D, encrypted(D, K, listOf(o1 to init("list"), o2 to title("a"))), 2))
+        h.store.gate = CompletableDeferred<Unit>().apply { cancel() }
+        advance(STATE_FLUSH_MS)
+        h.store.gate = null
+        assertEquals(0L, h.stored(D)!!.lastSeq)
+        advance(STATE_FLUSH_MS)
+        assertEquals(2L, h.stored(D)!!.lastSeq)
+    }
+
+    @Test
+    fun `goOnline before start has applied the stored outbox does not connect`() = runTest {
+        val store = MemoryStore()
+        val drop = encrypted(L, KL, listOf(o1 to op("drop", ts = 3))).single().env
+        val doc = listDoc(L, Origin.OWN, KL).toStored()
+        store.commit(Change(putDocs = listOf(doc), addOutbox = listOf(PendingOp(L, drop))))
+        val transport = FakeTransport()
+        val engine = SyncEngine(
+            store = store,
+            snapshot = store.load(),
+            apiUrl = "http://example.test",
+            transport = transport,
+            scope = backgroundScope,
+            now = { currentTime },
+            onChange = {},
+            onStatus = {},
+        )
+        val gate = CompletableDeferred<Unit>()
+        store.gate = gate // finishing the drop waits here
+        val starting = launch { engine.start() }
+        runCurrent()
+        assertFalse(starting.isCompleted)
+        engine.goOnline()
+        assertEquals(0, transport.sockets.size)
+        gate.complete(Unit)
+        starting.join()
+        assertEquals(0, transport.sockets.size)
+        engine.goOnline()
+        assertEquals(1, transport.sockets.size)
+    }
+
+    @Test
+    fun `stop while start is still applying the stored outbox stays stopped`() = runTest {
+        val store = MemoryStore()
+        val drop = encrypted(L, KL, listOf(o1 to op("drop", ts = 3))).single().env
+        val doc = listDoc(L, Origin.OWN, KL).toStored()
+        store.commit(Change(putDocs = listOf(doc), addOutbox = listOf(PendingOp(L, drop))))
+        val transport = FakeTransport()
+        val engine = SyncEngine(
+            store = store,
+            snapshot = store.load(),
+            apiUrl = "http://example.test",
+            transport = transport,
+            scope = backgroundScope,
+            now = { currentTime },
+            onChange = {},
+            onStatus = {},
+        )
+        val gate = CompletableDeferred<Unit>()
+        store.gate = gate
+        val starting = launch { engine.start() }
+        runCurrent()
+        val stopping = launch { engine.stop() }
+        runCurrent()
+        gate.complete(Unit)
+        starting.join()
+        stopping.join()
+        engine.goOnline()
+        assertEquals(0, transport.sockets.size)
     }
 }

@@ -1,0 +1,577 @@
+// Port of apps/web/test/sync-send.test.ts, plus the two sync-receive tests that need localOps. The harness is in
+// SyncReceiveTest.kt. runCurrent() runs everything that is due now: queued messages, commits and posts.
+package foo.tomu.core.sync
+
+import foo.tomu.core.FakeSocket
+import foo.tomu.core.FakeTransport
+import foo.tomu.core.MemoryStore
+import foo.tomu.core.encrypted
+import foo.tomu.core.id22
+import foo.tomu.core.key43
+import foo.tomu.core.labelDoc
+import foo.tomu.core.listDoc
+import foo.tomu.core.op
+import foo.tomu.core.protocol.ClientMessage
+import foo.tomu.core.protocol.DocKind
+import foo.tomu.core.protocol.MAX_SUBSCRIBE
+import foo.tomu.core.protocol.Op
+import foo.tomu.core.store.Change
+import foo.tomu.core.store.LocalStore
+import foo.tomu.core.store.Origin
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private val D = id22("doc")
+private val K = key43("kd")
+private val D2 = id22("doc2")
+private val K2 = key43("kd2")
+private val A = id22("labelA")
+private val KA = key43("ka")
+private val B = id22("labelB")
+private val KB = key43("kb")
+private val L = id22("listL")
+private val KL = key43("kl")
+private val URL_D = "http://example.test/api/docs/$D"
+
+private fun init() = op("init", "kind" to "list")
+private fun title(text: String, ts: Long = 2) = op("title", "text" to text, ts = ts)
+private fun add(text: String, ts: Long = 3) = op("add", "item" to UUID.randomUUID().toString(), "text" to text, ts = ts)
+private fun unlink(list: String, seen: String, ts: Long = 9) =
+    op("unlink", "list" to list, "seen" to listOf(seen), ts = ts)
+
+private fun own() = newDocRecord(D, K, Origin.OWN, DocKind.LIST)
+
+private fun FakeSocket.subs() = sent.filterIsInstance<ClientMessage.Subscribe>()
+private fun FakeSocket.opMsgs() = sent.filterIsInstance<ClientMessage.SendOp>()
+private fun FakeSocket.opIds() = opMsgs().map { it.op.id }
+private fun FakeSocket.noPing() = sent.filter { it != ClientMessage.Ping }
+private fun FakeSocket.types() = noPing().map { it::class.simpleName }
+private fun subscribe(doc: String, since: Long) = ClientMessage.Subscribe(listOf(doc to since))
+private const val SUB = "Subscribe"
+private const val OP = "SendOp"
+
+private const val RATE_LIMITED = """{"type":"error","code":"rate_limited","message":"slow down"}"""
+
+/** Advances fake time in small steps and answers pings, so the socket stays up. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun TestScope.advanceAnswering(h: Harness, ms: Long) {
+    var left = ms
+    while (left > 0) {
+        advance(minOf(5_000, left))
+        h.ws().receive("""{"type":"pong"}""")
+        runCurrent()
+        left -= 5_000
+    }
+}
+
+private suspend inline fun <reified T : Throwable> assertFails(block: () -> Unit): T {
+    val failure = runCatching { block() }.exceptionOrNull()
+    assertTrue("expected ${T::class.simpleName}, got ${failure?.javaClass?.simpleName}", failure is T)
+    return failure as T
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SyncSendTest {
+    // Encrypting does not suspend here, so the op is held in its commit instead.
+    @Test
+    fun `stop waits for a local op that is still being encrypted, so it is saved`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        val gate = CompletableDeferred<Unit>()
+        h.store.gate = gate
+        val saved = async { h.engine.localOps(D, listOf(title("Einkauf"))) }
+        // The state timer takes the changed state: stop() has nothing left to write and only the local op to wait for.
+        advance(STATE_FLUSH_MS)
+        val stopping = launch { h.engine.stop() }
+        runCurrent()
+        assertFalse(stopping.isCompleted)
+        gate.complete(Unit)
+        stopping.join()
+        assertEquals(1, h.store.load().outbox.size)
+        assertEquals("Einkauf", h.stored(D)!!.toRecord().listState!!.title)
+        saved.await()
+    }
+
+    @Test
+    fun `a stopped engine does not write to the closed database any more`() = runTest {
+        val memory = MemoryStore()
+        memory.commit(Change(putDocs = listOf(listDoc(D, Origin.OWN, K).toStored())))
+        var commits = 0
+        val counting = object : LocalStore by memory {
+            override suspend fun commit(change: Change) {
+                commits++
+                memory.commit(change)
+            }
+        }
+        val engine = SyncEngine(
+            store = counting,
+            snapshot = memory.load(),
+            apiUrl = "http://example.test",
+            transport = FakeTransport(),
+            scope = backgroundScope,
+            now = { currentTime },
+            onChange = {},
+            onStatus = {},
+        )
+        engine.start()
+        val gate = CompletableDeferred<Unit>()
+        memory.gate = gate
+        val saved = async { engine.localOps(D, listOf(title("Einkauf"))) }
+        val stopping = launch { engine.stop() }
+        runCurrent()
+        gate.complete(Unit)
+        stopping.join()
+        memory.close()
+        saved.await()
+        val failure = assertFails<IllegalStateException> { engine.localOps(D, listOf(title("Zu spät"))) }
+        assertTrue("stopped" in failure.message!!)
+        val before = commits
+        advance(2 * STATE_FLUSH_MS + 50)
+        assertEquals(before, commits)
+    }
+
+    @Test
+    fun `local op is applied at once, stored in the outbox and sent when open`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        h.engine.localOps(D, listOf(title("Einkauf")))
+        assertEquals("Einkauf", h.engine.docs.getValue(D).listState!!.title)
+        assertEquals(1, h.store.load().outbox.size)
+        assertEquals(D, (h.ws().sent.last() as ClientMessage.SendOp).doc)
+    }
+
+    @Test
+    fun `ack removes the outbox entry`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        h.engine.localOps(D, listOf(title("Einkauf")))
+        h.ws().receive(ack(D, h.ws().opIds().first(), 1))
+        h.engine.flush()
+        assertEquals(0, h.store.load().outbox.size)
+    }
+
+    @Test
+    fun `outbox is resent after reconnect, after subscribe, in FIFO order`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)), autoOpen = false)
+        h.engine.localOps(D, listOf(title("a")))
+        h.engine.localOps(D, listOf(title("b", 3)))
+        h.engine.localOps(D, listOf(title("c", 4)))
+        assertEquals(emptyList<ClientMessage>(), h.ws().sent)
+        h.ws().open()
+        h.engine.flush()
+        val ids = h.store.load().outbox.map { it.env.id }
+        assertEquals(3, ids.size)
+        assertEquals(listOf(SUB, OP, OP, OP), h.ws().types())
+        assertEquals(ids, h.ws().opIds())
+    }
+
+    @Test
+    fun `the sent set is per connection a reconnect resends every unacked op`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)), backoff = Backoff(1, 1))
+        h.engine.localOps(D, listOf(title("a"), title("b", 3)))
+        val first = h.ws()
+        assertEquals(2, first.opMsgs().size)
+        first.drop()
+        advance(2)
+        assertNotSame(first, h.ws())
+        h.ws().open()
+        h.engine.flush()
+        assertEquals(first.opIds(), h.ws().opIds())
+    }
+
+    @Test
+    fun `own doc is POSTed before its ops 201 counts as created`() = ownDocIsPosted(201)
+
+    @Test
+    fun `own doc is POSTed before its ops 409 counts as created`() = ownDocIsPosted(409)
+
+    private fun ownDocIsPosted(status: Int) = runTest {
+        val h = startEngine()
+        h.transport.postStatus = status
+        h.engine.addDoc(own())
+        h.engine.localOps(D, listOf(init(), title("Einkauf")))
+        runCurrent()
+        assertEquals(listOf(URL_D), h.transport.posts)
+        // POST first, then subscribe since 0, then the ops.
+        assertEquals(listOf(SUB, OP, OP), h.ws().types())
+        assertEquals(listOf(subscribe(D, 0)), h.ws().subs())
+        assertTrue(h.stored(D)!!.created)
+    }
+
+    @Test
+    fun `addDoc that cannot be saved does not leave the record in memory`() = runTest {
+        val h = startEngine()
+        h.store.failNextCommit = true
+        val failure = assertFails<IllegalStateException> {
+            h.engine.addDoc(newDocRecord(D, K, Origin.LINK, null))
+        }
+        assertEquals("commit failed", failure.message)
+        assertFalse(D in h.engine.docs)
+        h.engine.addDoc(newDocRecord(D, K, Origin.LINK, null))
+        assertTrue(D in h.engine.docs)
+    }
+
+    @Test
+    fun `POST failing with 429 is retried after CREATE_RETRY_MS, ops wait`() = postIsRetried(429)
+
+    @Test
+    fun `POST failing with network is retried after CREATE_RETRY_MS, ops wait`() = postIsRetried(null)
+
+    private fun postIsRetried(failure: Int?) = runTest {
+        val h = startEngine()
+        h.transport.postStatus = failure
+        h.engine.addDoc(own())
+        h.engine.localOps(D, listOf(init(), title("Einkauf")))
+        runCurrent()
+        assertEquals(1, h.transport.posts.size)
+        assertEquals(emptyList<ClientMessage>(), h.ws().noPing())
+
+        advanceAnswering(h, CREATE_RETRY_MS - 1)
+        assertEquals(1, h.transport.posts.size)
+        advanceAnswering(h, 1)
+        assertEquals(2, h.transport.posts.size)
+        assertEquals(emptyList<ClientMessage>(), h.ws().noPing())
+
+        h.transport.postStatus = 201
+        advanceAnswering(h, CREATE_RETRY_MS)
+        assertEquals(3, h.transport.posts.size)
+        assertEquals(listOf(SUB, OP, OP), h.ws().types())
+    }
+
+    @Test
+    fun `not_found for an op of an own doc posts it again and resends`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        h.engine.localOps(D, listOf(title("Einkauf")))
+        val first = h.ws().opIds().single()
+        h.ws().receive(serverError("not_found", D))
+        runCurrent()
+        assertEquals(listOf(URL_D), h.transport.posts)
+        assertEquals(listOf(first, first), h.ws().opIds())
+        assertEquals(subscribe(D, 0), h.ws().subs().last())
+        assertTrue(h.stored(D)!!.created)
+    }
+
+    @Test
+    fun `missing foreign doc is retried`() = runTest {
+        val h = startEngine(listOf(newDocRecord(D, K, Origin.LABEL, null)))
+        assertEquals(1, h.ws().subs().size)
+        h.ws().receive(serverError("not_found", D))
+        runCurrent()
+        assertEquals(DocStatus.MISSING, h.engine.docStatus(D))
+        assertTrue(h.engine.docs.getValue(D).missing)
+        assertEquals(emptyList<String>(), h.transport.posts)
+
+        advanceAnswering(h, MISSING_RETRY_MS)
+        assertEquals(2, h.ws().subs().size)
+        assertEquals(subscribe(D, 0), h.ws().subs().last())
+
+        // The doc exists now but has no ops yet: no longer missing, kind still unknown.
+        h.ws().receive(nothing(D))
+        runCurrent()
+        assertFalse(h.engine.docs.getValue(D).missing)
+        assertEquals(DocStatus.LOADING, h.engine.docStatus(D))
+
+        h.ws().receive(live(D, K, id22("o1"), init(), 1))
+        runCurrent()
+        assertEquals(DocStatus.LIST, h.engine.docStatus(D))
+        assertEquals(emptyList<String>(), h.transport.posts)
+    }
+
+    @Test
+    fun `a missing label doc stops blocking the reconcile gate`() = runTest {
+        val h = startEngine(
+            listOf(labelDoc(A, listOf(L to KL), Origin.LINK, KA), labelDoc(B, emptyList(), Origin.LINK, KB)),
+        )
+        h.ws().receive(nothing(A))
+        h.engine.flush()
+        // B is still catching up, so L is not added yet.
+        assertFalse(L in h.engine.docs)
+        h.ws().receive(serverError("not_found", B))
+        runCurrent()
+        assertTrue(L in h.engine.docs)
+        assertEquals(subscribe(L, 0), h.ws().subs().last())
+    }
+
+    @Test
+    fun `rate_limited pauses sending and resends unacked ops after RATE_LIMIT_WAIT_MS`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        h.engine.localOps(D, listOf(title("a"), title("b", 3)))
+        val ids = h.ws().opIds()
+        assertEquals(2, ids.size)
+        h.ws().receive(RATE_LIMITED)
+        runCurrent()
+        h.engine.localOps(D, listOf(title("c", 4)))
+        assertEquals(2, h.ws().opMsgs().size)
+
+        advance(RATE_LIMIT_WAIT_MS - 1)
+        assertEquals(2, h.ws().opMsgs().size)
+        advance(1)
+        val after = h.ws().opIds().drop(2)
+        assertEquals(ids, after.take(2))
+        assertEquals(3, after.size)
+    }
+
+    @Test
+    fun `too_large marks the doc full and drops its outbox entries`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K), listDoc(D2, Origin.OWN, K2)))
+        h.engine.localOps(D, listOf(title("a")))
+        h.engine.localOps(D2, listOf(title("b")))
+        h.ws().receive(serverError("too_large", D))
+        h.engine.flush()
+        val snap = h.store.load()
+        assertTrue(h.engine.docs.getValue(D).full)
+        assertTrue(snap.docs.first { it.id == D }.full)
+        assertFalse(snap.docs.first { it.id == D2 }.full)
+        assertEquals(listOf(D2), snap.outbox.map { it.doc })
+    }
+
+    @Test
+    fun `localOps throws for a full doc and changes nothing`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        h.engine.localOps(D, listOf(title("a")))
+        h.ws().receive(serverError("too_large", D))
+        h.engine.flush()
+        val failure = assertFails<IllegalStateException> { h.engine.localOps(D, listOf(title("b"))) }
+        assertTrue("full" in failure.message!!)
+        assertEquals(0, h.store.load().outbox.size)
+        assertEquals("a", h.engine.docs.getValue(D).listState!!.title)
+    }
+
+    @Test
+    fun `sending is paced 400 at once, then 40 per second`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)), autoOpen = false)
+        h.engine.localOps(D, List(500) { add("item $it", it + 2L) })
+        h.ws().open()
+        runCurrent()
+        assertEquals(400, h.ws().opMsgs().size)
+        advance(1_000)
+        assertEquals(440, h.ws().opMsgs().size)
+    }
+
+    @Test
+    fun `local op survives a restart before the state flush`() = runTest {
+        val first = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        first.engine.localOps(D, listOf(add("Milch")))
+        // The state timer has not fired: the store still holds the old state but the outbox entry.
+        val snapshot = first.store.load()
+        assertEquals(1, snapshot.outbox.size)
+        assertEquals(0, snapshot.docs.single().toRecord().listState!!.items.size)
+
+        val second = startEngine(store = first.store)
+        val items = second.engine.docs.getValue(D).listState!!.items.values
+        assertEquals(listOf("Milch"), items.map { it.text })
+        assertEquals(1, second.ws().opMsgs().size)
+    }
+
+    @Test
+    fun `status offline without socket, syncing while catching up or outbox not empty, synced otherwise`() = runTest {
+        val statuses = mutableListOf<SyncStatus>()
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)), onStatus = { statuses += it })
+        assertEquals(listOf(SyncStatus.OFFLINE, SyncStatus.SYNCING), statuses)
+        h.ws().receive(nothing(D))
+        h.engine.flush()
+        h.engine.localOps(D, listOf(title("a")))
+        h.ws().receive(ack(D, h.ws().opIds().first(), 1))
+        h.engine.flush()
+        h.ws().drop()
+        runCurrent()
+        assertEquals(
+            listOf("OFFLINE", "SYNCING", "SYNCED", "SYNCING", "SYNCED", "OFFLINE"),
+            statuses.map { it.name },
+        )
+    }
+
+    // The web test makes decrypting slow. Here decrypting does not suspend, so the queue is held instead.
+    @Test
+    fun `queue lag longer than the backoff one subscribe round and one send per op on the new socket`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)), backoff = Backoff(1, 1))
+        h.engine.localOps(D, listOf(title("a"), title("b", 3)))
+        val sockets = h.transport.sockets
+        // Slow work at the head of the queue; the next opens and closes pile up behind it.
+        val gate = h.holdQueue()
+        sockets[0].receive(ops(D, encrypted(D, K, listOf(id22("x1") to title("x"))), 1))
+        sockets[0].drop()
+        advance(2)
+        assertEquals(2, sockets.size)
+        sockets[1].open() // open1: queued behind the slow work
+        runCurrent()
+        sockets[1].drop() // close1
+        advance(2)
+        assertEquals(3, sockets.size)
+        sockets[2].open() // open2
+        runCurrent()
+        gate.complete(Unit)
+        h.engine.flush()
+        assertEquals(1, sockets[2].subs().size)
+        assertEquals(2, sockets[2].opMsgs().size)
+        assertEquals(listOf(SUB, OP, OP), sockets[2].types())
+        assertEquals(emptyList<ClientMessage>(), sockets[1].sent)
+    }
+
+    @Test
+    fun `status goes offline at once on a drop, even while a slow decrypt is pending`() = runTest {
+        val statuses = mutableListOf<SyncStatus>()
+        val h = startEngine(listOf(listDoc(D, Origin.LINK, K)), onStatus = { statuses += it })
+        assertEquals(SyncStatus.SYNCING, statuses.last())
+        val gate = h.holdQueue()
+        h.ws().receive(ops(D, encrypted(D, K, listOf(id22("x1") to title("x"))), 1))
+        h.ws().drop()
+        runCurrent()
+        assertEquals(SyncStatus.OFFLINE, statuses.last())
+        gate.complete(Unit)
+    }
+
+    // ---- left over from sync-receive.test.ts ----
+
+    @Test
+    fun `reconcile remove keeps the outbox an unsent offline edit still reaches the server`() = runTest {
+        val h = startEngine(
+            listOf(labelDoc(A, listOf(L to KL), Origin.LINK, KA), listDoc(L, Origin.LABEL, KL)),
+            backoff = Backoff(1, 1),
+        )
+        h.ws().receive(nothing(A))
+        h.ws().receive(nothing(L))
+        h.engine.localOps(L, listOf(title("Milch")))
+        val sentId = h.ws().opIds().single()
+        // Lisa removes the label link: the list disappears locally, the outbox entry stays.
+        h.ws().receive(live(A, KA, id22("o1"), unlink(L, id22("link0")), 1))
+        h.engine.flush()
+        assertFalse(L in h.engine.docs)
+        assertEquals(listOf(sentId), h.store.load().outbox.map { it.env.id })
+        // After a reconnect the entry of the record-less doc is sent again, and its ack clears it.
+        val first = h.ws()
+        first.drop()
+        advance(2)
+        assertNotSame(first, h.ws())
+        h.ws().open()
+        h.engine.flush()
+        assertEquals(listOf(sentId), h.ws().opIds())
+        h.ws().receive(ack(L, sentId, 1))
+        h.engine.flush()
+        assertEquals(0, h.store.load().outbox.size)
+    }
+
+    @Test
+    fun `local unlink removes a label-only list at once, unsubscribes it and keeps its outbox`() = runTest {
+        val h = startEngine(listOf(labelDoc(A, listOf(L to KL), Origin.LINK, KA), listDoc(L, Origin.LABEL, KL)))
+        h.ws().receive(nothing(A))
+        h.ws().receive(nothing(L))
+        h.engine.localOps(L, listOf(title("Milch")))
+        h.engine.localOps(A, listOf(unlink(L, id22("link0"))))
+        h.engine.flush()
+        assertFalse(L in h.engine.docs)
+        assertTrue(ClientMessage.Unsubscribe(listOf(L)) in h.ws().sent)
+        val outbox = h.store.load().outbox
+        assertEquals(1, outbox.count { it.doc == L })
+        assertEquals(1, outbox.count { it.doc == A })
+    }
+
+    // ---- beyond the web files ----
+
+    @Test
+    fun `local ops made offline are sent once after goOnline`() = runTest {
+        val h = startEngine()
+        h.engine.addDoc(own())
+        runCurrent()
+        assertEquals(listOf(URL_D), h.transport.posts)
+        h.engine.goOffline()
+        h.engine.localOps(D, listOf(title("a")))
+        h.engine.localOps(D, listOf(title("b", 3)))
+        h.engine.goOnline()
+        h.ws().open()
+        h.engine.flush()
+        advance(1_000)
+        assertEquals(listOf(URL_D), h.transport.posts)
+        assertEquals(listOf(SUB, OP, OP), h.ws().types())
+        assertEquals(listOf(subscribe(D, 0)), h.ws().subs())
+        assertEquals(h.store.load().outbox.map { it.env.id }, h.ws().opIds())
+    }
+
+    @Test
+    fun `no doc is created while offline, goOnline creates it`() = runTest {
+        val h = startEngine()
+        h.transport.postStatus = null
+        h.engine.addDoc(own())
+        runCurrent()
+        h.engine.goOffline()
+        advance(2 * CREATE_RETRY_MS)
+        assertEquals(1, h.transport.posts.size)
+        h.transport.postStatus = 201
+        h.engine.goOnline()
+        h.ws().open()
+        h.engine.flush()
+        runCurrent()
+        assertEquals(2, h.transport.posts.size)
+        assertEquals(listOf(subscribe(D, 0)), h.ws().subs())
+    }
+
+    @Test
+    fun `hasUnsent covers the outbox and own docs not created yet`() = runTest {
+        val statuses = mutableListOf<SyncStatus>()
+        val h = startEngine(onStatus = { statuses += it })
+        assertFalse(h.engine.hasUnsent)
+        h.transport.postStatus = 429
+        h.engine.addDoc(own())
+        runCurrent()
+        assertTrue(h.engine.hasUnsent)
+        assertEquals(SyncStatus.SYNCING, statuses.last())
+        h.engine.removeDoc(D, null)
+        assertFalse(h.engine.hasUnsent)
+        h.engine.addDoc(listDoc(D2, Origin.LINK, K2))
+        h.engine.localOps(D2, listOf(title("a")))
+        assertTrue(h.engine.hasUnsent)
+        runCurrent()
+        h.ws().receive(ack(D2, h.ws().opIds().single(), 1))
+        runCurrent()
+        assertFalse(h.engine.hasUnsent)
+    }
+
+    @Test
+    fun `localOps and addDoc refuse an unknown doc, a bad op and a stopped engine`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        assertFails<IllegalStateException> { h.engine.localOps(D2, listOf(title("a"))) }
+        // One bad op: the good one before it is not applied either.
+        val bad: Op = op("title", "text" to " ")
+        assertFails<IllegalArgumentException> { h.engine.localOps(D, listOf(title("a"), bad)) }
+        assertEquals("", h.engine.docs.getValue(D).listState!!.title)
+        assertFalse(h.engine.hasUnsent)
+        assertEquals(0, h.store.load().outbox.size)
+        h.engine.stop()
+        assertFails<IllegalStateException> { h.engine.addDoc(listDoc(D2, Origin.LINK, K2)) }
+        assertEquals(null, h.stored(D2))
+    }
+
+    @Test
+    fun `an op is not sent before it is stored`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)), autoOpen = false)
+        val gate = CompletableDeferred<Unit>()
+        h.store.gate = gate
+        val saved = async { h.engine.localOps(D, listOf(title("a"))) }
+        runCurrent()
+        h.ws().open() // the open handler sends what is in the outbox
+        runCurrent()
+        assertEquals(listOf(SUB), h.ws().types())
+        gate.complete(Unit)
+        saved.await()
+        assertEquals(listOf(SUB, OP), h.ws().types())
+    }
+
+    @Test
+    fun `lists that arrive through a label are subscribed in chunks of 500`() = runTest {
+        val members = List(MAX_SUBSCRIBE + 1) { id22("m$it") to KL }
+        val h = startEngine(listOf(labelDoc(A, members, Origin.LINK, KA)))
+        val before = h.ws().subs().size
+        h.ws().receive(nothing(A))
+        runCurrent()
+        assertEquals(listOf(MAX_SUBSCRIBE, 1), h.ws().subs().drop(before).map { it.docs.size })
+    }
+}
