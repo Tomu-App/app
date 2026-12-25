@@ -45,6 +45,12 @@ class LabelStateTest {
             assertEquals(vector.name, state.owner, restored.owner)
             assertEquals(vector.name, state.ownerStamp, restored.ownerStamp)
             assertEquals(vector.name, state.members(), restored.members())
+            // The stamps alone: the link entries hold keys.
+            assertEquals(
+                vector.name,
+                state.links.mapValues { it.value.stamp },
+                restored.links.mapValues { it.value.stamp },
+            )
             assertEquals(vector.name, state.removed, restored.removed)
             assertEquals(vector.name, state.seen, restored.seen)
             for (list in vector.getValue("live").jsonObject.keys)
