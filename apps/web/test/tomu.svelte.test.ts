@@ -15,6 +15,7 @@ import { flushSync } from "svelte";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { LocalStore } from "../src/lib/tomu/db.ts";
 import { applyToDoc, newDocRecord } from "../src/lib/tomu/docs.ts";
+import { STATE_FLUSH_MS } from "../src/lib/tomu/sync.ts";
 import { DisplayNameRequiredError, startTomu, type Tomu } from "../src/lib/tomu/tomu.svelte.ts";
 import {
   addAll,
@@ -147,6 +148,63 @@ function holdCommit(key: "deleteLabels" | "deleteFolders") {
 }
 
 const names = (all: { name: string }[]): string[] => all.map((x) => x.name);
+
+/** Long enough for the state timer to write what is in memory. */
+const flushed = () => new Promise((r) => setTimeout(r, STATE_FLUSH_MS + 50));
+
+test.each(["deleteLabel", "deleteFolder"] as const)(
+  "a failing %s leaves the lists where they were, also after a restart",
+  async (change) => {
+    const opts = offlineOpts();
+    const t = await startTomu(opts);
+    const label = await t.createLabel("Familie");
+    const folder = await t.createFolder("Küche");
+    const id = await t.createList("Liste", [label], folder);
+    const commit = holdCommit(change === "deleteLabel" ? "deleteLabels" : "deleteFolders");
+    const failing = expect(t[change](change === "deleteLabel" ? label : folder)).rejects.toThrow(
+      "commit failed",
+    );
+    // A change of the list meanwhile makes the engine write the whole record, as it is in memory then.
+    await t.addItem(id, "Milch");
+    await flushed();
+    commit.fail();
+    await failing;
+    const where = { labelIds: [label], folderId: folder };
+    expect(t.listInfo(id)).toMatchObject(where);
+    await t.stop();
+    const again = await startTomu(opts);
+    expect(again.listInfo(id)).toMatchObject(where);
+    await again.stop();
+  },
+);
+
+test("a failing deleteFolder does not undo a move made during its commit", async () => {
+  const t = await startTomu(offlineOpts());
+  const a = await t.createFolder("A");
+  const b = await t.createFolder("B");
+  const id = await t.createList("Liste", [], a);
+  const commit = holdCommit("deleteFolders");
+  const failing = expect(t.deleteFolder(a)).rejects.toThrow("commit failed");
+  await t.setListFolder(id, b);
+  commit.fail();
+  await failing;
+  expect(t.listInfo(id)!.folderId).toBe(b);
+  await t.stop();
+});
+
+test("a failing deleteLabel does not undo a label given during its commit", async () => {
+  const t = await startTomu(offlineOpts());
+  const a = await t.createLabel("A");
+  const b = await t.createLabel("B");
+  const id = await t.createList("Liste", [a]);
+  const commit = holdCommit("deleteLabels");
+  const failing = expect(t.deleteLabel(a)).rejects.toThrow("commit failed");
+  await t.setListLabels(id, [b]);
+  commit.fail();
+  await failing;
+  expect(t.listInfo(id)!.labelIds).toEqual([a, b]);
+  await t.stop();
+});
 
 test.each(["deleteLabel", "shareLabel"] as const)(
   "a failing %s keeps a label that was created during its commit",

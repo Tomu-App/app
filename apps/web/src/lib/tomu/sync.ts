@@ -71,6 +71,38 @@ function mergeChange(a: Change, b?: Change): Change {
   return out;
 }
 
+/** The fields of a record that only this device knows and `updateDocs` changes. */
+type LocalFields = Pick<DocRecord, "origin" | "labels" | "folder" | "rank" | "binUntil">;
+
+const localFields = ({ origin, labels, folder, rank, binUntil }: DocRecord): LocalFields => ({
+  origin,
+  labels,
+  folder,
+  rank,
+  binUntil,
+});
+
+/** Takes back what changed `rec` from `before` to `after`. What was changed since then stays. */
+function takeBack(rec: DocRecord, before: LocalFields, after: LocalFields): void {
+  if (rec.origin === after.origin) rec.origin = before.origin;
+  if (rec.folder === after.folder) rec.folder = before.folder;
+  if (rec.rank === after.rank) rec.rank = before.rank;
+  if (rec.binUntil === after.binUntil) {
+    if (before.binUntil === undefined) delete rec.binUntil;
+    else rec.binUntil = before.binUntil;
+  }
+  if (rec.labels === after.labels) {
+    rec.labels = before.labels;
+    return;
+  }
+  // Changed since: only what this change added goes, and what it removed comes back.
+  const labels = rec.labels.filter((l) => before.labels.includes(l) || !after.labels.includes(l));
+  before.labels.forEach((l, i) => {
+    if (!after.labels.includes(l) && !labels.includes(l)) labels.splice(i, 0, l);
+  });
+  rec.labels = labels;
+}
+
 const chunks = <T>(items: T[]): T[][] => {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += MAX_SUBSCRIBE) out.push(items.slice(i, i + MAX_SUBSCRIBE));
@@ -355,12 +387,17 @@ export class SyncEngine {
     return any ? min - 1 : 0;
   }
 
-  /** Updates local fields (origin, labels, folder, rank, binUntil) of docs; server-driven state stays as it is. */
+  /**
+   * Updates local fields (origin, labels, folder, rank, binUntil) of docs; server-driven state stays as it is.
+   * When the commit fails, the fields are what they were before.
+   */
   async updateDocs(recs: DocRecord[], extra?: Change): Promise<void> {
     const live: DocRecord[] = [];
+    const changes: { rec: DocRecord; before: LocalFields; after: LocalFields }[] = [];
     for (const r of recs) {
       const rec = this.docs.get(r.id);
       if (!rec) continue;
+      const before = localFields(rec);
       rec.origin = r.origin;
       rec.labels = [...r.labels];
       rec.folder = r.folder;
@@ -368,9 +405,21 @@ export class SyncEngine {
       if (r.binUntil === undefined) delete rec.binUntil;
       else rec.binUntil = r.binUntil;
       live.push(rec);
+      changes.push({ rec, before, after: localFields(rec) });
     }
-    await this.opts.store.commit(mergeChange({ putDocs: live.map((r) => structuredClone(r)) }, extra));
-    if (live.length > 0) this.opts.onChange(new Set(live.map((r) => r.id)));
+    const ids = new Set(live.map((r) => r.id));
+    try {
+      await this.opts.store.commit(mergeChange({ putDocs: live.map((r) => structuredClone(r)) }, extra));
+    } catch (err) {
+      for (const { rec, before, after } of changes) {
+        takeBack(rec, before, after);
+        // The whole record may have been written meanwhile, with the values that failed.
+        this.markDirty(rec.id);
+      }
+      if (live.length > 0) this.opts.onChange(ids);
+      throw err;
+    }
+    if (live.length > 0) this.opts.onChange(ids);
   }
 
   /** Commits local-only data (folders, labels, settings) that does not touch docs or the outbox. */
