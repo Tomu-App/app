@@ -59,6 +59,35 @@ enum class DocStatus { LOADING, MISSING, LIST, LABEL, GONE, REMOVED }
  */
 private class Pending(val doc: String, val env: Envelope, var stored: Boolean, var link: String? = null)
 
+/** The fields of a record that only this device knows and `updateDocs` changes. */
+private data class LocalFields(
+    val origin: Origin,
+    val labels: List<String>,
+    val folder: String?,
+    val rank: Long,
+    val binUntil: Long?,
+)
+
+private fun DocRecord.localFields() = LocalFields(origin, labels, folder, rank, binUntil)
+
+/** Takes back what changed this record from `before` to `after`. What was changed since then stays. */
+private fun DocRecord.takeBack(before: LocalFields, after: LocalFields) {
+    if (origin == after.origin) origin = before.origin
+    if (folder == after.folder) folder = before.folder
+    if (rank == after.rank) rank = before.rank
+    if (binUntil == after.binUntil) binUntil = before.binUntil
+    if (labels === after.labels) {
+        labels = before.labels
+        return
+    }
+    // Changed since: only what this change added goes, and what it removed comes back.
+    val kept = labels.filterTo(mutableListOf()) { it in before.labels || it !in after.labels }
+    before.labels.forEachIndexed { i, label ->
+        if (label !in after.labels && label !in kept) kept.add(minOf(i, kept.size), label)
+    }
+    labels = kept
+}
+
 /**
  * Sync engine. Structure:
  * - Incoming server messages are processed strictly one after another (`inbox`), because storing suspends and ops
@@ -406,20 +435,40 @@ class SyncEngine(
     /** A rank above every record, so a list that just arrived sits at the top of the overview (0 without records). */
     fun topRank(): Long = records.values.minOfOrNull { it.rank }?.let { it - 1 } ?: 0
 
-    /** Updates local fields (origin, labels, folder, rank, binUntil) of docs; server-driven state stays as it is. */
+    /**
+     * Updates local fields (origin, labels, folder, rank, binUntil) of docs; server-driven state stays as it is.
+     * When the commit fails, the fields are what they were before.
+     */
     suspend fun updateDocs(recs: List<StoredDoc>, extra: Change = Change()) {
         val live = mutableListOf<DocRecord>()
+        val changes = mutableListOf<Triple<DocRecord, LocalFields, LocalFields>>()
         for (r in recs) {
             val rec = records[r.id] ?: continue
+            val before = rec.localFields()
             rec.origin = r.origin
             rec.labels = r.labels.toList()
             rec.folder = r.folder
             rec.rank = r.rank
             rec.binUntil = r.binUntil
             live += rec
+            changes += Triple(rec, before, rec.localFields())
         }
-        store.commit(Change(putDocs = live.map { it.toStored() }) + extra)
-        if (live.isNotEmpty()) onChange(live.mapTo(LinkedHashSet()) { it.id })
+        val ids = live.mapTo(LinkedHashSet()) { it.id }
+        var saved = false
+        try {
+            store.commit(Change(putDocs = live.map { it.toStored() }) + extra)
+            saved = true
+        } finally {
+            if (!saved) {
+                for ((rec, before, after) in changes) {
+                    rec.takeBack(before, after)
+                    // The whole record may have been written meanwhile, with the values that failed.
+                    markDirty(rec.id)
+                }
+                if (ids.isNotEmpty()) onChange(ids)
+            }
+        }
+        if (ids.isNotEmpty()) onChange(ids)
     }
 
     /** Commits local-only data (folders, labels, settings) that does not touch docs or the outbox. */

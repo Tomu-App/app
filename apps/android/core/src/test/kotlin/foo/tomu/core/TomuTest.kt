@@ -33,6 +33,7 @@ import foo.tomu.core.store.PendingOp
 import foo.tomu.core.store.Snapshot
 import foo.tomu.core.sync.DocRecord
 import foo.tomu.core.sync.DocStatus
+import foo.tomu.core.sync.STATE_FLUSH_MS
 import foo.tomu.core.sync.SyncStatus
 import foo.tomu.core.sync.ack
 import foo.tomu.core.sync.apply
@@ -342,7 +343,6 @@ class TomuTest {
         failingKeepsNewLabel { shareLabel(it) }
     }
 
-    // The lists of the deleted label are not rolled back, so only the labels are looked at.
     @Test
     fun `a failing deleteLabel keeps a label that was created during its commit`() = tomuTest {
         val store = FailingStore(MemoryStore()) { it.deleteLabels.isNotEmpty() }
@@ -373,6 +373,68 @@ class TomuTest {
         failing.join()
         assertEquals("commit failed", failure?.message)
         assertEquals(listOf("A", "B", "C"), t.folders.map { it.name })
+    }
+
+    private fun failingLeavesTheLists(change: suspend Tomu.(label: String, folder: String) -> Unit) = tomuTest {
+        val memory = MemoryStore()
+        val store = FailingStore(memory) { it.deleteLabels.isNotEmpty() || it.deleteFolders.isNotEmpty() }
+        val t = startTomu(store)
+        val label = t.createLabel("Familie")
+        val folder = t.createFolder("Küche")
+        val id = t.createList("Liste", listOf(label), folder)
+        var failure: Throwable? = null
+        val failing = launch { failure = runCatching { t.change(label, folder) }.exceptionOrNull() }
+        runCurrent()
+        // A change of the list meanwhile makes the engine write the whole record, as it is in memory then.
+        t.addItem(id, "Milch")
+        advance(STATE_FLUSH_MS)
+        store.gate.complete(Unit)
+        failing.join()
+        assertEquals("commit failed", failure?.message)
+        assertEquals(listOf(label), t.info(id)!!.labelIds)
+        assertEquals(folder, t.info(id)!!.folderId)
+        t.stop()
+        val again = startTomu(memory.reopen())
+        assertEquals(listOf(label), again.info(id)!!.labelIds)
+        assertEquals(folder, again.info(id)!!.folderId)
+    }
+
+    @Test
+    fun `a failing deleteLabel leaves the lists where they were, also after a restart`() =
+        failingLeavesTheLists { label, _ -> deleteLabel(label) }
+
+    @Test
+    fun `a failing deleteFolder leaves the lists where they were, also after a restart`() =
+        failingLeavesTheLists { _, folder -> deleteFolder(folder) }
+
+    @Test
+    fun `a failing deleteFolder does not undo a move made during its commit`() = tomuTest {
+        val store = FailingStore(MemoryStore()) { it.deleteFolders.isNotEmpty() }
+        val t = startTomu(store)
+        val a = t.createFolder("A")
+        val b = t.createFolder("B")
+        val id = t.createList("Liste", folderId = a)
+        val failing = launch { runCatching { t.deleteFolder(a) } }
+        runCurrent()
+        t.setListFolder(id, b)
+        store.gate.complete(Unit)
+        failing.join()
+        assertEquals(b, t.info(id)!!.folderId)
+    }
+
+    @Test
+    fun `a failing deleteLabel does not undo a label given during its commit`() = tomuTest {
+        val store = FailingStore(MemoryStore()) { it.deleteLabels.isNotEmpty() }
+        val t = startTomu(store)
+        val a = t.createLabel("A")
+        val b = t.createLabel("B")
+        val id = t.createList("Liste", listOf(a))
+        val failing = launch { runCatching { t.deleteLabel(a) } }
+        runCurrent()
+        t.setListLabels(id, listOf(b))
+        store.gate.complete(Unit)
+        failing.join()
+        assertEquals(listOf(a, b), t.info(id)!!.labelIds)
     }
 
     @Test
