@@ -373,16 +373,17 @@ class Tomu private constructor(
         requireNotNull(private) { "unknown label $labelId" }
         val owner = settings.displayName
         if (owner.isEmpty()) throw DisplayNameRequiredException()
+        val rec = existing ?: newDocRecord(labelId, newDocKey(), Origin.OWN, DocKind.LABEL)
+        if (existing == null) engine.addDoc(rec)
+        // Read only now: the label may have been renamed, and others created, while the doc was stored.
+        val at = privateLabels.indexOfFirst { it.id == labelId }
+        val current = privateLabels.getOrNull(at) ?: private
         val members = engine.docs.values.filter { it.kind == DocKind.LIST && labelId in it.labels }
         val ops = listOf(
             op { c, ts -> Init(c, ts, DocKind.LABEL) },
-            op { c, ts -> Meta(c, ts, private.name, owner) },
+            op { c, ts -> Meta(c, ts, current.name, owner) },
         ) + members.map { m -> op { c, ts -> Link(c, ts, m.id, m.key) } }
         checkOps(ops)
-        val rec = existing ?: newDocRecord(labelId, newDocKey(), Origin.OWN, DocKind.LABEL)
-        if (existing == null) engine.addDoc(rec)
-        // Read only now: another label may have been created while the doc was stored.
-        val at = privateLabels.indexOfFirst { it.id == labelId }
         val memberAt = members.map { it.labels.indexOf(labelId) }
         privateLabels = privateLabels.filter { it.id != labelId }
         for (m in members) m.labels = m.labels.filter { it != labelId }
@@ -395,7 +396,7 @@ class Tomu private constructor(
             )
         } catch (e: Exception) {
             // Only this change is taken back: other labels may have been created meanwhile.
-            if (at >= 0) privateLabels = privateLabels.inserted(at, private)
+            if (at >= 0) privateLabels = privateLabels.inserted(at, current)
             members.forEachIndexed { i, m ->
                 if (memberAt[i] >= 0 && labelId !in m.labels) m.labels = m.labels.inserted(memberAt[i], labelId)
             }

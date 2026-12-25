@@ -437,6 +437,40 @@ class TomuTest {
         assertEquals(listOf(a, b), t.info(id)!!.labelIds)
     }
 
+    /** Renames a private label while `shareLabel` stores the label doc, then lets the share succeed or fail. */
+    private fun renamedWhileShared(failing: Boolean) = tomuTest {
+        val memory = MemoryStore()
+        val docGate = CompletableDeferred<Unit>()
+        var sharing = false
+        val store = object : LocalStore by memory {
+            override suspend fun commit(change: Change) {
+                if (change.deleteLabels.isNotEmpty() && failing) error("commit failed")
+                if (sharing && change.putDocs.isNotEmpty() && change.deleteLabels.isEmpty()) docGate.await()
+                memory.commit(change)
+            }
+        }
+        val t = startTomu(store)
+        t.setDisplayName("Lisa")
+        val a = t.createLabel("A")
+        sharing = true
+        var failure: Throwable? = null
+        val share = launch { failure = runCatching { t.shareLabel(a) }.exceptionOrNull() }
+        runCurrent()
+        t.renameLabel(a, "Neu")
+        docGate.complete(Unit)
+        share.join()
+        assertEquals(if (failing) "commit failed" else null, failure?.message)
+        // Private again after a failure, else shared.
+        val labels = t.labels.filter { it.shared != failing }
+        assertEquals(listOf(LabelInfo(a, "Neu", !failing, null)), labels)
+    }
+
+    @Test
+    fun `shareLabel shares the name the label has once the label doc is stored`() = renamedWhileShared(false)
+
+    @Test
+    fun `a failing shareLabel brings back the label with the name it has now`() = renamedWhileShared(true)
+
     @Test
     fun `shareLabel needs a display name`() = tomuTest {
         val t = startTomu()
