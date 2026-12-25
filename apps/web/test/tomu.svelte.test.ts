@@ -236,6 +236,31 @@ test("shareLabel keeps a label that was created while the label doc was stored",
   await t.stop();
 });
 
+test("shareLabel shares the name the label has once the label doc is stored", async () => {
+  const t = await startTomu(offlineOpts());
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const renamed = t.renameLabel(a, "Neu");
+  await Promise.all([renamed, t.shareLabel(a)]);
+  expect(t.labels).toEqual([{ id: a, name: "Neu", shared: true, owner: null }]);
+  await t.stop();
+});
+
+test("a failing shareLabel brings back the label with the name it has now", async () => {
+  const t = await startTomu(offlineOpts());
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const commit = holdCommit("deleteLabels");
+  const renamed = t.renameLabel(a, "Neu");
+  const failing = expect(t.shareLabel(a)).rejects.toThrow("commit failed");
+  await renamed;
+  await vi.waitFor(() => expect(commit.held()).toBe(true));
+  commit.fail();
+  await failing;
+  expect(names(t.labels.filter((l) => !l.shared))).toEqual(["Neu"]);
+  await t.stop();
+});
+
 test("a failing deleteFolder keeps a folder that was created during its commit", async () => {
   const t = await startTomu(offlineOpts());
   const a = await t.createFolder("A");

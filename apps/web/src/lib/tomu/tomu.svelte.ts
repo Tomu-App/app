@@ -553,17 +553,18 @@ export class Tomu {
       return buildLink(labelId, existing.key);
     if (!priv) throw new Error(`unknown label ${labelId}`);
     if (!this.#displayName) throw new DisplayNameRequiredError();
+    const rec = existing ?? newDocRecord(labelId, newDocKey(), "own", "label");
+    if (!existing) await eng.addDoc(rec);
+    // Read only now: the label may have been renamed, and others created, while the doc was stored.
+    const at = this.#privLabels.findIndex((l) => l.id === labelId);
+    const current = this.#privLabels[at] ?? priv;
     const members = [...eng.docs.values()].filter((r) => r.kind === "list" && r.labels.includes(labelId));
     const ops = [
       this.#op({ t: "init", kind: "label" }),
-      this.#op({ t: "meta", name: priv.name, owner: this.#displayName }),
+      this.#op({ t: "meta", name: current.name, owner: this.#displayName }),
       ...members.map((m) => this.#op({ t: "link", list: m.id, key: m.key })),
     ];
     checkOps(ops);
-    const rec = existing ?? newDocRecord(labelId, newDocKey(), "own", "label");
-    if (!existing) await eng.addDoc(rec);
-    // Read only now: another label may have been created while the doc was stored.
-    const at = this.#privLabels.findIndex((l) => l.id === labelId);
     const memberAt = members.map((m) => m.labels.indexOf(labelId));
     this.#privLabels = this.#privLabels.filter((l) => l.id !== labelId);
     for (const m of members) m.labels = m.labels.filter((l) => l !== labelId);
@@ -575,7 +576,7 @@ export class Tomu {
       });
     } catch (err) {
       // Only this change is taken back: other labels may have been created meanwhile.
-      if (at >= 0) this.#privLabels = this.#privLabels.toSpliced(at, 0, priv);
+      if (at >= 0) this.#privLabels = this.#privLabels.toSpliced(at, 0, current);
       members.forEach((m, i) => {
         if (memberAt[i]! >= 0 && !m.labels.includes(labelId))
           m.labels = m.labels.toSpliced(memberAt[i]!, 0, labelId);
