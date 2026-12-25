@@ -4,19 +4,13 @@ package foo.tomu.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +46,7 @@ import foo.tomu.ui.components.GhostButton
 import foo.tomu.ui.components.Hint
 import foo.tomu.ui.components.PageTitle
 import foo.tomu.ui.components.Sheet
+import foo.tomu.ui.components.SheetBody
 import foo.tomu.ui.components.SolidButton
 import foo.tomu.ui.components.TitleField
 import foo.tomu.ui.settings.LargeView
@@ -110,15 +105,7 @@ fun Onboarding(state: TomuState, ui: Ui, offline: Boolean) {
         Sheet(offline) {
             // Each step starts at the top.
             val scroll = key(step) { rememberScrollState() }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    // Before the scrolling, so that what scrolls ends above the keyboard: the window does not shrink.
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                    .verticalScroll(scroll)
-                    .padding(horizontal = 18.dp, vertical = 20.dp),
-            ) {
+            SheetBody(scroll) {
                 PageTitle(stringResource(R.string.onboarding_welcome))
                 Text(
                     stringResource(R.string.onboarding_step, step, STEPS),

@@ -49,19 +49,23 @@ fun Page(
             start = { BarIcon(R.drawable.ic_back, stringResource(back)) { ui.nav.back() } },
             end = { OfflineMark() },
         )
-        Sheet(LocalOffline.current) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    // Before the scrolling, so that what scrolls ends above the keyboard: the window does not shrink.
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                    .verticalScroll(scroll)
-                    .padding(horizontal = 18.dp, vertical = 20.dp),
-                content = content,
-            )
-        }
+        Sheet(LocalOffline.current) { SheetBody(scroll, content) }
     }
+}
+
+/** What scrolls on a sheet, with its padding. */
+@Composable
+fun ColumnScope.SheetBody(scroll: ScrollState, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            // Before the scrolling, so that what scrolls ends above the keyboard: the window does not shrink.
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+            .verticalScroll(scroll)
+            .padding(horizontal = 18.dp, vertical = 20.dp),
+        content = content,
+    )
 }
 
 @Composable
