@@ -487,17 +487,19 @@ export class Tomu {
   /** Private labels only: a shared label has no delete. */
   async deleteLabel(id: string): Promise<void> {
     const eng = this.#eng();
-    const prev = this.#privLabels;
-    if (!prev.some((l) => l.id === id)) throw new Error("only private labels can be deleted");
+    const at = this.#privLabels.findIndex((l) => l.id === id);
+    const label = this.#privLabels[at];
+    if (!label) throw new Error("only private labels can be deleted");
     const affected = [...eng.docs.values()].filter((r) => r.kind === "list" && r.labels.includes(id));
-    this.#privLabels = prev.filter((l) => l.id !== id);
+    this.#privLabels = this.#privLabels.toSpliced(at, 1);
     try {
       await eng.updateDocs(
         affected.map((r) => ({ ...r, labels: r.labels.filter((l) => l !== id) })),
         { deleteLabels: [id] },
       );
     } catch (err) {
-      this.#privLabels = prev;
+      // Only this change is taken back: other labels may have been created meanwhile.
+      this.#privLabels = this.#privLabels.toSpliced(at, 0, label);
       this.#rebuild(null);
       throw err;
     }
@@ -544,8 +546,7 @@ export class Tomu {
   async shareLabel(labelId: string): Promise<string> {
     const eng = this.#eng();
     const existing = eng.docs.get(labelId);
-    const prevLabels = this.#privLabels;
-    const priv = prevLabels.find((l) => l.id === labelId);
+    const priv = this.#privLabels.find((l) => l.id === labelId);
     // Done already: the private label is gone or the label doc has its ops. Otherwise (first call, or a share that
     // was interrupted after the doc was stored) the ops are written now.
     if (existing?.kind === "label" && (!priv || existing.state.initialized))
@@ -561,8 +562,10 @@ export class Tomu {
     checkOps(ops);
     const rec = existing ?? newDocRecord(labelId, newDocKey(), "own", "label");
     if (!existing) await eng.addDoc(rec);
-    const prevMemberLabels = members.map((m) => m.labels);
-    this.#privLabels = prevLabels.filter((l) => l.id !== labelId);
+    // Read only now: another label may have been created while the doc was stored.
+    const at = this.#privLabels.findIndex((l) => l.id === labelId);
+    const memberAt = members.map((m) => m.labels.indexOf(labelId));
+    this.#privLabels = this.#privLabels.filter((l) => l.id !== labelId);
     for (const m of members) m.labels = m.labels.filter((l) => l !== labelId);
     try {
       // One commit: the label's ops, the removed private label and the lists without it.
@@ -571,8 +574,12 @@ export class Tomu {
         putDocs: members.map((m) => structuredClone(m)),
       });
     } catch (err) {
-      this.#privLabels = prevLabels;
-      members.forEach((m, i) => (m.labels = prevMemberLabels[i]!));
+      // Only this change is taken back: other labels may have been created meanwhile.
+      if (at >= 0) this.#privLabels = this.#privLabels.toSpliced(at, 0, priv);
+      members.forEach((m, i) => {
+        if (memberAt[i]! >= 0 && !m.labels.includes(labelId))
+          m.labels = m.labels.toSpliced(memberAt[i]!, 0, labelId);
+      });
       this.#rebuild(null);
       throw err;
     }
@@ -640,17 +647,19 @@ export class Tomu {
   /** Lists in the folder move out of it. */
   async deleteFolder(id: string): Promise<void> {
     const eng = this.#eng();
-    const prev = this.#folders;
-    if (!prev.some((f) => f.id === id)) throw new Error(`unknown folder ${id}`);
+    const at = this.#folders.findIndex((f) => f.id === id);
+    const folder = this.#folders[at];
+    if (!folder) throw new Error(`unknown folder ${id}`);
     const affected = [...eng.docs.values()].filter((r) => r.kind === "list" && r.folder === id);
-    this.#folders = prev.filter((f) => f.id !== id);
+    this.#folders = this.#folders.toSpliced(at, 1);
     try {
       await eng.updateDocs(
         affected.map((r) => ({ ...r, folder: null })),
         { deleteFolders: [id] },
       );
     } catch (err) {
-      this.#folders = prev;
+      // Only this change is taken back: other folders may have been created meanwhile.
+      this.#folders = this.#folders.toSpliced(at, 0, folder);
       this.#rebuild(null);
       throw err;
     }
