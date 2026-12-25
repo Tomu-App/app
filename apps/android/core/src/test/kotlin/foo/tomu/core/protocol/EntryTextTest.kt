@@ -2,6 +2,7 @@ package foo.tomu.core.protocol
 
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EntryTextTest {
@@ -10,7 +11,8 @@ class EntryTextTest {
         vectorFile("clean-text.json").vectors("clean-text.json").forEachIndexed { i, v ->
             val input = v.getValue("input").jsonPrimitive.content
             val output = v.getValue("output").jsonPrimitive.content
-            assertEquals("clean-text.json[$i]", output, cleanMultiline(input))
+            // Not assertEquals: a failure would print the text.
+            assertTrue("clean-text.json[$i]", cleanMultiline(input) == output)
         }
     }
 

@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val ID = "f3K9xQ2mLp7RvT1bN8cZaw"
@@ -21,7 +22,8 @@ class LinksTest {
     fun `builds the vector links`() {
         assertEquals("https://app.tomu.foo", LINK_ORIGIN)
         vectors.getValue("build").vectors("links.json build").forEachIndexed { i, v ->
-            assertEquals("links.json build[$i]", v.text("link"), buildLink(v.text("docId"), v.text("key")))
+            // Not assertEquals: a failure would print the key.
+            assertTrue("links.json build[$i]", buildLink(v.text("docId"), v.text("key")) == v.text("link"))
         }
     }
 
