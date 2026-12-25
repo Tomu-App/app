@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -37,7 +38,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import foo.tomu.LinkInbox
 import foo.tomu.R
@@ -173,23 +178,41 @@ fun Shell(ui: Ui, opening: Boolean = false) {
                     Modifier.weight(1f).then(above),
                     transitionSpec = { screenChange(ui.nav.forward && !swiping) },
                 ) { screen ->
-                    when (screen) {
-                        Screen.Overview -> OverviewScreen(ui, state, overviewScroll)
-                        // Per id: another list starts with its own draft, marks and scroll position.
-                        is Screen.ListDetail -> lists.SaveableStateProvider(screen.id) {
-                            ListScreen(screen.id, state, ui)
+                    // The screen that slides out is still on the display, but takes no taps and no screen reader.
+                    val here = screen == ui.nav.current
+                    Box(
+                        (if (here) Modifier else Modifier.clearAndSetSemantics {})
+                            .pointerInput(screen) { ignoreUnlessCurrent(screen, ui.nav) },
+                        propagateMinConstraints = true,
+                    ) {
+                        when (screen) {
+                            Screen.Overview -> OverviewScreen(ui, state, overviewScroll)
+                            // Per id: another list starts with its own draft, marks and scroll position.
+                            is Screen.ListDetail -> lists.SaveableStateProvider(screen.id) {
+                                ListScreen(screen.id, state, ui)
+                            }
+                            is Screen.ListShare -> ListShareScreen(screen.id, state, ui)
+                            Screen.Labels -> LabelsScreen(state, ui)
+                            is Screen.LabelShare -> LabelShareScreen(screen.id, state, ui)
+                            is Screen.Link -> LinkScreen(screen.docId, opening, state, ui)
+                            Screen.Settings -> SettingsScreen(state, ui, settingsScroll)
+                            Screen.Bin -> BinScreen(state, ui)
+                            Screen.Licences -> LicencesScreen(ui)
                         }
-                        is Screen.ListShare -> ListShareScreen(screen.id, state, ui)
-                        Screen.Labels -> LabelsScreen(state, ui)
-                        is Screen.LabelShare -> LabelShareScreen(screen.id, state, ui)
-                        is Screen.Link -> LinkScreen(screen.docId, opening, state, ui)
-                        Screen.Settings -> SettingsScreen(state, ui, settingsScroll)
-                        Screen.Bin -> BinScreen(state, ui)
-                        Screen.Licences -> LicencesScreen(ui)
                     }
                 }
                 UndoBar(ui)
             }
+        }
+    }
+}
+
+/** Takes every touch before `screen` sees it, once it is not the current one. Read per event, not per frame. */
+private suspend fun PointerInputScope.ignoreUnlessCurrent(screen: Screen, nav: Navigator) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (screen != nav.current) event.changes.forEach { it.consume() }
         }
     }
 }

@@ -5,8 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import foo.tomu.R
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -30,8 +38,9 @@ class ScreenChangeTest {
     @After
     fun close() = harness.close()
 
-    private fun shown(id: Int) =
-        rule.onAllNodes(hasText(rule.activity.getString(id))).fetchSemanticsNodes().isNotEmpty()
+    /** Composed, whether or not screen readers get it. */
+    private fun shown(id: Int) = rule.onAllNodes(hasText(rule.activity.getString(id)), useUnmergedTree = true)
+        .fetchSemanticsNodes().isNotEmpty()
 
     /** With the clock paused: what changed is composed, and the animation is under way. */
     private fun onTheWay() {
@@ -40,6 +49,60 @@ class ScreenChangeTest {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(50)
         rule.waitForIdle()
+    }
+
+    /** The middle of the only node with this text or description, to tap the same place again. */
+    private fun at(matcher: SemanticsMatcher) = rule.onNode(matcher).fetchSemanticsNode().boundsInRoot.center
+
+    private fun tap(position: Offset) = rule.onRoot().performTouchInput { click(position) }
+
+    private fun backArrow(id: Int) = hasContentDescription(rule.activity.getString(id))
+
+    @Test
+    fun `a second tap on a row does not open its list twice`() {
+        val id = runBlocking { harness.tomu.createList("Shopping") }
+        harness.show(Screen.Overview)
+        rule.waitForIdle()
+        val row = at(hasText("Shopping") and hasClickAction())
+        rule.mainClock.autoAdvance = false
+
+        tap(row)
+        onTheWay()
+        tap(row)
+        onTheWay()
+
+        assertEquals(Screen.ListDetail(id), nav.current)
+        assertEquals(Screen.Overview, nav.previous)
+    }
+
+    @Test
+    fun `a second tap on a back arrow does not go back twice`() {
+        nav.open(Screen.Settings)
+        harness.show(Screen.Licences)
+        rule.waitForIdle()
+        val arrow = at(backArrow(R.string.menu_back))
+        rule.mainClock.autoAdvance = false
+
+        tap(arrow)
+        onTheWay()
+        tap(arrow)
+        onTheWay()
+
+        assertEquals(Screen.Settings, nav.current)
+    }
+
+    @Test
+    fun `screen readers do not reach the screen that slides out`() {
+        runBlocking { harness.tomu.createList("Shopping") }
+        harness.show(Screen.Overview)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+
+        rule.onNode(hasText("Shopping") and hasClickAction()).performClick()
+        onTheWay()
+
+        assertTrue("the overview is still sliding out", shown(R.string.new_list))
+        rule.onNode(hasText(rule.activity.getString(R.string.new_list))).assertDoesNotExist()
     }
 
     @Test

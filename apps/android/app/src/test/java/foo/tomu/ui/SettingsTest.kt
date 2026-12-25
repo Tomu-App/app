@@ -169,6 +169,10 @@ class SettingsTest {
         assertTrue(runBlocking { store.load().settings.deleteText })
     }
 
+    /** Composed, whether or not screen readers get it. */
+    private fun composed(id: Int) =
+        rule.onAllNodes(hasText(string(id)), useUnmergedTree = true).fetchSemanticsNodes().size
+
     @Test
     fun `a screen change animates forward and back`() {
         show()
@@ -179,10 +183,10 @@ class SettingsTest {
             rule.mainClock.advanceTimeByFrame()
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(100)
-            rule.onNodeWithText(string(R.string.settings_name_heading)).assertExists()
-            assertEquals(2, rule.onAllNodes(hasText(string(R.string.settings_licences))).fetchSemanticsNodes().size)
+            rule.onNodeWithText(string(R.string.settings_name_heading), useUnmergedTree = true).assertExists()
+            assertEquals(2, composed(R.string.settings_licences))
             rule.mainClock.advanceTimeBy(2_000)
-            assertEquals(1, rule.onAllNodes(hasText(string(R.string.settings_licences))).fetchSemanticsNodes().size)
+            assertEquals(1, composed(R.string.settings_licences))
         }
     }
 
