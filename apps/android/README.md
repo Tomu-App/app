@@ -1,25 +1,60 @@
 # Tomu for Android
 
-Native Kotlin app (Jetpack Compose). So far only the project scaffold: no app features yet.
+Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. The screens do not exist yet: the app only shows the sync status and the number of lists.
+
+The app runs on Android 7.0 (API 24) and newer.
+
+## Modules
+
+- `core`: plain Kotlin on the JVM, no Android. Protocol (IDs, share links, ops, encryption), merge rules, sync engine, OkHttp transport, the `LocalStore` interface and the client API `Tomu`. It ports `packages/shared` and `apps/web/src/lib/tomu`, which are the reference. It has two further source sets:
+  - `testFixtures`: in-memory store, fake transport and the tests every `LocalStore` has to pass. `app` uses them too.
+  - `integrationTest`: the client against the real server.
+- `app`: the Android app. Room storage (`data/`), one client per process (`TomuApplication`) that syncs while the app is in front and disconnects behind it (`AppLifecycle`), and a placeholder screen (`MainActivity`).
 
 ## Requirements
 
-- Android SDK with platform 37. Android Studio sets the path for you; on the command line set `ANDROID_HOME`, or `sdk.dir` in `local.properties`.
+- Android SDK with platform 37.2. Gradle downloads it if the SDK licences are accepted. Android Studio sets the SDK path for you; on the command line set `ANDROID_HOME`, or `sdk.dir` in `local.properties`.
 - A JDK to start Gradle (the one bundled with Android Studio works). The build itself runs on JDK 25 (`gradle/gradle-daemon-jvm.properties`); Gradle downloads it if none is installed.
-
-The app runs on Android 7.0 (API 24) and newer.
+- For the integration tests: Bun (version in `.bun-version`) on the `PATH`, and `pnpm install` in the repository root. They start `apps/server` as a child process with an in-memory database on a random port.
 
 ## Commands
 
 Run these in `apps/android` (PowerShell: `.\gradlew`):
 
 ```sh
-./gradlew lint testDebugUnitTest assembleDebug   # what CI runs
-./gradlew installDebug                           # install on a device or emulator
+./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug   # what CI runs
+./gradlew :core:test                    # unit tests of the sync layer
+./gradlew :core:integrationTest         # against the real server, runs every time
+./gradlew testDebugUnitTest             # unit tests of the app (Robolectric, no device needed)
+./gradlew installDebug                  # install on a device or emulator
+./gradlew :app:connectedDebugAndroidTest   # smoke test, see below
 ```
 
-The unit tests read the shared test vectors in [`protocol/vectors`](../../protocol/README.md).
+The unit tests of `core` read the shared test vectors in [`protocol/vectors`](../../protocol/README.md).
+
+## Server
+
+The app talks to `https://api.tomu.foo`. A debug build (package `foo.tomu.debug`) can use a server of your own. That server has to allow the origin the app sends:
+
+```sh
+# in the repository root (PowerShell: set $env:ALLOWED_ORIGINS first)
+ALLOWED_ORIGINS=https://app.tomu.foo pnpm --filter @tomu/server start
+```
+
+```sh
+# in apps/android
+adb reverse tcp:3000 tcp:3000
+./gradlew installDebug "-Ptomu.apiUrl=http://localhost:3000"
+```
+
+`adb reverse` works on devices and emulators; repeat it after reconnecting. Unencrypted HTTP is only allowed to `localhost` and `10.0.2.2`. Use `localhost`: from Android 17 (API 37) on, `10.0.2.2` counts as the local network, which needs a permission the app does not request.
+
+## Smoke test
+
+`app/src/androidTest` checks what unit tests on a computer cannot: storage, encryption, text functions and the bundled root certificates on a real Android. Run it on Android 7.0 (an API 24 emulator is enough) and on a current version, above all after changes to these parts or to dependencies.
+
+It needs a network connection, because one test calls `https://api.tomu.foo/api/health`. It creates nothing on the server. Gradle uninstalls the debug app afterwards, together with its data.
 
 ## CI and releases
 
-`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `protocol` or the workflow itself. Android releases are tagged `android-vX.Y.Z`, separate from the web and server version. There is no release workflow or signing yet.
+`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/server`, `packages/shared`, `protocol` or the workflow itself. It does not run the smoke test. Android releases are tagged `android-vX.Y.Z`, separate from the web and server version. There is no release workflow or signing yet.

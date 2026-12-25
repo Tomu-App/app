@@ -4,7 +4,7 @@ Thanks for considering a contribution to **Tomu App**.
 
 ## Scope
 
-This repo holds the protocol core, the web app at `app.tomu.foo`, the sync server that stores and numbers encrypted ops, and the Android app (scaffold only so far). It does not hold the specification (repo `Tomu-App/docs`) or the marketing site. The server never sees plaintext; a change that would give it plaintext is out of scope.
+This repo holds the protocol core, the web app at `app.tomu.foo`, the sync server that stores and numbers encrypted ops, and the Android app (sync layer only so far, no screens). It does not hold the specification (repo `Tomu-App/docs`) or the marketing site. The server never sees plaintext; a change that would give it plaintext is out of scope.
 
 ## Layout
 
@@ -19,11 +19,11 @@ This repo holds the protocol core, the web app at `app.tomu.foo`, the sync serve
 ## Prerequisites
 
 - **Node.js** in the version from `.node-version` and **pnpm** (version pinned in `package.json` `packageManager`).
-- **Bun** in the version from `.bun-version`. The server runs on it, and the web integration tests start the real server as a Bun child process.
+- **Bun** in the version from `.bun-version`. The server runs on it, and the web and Android integration tests start the real server as a Bun child process.
 
 - For Android work only: the Android SDK and a JDK, see [`apps/android/README.md`](apps/android/README.md).
 
-Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before you push. CI runs the same three plus the web build. Changes under `apps/android` or `protocol` also run the Android workflow; run its Gradle tasks before you push them.
+Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before you push. CI runs the same three plus the web build. Changes under `apps/android`, `apps/server`, `packages/shared` or `protocol` also run the Android workflow; run its Gradle tasks before you push them.
 
 `pnpm install` also installs two Git hooks (husky, `.husky/`):
 

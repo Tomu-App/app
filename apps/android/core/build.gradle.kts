@@ -34,6 +34,13 @@ testing {
                 implementation(project())
                 implementation(testFixtures(project()))
             }
+            targets.configureEach {
+                testTask.configure {
+                    // The server is not a declared input, so an earlier result would leave a server change untested.
+                    outputs.upToDateWhen { false }
+                    outputs.cacheIf { false }
+                }
+            }
         }
     }
 }
