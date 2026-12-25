@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Tomu" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Tomu" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- What shows before the first frame: the blue board. -->
+        <item name="android:windowBackground">@color/board</item>
+    </style>
 </resources>
