@@ -682,4 +682,53 @@ class SyncSendTest {
         h.engine.removeDoc(D, TombstoneKind.DROPPED)
         assertEquals(listOf(A), h.ws().sentTo())
     }
+
+    @Test
+    fun `ops that are taken back when they cannot be saved are never sent`() = runTest {
+        val memory = MemoryStore()
+        val gate = CompletableDeferred<Unit>()
+        var fail = false
+        val store = object : LocalStore by memory {
+            override suspend fun commit(change: Change) {
+                if (!fail) return memory.commit(change)
+                fail = false
+                gate.await()
+                error("commit failed")
+            }
+        }
+        memory.commit(Change(putDocs = listOf(newDocRecord(A, KA, Origin.LINK, DocKind.LABEL).toStored())))
+        val transport = FakeTransport()
+        val engine = SyncEngine(
+            store = store,
+            snapshot = memory.load(),
+            apiUrl = "http://example.test",
+            transport = transport,
+            scope = backgroundScope,
+            now = { currentTime },
+            onChange = {},
+            onStatus = {},
+        )
+        engine.start()
+        engine.goOnline()
+        transport.last().open()
+        engine.flush()
+        fail = true
+        val failing = async {
+            runCatching { engine.localOps(A, listOf(op("init", "kind" to "label"), meta()), takeBack = true) }
+        }
+        runCurrent()
+        // Another change of the label while the commit is on its way: it stays, and is the only one sent.
+        engine.localOps(A, listOf(link(D)))
+        gate.complete(Unit)
+        assertEquals("commit failed", failing.await().exceptionOrNull()?.message)
+        engine.flush()
+        val sent = transport.last().opIds()
+        assertEquals(1, sent.size)
+        val state = engine.docs.getValue(A).labelState!!
+        assertFalse(state.initialized)
+        assertEquals("" to "", state.name to state.owner)
+        assertEquals(null to null, state.nameStamp to state.ownerStamp)
+        assertEquals(listOf(D), state.links.values.map { it.list })
+        assertEquals(sent.toSet(), state.seen.toSet())
+    }
 }

@@ -334,7 +334,8 @@ class TomuTest {
         store.gate.complete(Unit)
         failing.join()
         assertEquals("commit failed", failure?.message)
-        assertEquals(listOf("A", "B", "C"), t.labels.filter { !it.shared }.map { it.name })
+        assertEquals(listOf("A", "B", "C"), t.labels.map { it.name })
+        assertTrue(t.labels.none { it.shared })
         assertTrue(a in t.info(id)!!.labelIds)
     }
 
@@ -460,9 +461,8 @@ class TomuTest {
         docGate.complete(Unit)
         share.join()
         assertEquals(if (failing) "commit failed" else null, failure?.message)
-        // Private again after a failure, else shared.
-        val labels = t.labels.filter { it.shared != failing }
-        assertEquals(listOf(LabelInfo(a, "Neu", !failing, null)), labels)
+        // Private again after a failure, else shared. Never both.
+        assertEquals(listOf(LabelInfo(a, "Neu", !failing, null)), t.labels)
     }
 
     @Test
@@ -470,6 +470,35 @@ class TomuTest {
 
     @Test
     fun `a failing shareLabel brings back the label with the name it has now`() = renamedWhileShared(true)
+
+    @Test
+    fun `a failed shareLabel leaves only the private label, and it can be shared again`() = tomuTest {
+        val memory = MemoryStore()
+        val store = FailingStore(memory) { it.deleteLabels.isNotEmpty() }
+        val t = startTomu(store)
+        t.setDisplayName("Lisa")
+        val a = t.createLabel("A")
+        val id = t.createList("Liste", listOf(a))
+        var failure: Throwable? = null
+        val failing = launch { failure = runCatching { t.shareLabel(a) }.exceptionOrNull() }
+        runCurrent()
+        // The state timer writes the label doc with the ops applied.
+        advance(STATE_FLUSH_MS)
+        store.gate.complete(Unit)
+        failing.join()
+        assertEquals("commit failed", failure?.message)
+        val only = listOf(LabelInfo(a, "A", false, null))
+        assertEquals(only, t.labels)
+        t.stop()
+
+        val again = startTomu(memory.reopen())
+        assertEquals(only, again.labels)
+        assertEquals(listOf(a), again.info(id)!!.labelIds)
+        assertEquals(emptyList<Out>(), memory.reopen().outbox().filter { it.doc == a })
+        assertEquals(a, parseLink(again.shareLabel(a))!!.docId)
+        assertEquals(listOf(LabelInfo(a, "A", true, null)), again.labels)
+        assertEquals(listOf("Init", "Meta", "Link"), memory.reopen().outbox().filter { it.doc == a }.types())
+    }
 
     @Test
     fun `shareLabel needs a display name`() = tomuTest {

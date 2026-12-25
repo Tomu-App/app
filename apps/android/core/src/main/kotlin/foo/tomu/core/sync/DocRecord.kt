@@ -92,6 +92,28 @@ fun DocRecord.apply(opId: String, op: Op) {
     }
 }
 
+/** What [takeBack] restores; the links of a label are removed one by one. */
+internal fun LabelState.unchanged() = LabelState(initialized, name, nameStamp, owner, ownerStamp)
+
+/**
+ * Removes the label ops `ids` again; `before` is the state without them. What other ops brought stays.
+ * Only for ops without `unlink`.
+ */
+internal fun LabelState.takeBack(before: LabelState, ids: Set<String>) {
+    seen.removeAll(ids)
+    for (id in ids) links.remove(id)
+    // Only the first ops of a label hold an `init`, so no other one can have set this meanwhile.
+    initialized = before.initialized
+    if (nameStamp?.id in ids) {
+        name = before.name
+        nameStamp = before.nameStamp
+    }
+    if (ownerStamp?.id in ids) {
+        owner = before.owner
+        ownerStamp = before.ownerStamp
+    }
+}
+
 fun DocRecord.isDropped(): Boolean = listState?.dropped == true
 
 fun DocRecord.toStored(): StoredDoc = StoredDoc(

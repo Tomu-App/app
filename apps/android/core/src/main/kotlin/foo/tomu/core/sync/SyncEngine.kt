@@ -369,25 +369,28 @@ class SyncEngine(
     /**
      * Applies local ops at once, stores them in the outbox (together with `extra`, in one commit) and sends them.
      * Encrypting comes first (it may throw for an invalid or too large op): nothing changes then.
+     * When the commit fails, the ops stay and are sent all the same: an unsaved op is better than a lost one. With
+     * `takeBack` (label docs, no `unlink`) they are removed again, for a caller that undoes its whole change.
      */
-    suspend fun localOps(docId: String, ops: List<Op>, extra: Change = Change()) {
+    suspend fun localOps(docId: String, ops: List<Op>, extra: Change = Change(), takeBack: Boolean = false) {
         check(!stopped) { "sync engine is stopped" }
         val run = Job()
         localRuns += run
         try {
-            runLocalOps(docId, ops, extra)
+            runLocalOps(docId, ops, extra, takeBack)
         } finally {
             localRuns -= run
             run.complete()
         }
     }
 
-    private suspend fun runLocalOps(docId: String, ops: List<Op>, extra: Change) {
+    private suspend fun runLocalOps(docId: String, ops: List<Op>, extra: Change, takeBack: Boolean) {
         val rec = checkNotNull(records[docId]) { "unknown document $docId" }
         check(!rec.full) { "document $docId is full" }
         val key = checkNotNull(keyFor(rec)) { "document $docId has no usable key" }
         val envs = ops.map { encryptOp(docId, key, it) }
         // Nothing suspends up to the commit, so no other change can interleave.
+        val before = if (takeBack) rec.labelState?.unchanged() else null
         val rows = envs.mapIndexed { i, env ->
             rec.apply(env.id, ops[i])
             clock.observe(ops[i].ts)
@@ -396,11 +399,22 @@ class SyncEngine(
         outbox += rows
         markDirty(docId)
         emitStatus()
+        var saved = false
         try {
             store.commit(Change(addOutbox = rows.map { PendingOp(it.doc, it.env) }) + extra)
+            saved = true
         } finally {
-            // Sending an unsaved op beats losing it; it is only held back until the commit has settled.
-            for (r in rows) r.stored = true
+            if (saved || before == null) {
+                // Sending an unsaved op beats losing it; it is only held back until the commit has settled.
+                for (r in rows) r.stored = true
+            } else {
+                // Not sent yet: `stored` is still false.
+                outbox.removeAll(rows.toSet())
+                rec.labelState?.takeBack(before, rows.mapTo(HashSet()) { it.env.id })
+                // The state may have been written meanwhile, with these ops.
+                markDirty(docId)
+                emitStatus()
+            }
         }
         onChange(setOf(docId))
         pump()
@@ -846,7 +860,8 @@ class SyncEngine(
 
     // ---- persistence ----
 
-    private fun markDirty(id: String) {
+    /** Has [flush] write the record again. */
+    fun markDirty(id: String) {
         pending += id
         scheduleFlush()
     }

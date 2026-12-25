@@ -389,16 +389,19 @@ class Tomu private constructor(
         for (m in members) m.labels = m.labels.filter { it != labelId }
         try {
             // One commit: the label's ops, the removed private label and the lists without it.
+            // Taken back if it fails: ops that go out later would share the label that is private again.
             engine.localOps(
                 labelId,
                 ops,
                 Change(deleteLabels = listOf(labelId), putDocs = members.map { it.toStored() }),
+                takeBack = true,
             )
         } catch (e: Exception) {
             // Only this change is taken back: other labels may have been created meanwhile.
             if (at >= 0) privateLabels = privateLabels.inserted(at, current)
             members.forEachIndexed { i, m ->
                 if (memberAt[i] >= 0 && labelId !in m.labels) m.labels = m.labels.inserted(memberAt[i], labelId)
+                engine.markDirty(m.id)
             }
             publish()
             throw e
