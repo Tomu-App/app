@@ -47,6 +47,7 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -498,6 +499,55 @@ class TomuTest {
         assertEquals(a, parseLink(again.shareLabel(a))!!.docId)
         assertEquals(listOf(LabelInfo(a, "A", true, null)), again.labels)
         assertEquals(listOf("Init", "Meta", "Link"), memory.reopen().outbox().filter { it.doc == a }.types())
+    }
+
+    @Test
+    fun `two shareLabel calls at once share the label once`() = tomuTest {
+        val memory = MemoryStore()
+        val docGate = CompletableDeferred<Unit>()
+        var shares = 0
+        var sharing = false
+        val store = object : LocalStore by memory {
+            override suspend fun commit(change: Change) {
+                // A second commit of the label's ops would fail and take them back, with the `init` of the first.
+                if (change.deleteLabels.isNotEmpty() && ++shares > 1) error("commit failed")
+                // Holds the first call while it stores the label doc, so that the second one overlaps it.
+                if (sharing && change.putDocs.isNotEmpty() && change.deleteLabels.isEmpty()) docGate.await()
+                memory.commit(change)
+            }
+        }
+        val t = startTomu(store)
+        t.setDisplayName("Lisa")
+        val a = t.createLabel("A")
+        sharing = true
+        val results = mutableListOf<Result<String>>()
+        val calls = List(2) { launch { results += runCatching { t.shareLabel(a) } } }
+        runCurrent()
+        docGate.complete(Unit)
+        calls.joinAll()
+        assertEquals(listOf(null, null), results.map { it.exceptionOrNull()?.message })
+        // Not assertEquals: a failure would print the link with its key.
+        assertTrue(results[0].getOrThrow() == results[1].getOrThrow())
+        assertEquals(listOf(LabelInfo(a, "A", true, null)), t.labels)
+        assertEquals(listOf("Init", "Meta"), memory.reopen().outbox().filter { it.doc == a }.types())
+    }
+
+    @Test
+    fun `calls that waited for a failed share both fail, and the label can be shared again`() = tomuTest {
+        val memory = MemoryStore()
+        val store = FailingStore(memory) { it.deleteLabels.isNotEmpty() }
+        val t = startTomu(store)
+        t.setDisplayName("Lisa")
+        val a = t.createLabel("A")
+        val failures = mutableListOf<String?>()
+        val calls = List(2) { launch { failures += runCatching { t.shareLabel(a) }.exceptionOrNull()?.message } }
+        runCurrent()
+        store.gate.complete(Unit)
+        calls.joinAll()
+        assertEquals(listOf("commit failed", "commit failed"), failures)
+        assertEquals(listOf(LabelInfo(a, "A", false, null)), t.labels)
+        assertTrue(parseLink(t.shareLabel(a))!!.docId == a)
+        assertEquals(listOf("Init", "Meta"), memory.reopen().outbox().filter { it.doc == a }.types())
     }
 
     @Test

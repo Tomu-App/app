@@ -114,6 +114,9 @@ class Tomu private constructor(
     private var stopping: Deferred<Unit>? = null
     private val stopped get() = stopping != null
 
+    /** The running share of each label. */
+    private val sharing = HashMap<String, Deferred<String>>()
+
     private var purging: Deferred<Unit>? = null
     private var purgeTimer: Job? = null
 
@@ -364,12 +367,25 @@ class Tomu private constructor(
 
     /** Turns a private label into a label document with the same id (once) and returns its link. */
     suspend fun shareLabel(labelId: String): String = change {
+        // One share at a time: a second one would write another `init`, and taking it back after a failed commit
+        // would also undo what the first one set.
+        val run = sharing[labelId] ?: changeScope.async {
+            try {
+                share(labelId)
+            } finally {
+                sharing.remove(labelId)
+            }
+        }.also { sharing[labelId] = it }
+        run.await()
+    }
+
+    private suspend fun share(labelId: String): String {
         val existing = engine.docs[labelId]
         val private = privateLabels.find { it.id == labelId }
         // Done already: the private label is gone or the label doc has its ops. Otherwise (first call, or a share
         // that was interrupted after the doc was stored) the ops are written now.
         val label = existing?.labelState
-        if (label != null && (private == null || label.initialized)) return@change buildLink(labelId, existing.key)
+        if (label != null && (private == null || label.initialized)) return buildLink(labelId, existing.key)
         requireNotNull(private) { "unknown label $labelId" }
         val owner = settings.displayName
         if (owner.isEmpty()) throw DisplayNameRequiredException()
@@ -406,7 +422,7 @@ class Tomu private constructor(
             publish()
             throw e
         }
-        buildLink(labelId, rec.key)
+        return buildLink(labelId, rec.key)
     }
 
     suspend fun shareList(listId: String): String = change { buildLink(listId, list(listId).key) }
