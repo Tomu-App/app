@@ -20,7 +20,7 @@ interface TomuDao {
         return Snapshot(
             docs = docs().map { it.toStored() },
             outbox = outbox().map { it.toPending() },
-            tombstones = tombstones().associate { it.id to it.kind },
+            tombstones = tombstones().associate { it.id to it.toKind() },
             labels = labels().map { it.toLabel() },
             folders = folders().map { it.toFolder() },
             settings = settings,
@@ -35,7 +35,7 @@ interface TomuDao {
         addOutbox(change.addOutbox.map { it.toEntity() })
         for (ref in change.removeOutbox) removeOutbox(ref.doc, ref.id)
         for (doc in change.clearOutbox) clearOutbox(doc)
-        putTombstones(change.addTombstones.map { (id, kind) -> TombstoneEntity(id, kind) })
+        putTombstones(change.addTombstones.map { (id, kind) -> TombstoneEntity(id, kind.name) })
         for (id in change.deleteTombstones) deleteTombstone(id)
         for (label in change.putLabels) {
             if (renameLabel(label.id, label.name) == 0) appendLabel(label.id, label.name)

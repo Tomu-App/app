@@ -20,11 +20,20 @@ import kotlinx.serialization.json.Json
 
 private val LABEL_IDS = ListSerializer(String.serializer())
 
+// The JSON decoder and valueOf quote the text they cannot read, and so does Room's own enum converter, which is why
+// the enum columns are Strings here. The message is neither passed on nor kept as the cause.
+private fun <T> readStored(what: String, decode: () -> T): T = try {
+    decode()
+} catch (_: IllegalArgumentException) {
+    throw IllegalStateException("stored $what unreadable")
+}
+
 @Entity(tableName = "docs")
 class DocEntity(
     @PrimaryKey val id: String,
     val key: String,
-    val origin: Origin,
+    /** An [Origin] name. */
+    val origin: String,
     val created: Boolean,
     val missing: Boolean,
     val full: Boolean,
@@ -34,37 +43,31 @@ class DocEntity(
     val folder: String?,
     val rank: Long,
     val binUntil: Long?,
-    val kind: DocKind?,
+    /** A [DocKind] name. */
+    val kind: String?,
     val state: String?,
 ) {
     fun toStored() = StoredDoc(
         id = id,
         key = key,
-        origin = origin,
+        origin = readStored("origin (doc $id)") { Origin.valueOf(origin) },
         created = created,
         missing = missing,
         full = full,
         lastSeq = lastSeq,
-        labels = decodeLabels(),
+        labels = readStored("labels (doc $id)") { Json.decodeFromString(LABEL_IDS, labels) },
         folder = folder,
         rank = rank,
         binUntil = binUntil,
-        kind = kind,
+        kind = kind?.let { readStored("kind (doc $id)") { DocKind.valueOf(it) } },
         state = state,
     )
-
-    // The decoder's message quotes the stored text: it is neither passed on nor kept as the cause.
-    private fun decodeLabels(): List<String> = try {
-        Json.decodeFromString(LABEL_IDS, labels)
-    } catch (_: IllegalArgumentException) {
-        throw IllegalStateException("stored labels unreadable (doc $id)")
-    }
 }
 
 fun StoredDoc.toEntity() = DocEntity(
     id = id,
     key = key,
-    origin = origin,
+    origin = origin.name,
     created = created,
     missing = missing,
     full = full,
@@ -73,7 +76,7 @@ fun StoredDoc.toEntity() = DocEntity(
     folder = folder,
     rank = rank,
     binUntil = binUntil,
-    kind = kind,
+    kind = kind?.name,
     state = state,
 )
 
@@ -92,7 +95,13 @@ class OutboxEntity(
 fun PendingOp.toEntity() = OutboxEntity(doc = doc, opId = env.id, nonce = env.n, cipher = env.c)
 
 @Entity(tableName = "tombstones")
-class TombstoneEntity(@PrimaryKey val id: String, val kind: TombstoneKind)
+class TombstoneEntity(
+    @PrimaryKey val id: String,
+    /** A [TombstoneKind] name. */
+    val kind: String,
+) {
+    fun toKind() = readStored("tombstone (id $id)") { TombstoneKind.valueOf(kind) }
+}
 
 @Entity(tableName = "labels")
 class LabelEntity(

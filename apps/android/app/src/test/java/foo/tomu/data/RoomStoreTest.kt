@@ -12,6 +12,7 @@ import foo.tomu.core.store.Change
 import foo.tomu.core.store.LocalStore
 import foo.tomu.core.store.PendingOp
 import foo.tomu.core.store.SettingsPatch
+import foo.tomu.core.store.TombstoneKind
 import foo.tomu.core.sync.apply
 import foo.tomu.core.sync.toStored
 import kotlinx.coroutines.CoroutineStart
@@ -115,13 +116,27 @@ class RoomStoreTest : LocalStoreContract() {
 
     @Test
     fun `unreadable stored data is reported without its content`() = runTest {
-        val s = newStore()
-        s.commit(Change(putDocs = listOf(listDoc("L").toStored())))
-        sql("UPDATE docs SET labels = 'secret text'")
-        val error = runCatching { s.load() }.exceptionOrNull()!!
-        assertTrue(error is IllegalStateException)
-        // The trace includes the causes, so none of them quotes the stored text either.
-        assertFalse("secret" in error.stackTraceToString())
+        val corruptions = mapOf(
+            "labels" to "UPDATE docs SET labels = 'secret text'",
+            "origin" to "UPDATE docs SET origin = 'secret text'",
+            "kind" to "UPDATE docs SET kind = 'secret text'",
+            "tombstone" to "UPDATE tombstones SET kind = 'secret text'",
+        )
+        for ((column, corruption) in corruptions) {
+            val s = newStore()
+            s.commit(
+                Change(
+                    putDocs = listOf(listDoc("L").toStored()),
+                    addTombstones = mapOf("T" to TombstoneKind.DROPPED),
+                ),
+            )
+            sql(corruption)
+            val error = runCatching { s.load() }.exceptionOrNull()!!
+            val trace = error.stackTraceToString()
+            // The trace includes the causes, so none of them quotes the stored text either.
+            assertFalse(column, "secret" in trace)
+            assertTrue(column, error is IllegalStateException && "stored $column" in error.message!!)
+        }
     }
 
     @Test
