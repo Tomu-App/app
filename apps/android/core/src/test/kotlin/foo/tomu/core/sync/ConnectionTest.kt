@@ -273,7 +273,7 @@ class ConnectionTest {
     }
 
     @Test
-    fun `nudge does nothing while a socket is connected`() = runTest {
+    fun `nudge keeps a socket that is open`() = runTest {
         val f = FakeTransport()
         val c = connection(f)
         c.start()
