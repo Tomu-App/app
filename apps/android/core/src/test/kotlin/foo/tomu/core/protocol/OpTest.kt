@@ -95,11 +95,20 @@ class OpTest {
             "raw tab in a string" to drop.replace("}", ",\"x\":\"a\tb\"}"),
             "trailing comma" to drop.replace("}", ",}"),
             "byte order mark" to "\uFEFF$drop",
-            "nesting too deep to read" to drop.replace("}", ""","x":${"[".repeat(100_000)}}"""),
         )
         for ((case, json) in rejected) assertTrue(case, parseOp(json) == null)
         assertTrue("escaped quote before a word", parseOp(drop.replace("}", ""","x":"a\" abc"}""")) != null)
         assertTrue("ts of minus zero", parseOp(drop.replace("$TS", "-0")) != null)
+    }
+
+    // Here the two differ the other way: JSON.parse reads this, the library stops at a depth of 400.
+    @Test
+    fun `refuses nesting deeper than the library reads`() {
+        val drop = """{$HEAD,"t":"drop"}"""
+        fun nested(depth: Int) = drop.replace("}", ""","x":${"[".repeat(depth)}${"]".repeat(depth)}}""")
+        assertTrue("300 deep", parseOp(nested(300)) != null)
+        assertTrue("500 deep", parseOp(nested(500)) == null)
+        assertTrue("100000 deep", parseOp(nested(100_000)) == null)
     }
 
     @Test

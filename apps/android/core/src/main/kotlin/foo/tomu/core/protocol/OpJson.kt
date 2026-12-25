@@ -47,7 +47,8 @@ internal fun parseObject(text: String): JsonObject? {
     } catch (_: Exception) {
         null
     } catch (_: StackOverflowError) {
-        // Nesting far deeper than any real message.
+        // The library refuses JSON nested more than 400 deep, which JSON.parse accepts; no real message comes near
+        // that. This catch is for a library without that limit.
         null
     }
 }
