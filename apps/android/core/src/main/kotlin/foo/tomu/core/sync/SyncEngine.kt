@@ -149,6 +149,9 @@ class SyncEngine(
     private var creating = false
     private val pacer = Pacer(SEND_RATE, SEND_BURST, now)
     private var lastStatus: SyncStatus? = null
+
+    /** Completed by [emitStatus] once nothing is unsent. */
+    private var sentSignal: CompletableDeferred<Unit>? = null
     private var pumpJob: Job? = null
     private var rateJob: Job? = null
     private var createJob: Job? = null
@@ -285,21 +288,35 @@ class SyncEngine(
     val hasUnsent: Boolean
         get() = outbox.isNotEmpty() || records.values.any { it.origin == Origin.OWN && !it.created }
 
+    /** Returns once nothing is unsent. Without a connection that may be never, so the caller sets a limit. */
+    suspend fun awaitSent() {
+        while (hasUnsent) (sentSignal ?: CompletableDeferred<Unit>().also { sentSignal = it }).await()
+    }
+
     // ---- local changes ----
 
-    /** Stores a new or opened doc. Own docs are created on the server first (POST), others are subscribed. */
+    /**
+     * Stores a new or opened doc. Own docs are created on the server first (POST), others are subscribed.
+     * Tombstones that `extra` deletes go from memory too, and come back if the commit fails.
+     */
     suspend fun addDoc(rec: DocRecord, extra: Change = Change()) {
         check(!stopped) { "sync engine is stopped" }
         val before = records[rec.id]
         records[rec.id] = rec
+        // A doc that a link brings back would otherwise still read as removed, and reconcile would skip it.
+        val lifted = extra.deleteTombstones.mapNotNull { id -> graves.remove(id)?.let { id to it } }
         var saved = false
         try {
             store.commit(Change(putDocs = listOf(rec.toStored())) + extra)
             saved = true
         } finally {
             // Not stored: memory must not keep a record the database does not have.
-            if (!saved && records[rec.id] === rec) {
-                if (before != null) records[rec.id] = before else records.remove(rec.id)
+            if (!saved) {
+                if (records[rec.id] === rec) {
+                    if (before != null) records[rec.id] = before else records.remove(rec.id)
+                }
+                // Unless something else has buried the doc meanwhile.
+                for ((id, kind) in lifted) if (id !in graves) graves[id] = kind
             }
         }
         onChange(setOf(rec.id))
@@ -745,6 +762,11 @@ class SyncEngine(
     // ---- status ----
 
     private fun emitStatus() {
+        // Everything that can send or drop the last unsent thing ends up here.
+        if (sentSignal != null && !hasUnsent) {
+            sentSignal?.complete(Unit)
+            sentSignal = null
+        }
         var s = SyncStatus.OFFLINE
         if (phase == Phase.STARTED && ready && conn.isOpen) {
             s = if (catchingUp.isNotEmpty() || hasUnsent) SyncStatus.SYNCING else SyncStatus.SYNCED

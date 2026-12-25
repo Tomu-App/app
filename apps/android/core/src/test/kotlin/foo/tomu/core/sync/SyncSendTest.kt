@@ -18,6 +18,7 @@ import foo.tomu.core.protocol.Op
 import foo.tomu.core.store.Change
 import foo.tomu.core.store.LocalStore
 import foo.tomu.core.store.Origin
+import foo.tomu.core.store.TombstoneKind
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -218,6 +219,33 @@ class SyncSendTest {
         assertFalse(D in h.engine.docs)
         h.engine.addDoc(newDocRecord(D, K, Origin.LINK, null))
         assertTrue(D in h.engine.docs)
+    }
+
+    // The web client removes the tombstone itself before addDoc; here the map is read-only, so addDoc does it.
+    @Test
+    fun `addDoc lifts the tombstones it deletes, and keeps them when the commit fails`() = runTest {
+        val h = startEngine()
+        h.engine.removeDoc(D, TombstoneKind.FORGOTTEN)
+        val back = Change(deleteTombstones = listOf(D))
+        h.store.failNextCommit = true
+        assertFails<IllegalStateException> { h.engine.addDoc(newDocRecord(D, K, Origin.LINK, null), back) }
+        assertEquals(DocStatus.REMOVED, h.engine.docStatus(D))
+        h.engine.addDoc(newDocRecord(D, K, Origin.LINK, null), back)
+        assertEquals(DocStatus.LOADING, h.engine.docStatus(D))
+        assertTrue(h.engine.tombstones.isEmpty())
+        assertTrue(h.store.load().tombstones.isEmpty())
+    }
+
+    @Test
+    fun `awaitSent returns once the last op is acked`() = runTest {
+        val h = startEngine(listOf(listDoc(D, Origin.OWN, K)))
+        h.engine.localOps(D, listOf(title("a")))
+        val sent = async { h.engine.awaitSent() }
+        runCurrent()
+        assertFalse(sent.isCompleted)
+        h.ws().receive(ack(D, h.ws().opIds().single(), 1))
+        runCurrent()
+        assertTrue(sent.isCompleted)
     }
 
     @Test
