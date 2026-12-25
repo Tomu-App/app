@@ -200,7 +200,7 @@ test("nudge keeps a socket that started connecting less than NUDGE_REPLACE_AFTER
   expect(f.sockets.length).toBe(2);
 });
 
-test("nudge does nothing while a socket is connected", () => {
+test("nudge keeps a socket that is open", () => {
   const f = fakeSocket();
   const c = new Connection({ url: U, connect: f.connect }, noop);
   c.start();
