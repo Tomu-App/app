@@ -31,4 +31,16 @@ class PacerTest {
         assertEquals(0L, p.waitMs())
         assertTrue(p.take())
     }
+
+    @Test
+    fun `a clock that steps back costs no tokens and the bucket recovers at once`() {
+        var time = 3_600_000L
+        val p = Pacer(SEND_RATE, SEND_BURST) { time }
+        assertTrue(p.take())
+        time = 0
+        assertEquals(399, List(400) { p.take() }.count { it })
+        assertEquals(25L, p.waitMs())
+        time += 25
+        assertTrue(p.take())
+    }
 }

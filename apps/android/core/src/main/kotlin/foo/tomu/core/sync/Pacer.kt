@@ -15,7 +15,9 @@ class Pacer(private val rate: Int, private val burst: Int, private val now: () -
 
     private fun refill() {
         val t = now()
-        tokens = minOf(burst.toDouble(), tokens + (t - last).toDouble() * rate / 1000)
+        // The wall clock may be corrected backwards: that must not take tokens away.
+        val elapsed = (t - last).coerceAtLeast(0)
+        tokens = minOf(burst.toDouble(), tokens + elapsed.toDouble() * rate / 1000)
         last = t
     }
 
