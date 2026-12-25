@@ -70,7 +70,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Constraints
@@ -600,7 +599,7 @@ private fun TitleAndCount(title: String, count: Int, onRename: (() -> Unit)?) {
                         heading()
                         if (onRename != null) contentDescription = rename
                     },
-                style = TomuTheme.type.title.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
+                style = TomuTheme.type.title.copy(lineBreak = LineBreak.Paragraph),
             )
         }
         val open = @Composable { modifier: Modifier, align: Alignment.Horizontal ->

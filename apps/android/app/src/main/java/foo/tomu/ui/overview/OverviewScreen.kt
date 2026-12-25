@@ -33,6 +33,7 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import foo.tomu.R
 import foo.tomu.core.LabelInfo
@@ -73,9 +75,9 @@ import foo.tomu.ui.components.rowAction
 import foo.tomu.ui.list.ListMenu
 import foo.tomu.ui.list.MenuPage
 import foo.tomu.ui.theme.TomuTheme
-import java.util.Locale
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import java.util.Locale
 
 /** All lists: those without a folder first, then folders by name. */
 @Composable
@@ -285,7 +287,7 @@ private fun ListRow(
     )
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(
+            TitleBesideCount(
                 Modifier
                     .weight(1f)
                     .combinedClickable(
@@ -296,36 +298,64 @@ private fun ListRow(
                     .semantics { if (actions.isNotEmpty()) customActions = actions }
                     .heightIn(min = 78.dp)
                     .padding(start = 18.dp, end = if (grip == null) 18.dp else 0.dp, top = 8.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(list.title, style = TomuTheme.type.rowTitle)
-                    val own = labels.filter { it.id in list.labelIds }
-                    if (own.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            own.forEach { LabelTag(it) }
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(list.title, style = TomuTheme.type.rowTitle)
+                        val own = labels.filter { it.id in list.labelIds }
+                        if (own.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                own.forEach { LabelTag(it) }
+                            }
                         }
                     }
-                }
-                if (view != null) {
-                    val count = openCount(view)
-                    val spoken = stringResource(R.string.list_open_count, count)
-                    Text(
-                        count.toString(),
-                        Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
-                        color = if (count == 0) colors.inkSoft else colors.open,
-                        style = TomuTheme.type.rowCount,
-                    )
-                } else {
-                    Text(stringResource(R.string.list_loading), color = colors.inkSoft, style = TomuTheme.type.body)
-                }
-            }
-            if (grip != null) Grip(stringResource(R.string.list_move, list.title), grip)
+                },
+                count = {
+                    if (view != null) {
+                        val count = openCount(view)
+                        val spoken = stringResource(R.string.list_open_count, count)
+                        Text(
+                            count.toString(),
+                            Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
+                            color = if (count == 0) colors.inkSoft else colors.open,
+                            style = TomuTheme.type.rowCount,
+                        )
+                    } else {
+                        Text(stringResource(R.string.list_loading), color = colors.inkSoft, style = TomuTheme.type.body)
+                    }
+                },
+            )
+            if (grip != null) Grip(stringResource(R.string.list_move, list.title), grip, actions)
         }
         HorizontalDivider(thickness = 1.5.dp, color = colors.perf.copy(alpha = 0.45f))
+    }
+}
+
+/**
+ * The title of a list with its count at the right, centred in the row. Where that would cut a word of the title in
+ * two, as large type does, the count goes below the title instead.
+ */
+@Composable
+private fun TitleBesideCount(modifier: Modifier, title: @Composable () -> Unit, count: @Composable () -> Unit) {
+    Layout(listOf(title, count), modifier) { (titles, counts), constraints ->
+        val side = counts.first().measure(Constraints())
+        val beside = constraints.maxWidth - side.width - 18.dp.roundToPx()
+        // The smallest width of a text is that of its longest word.
+        val fits = titles.first().minIntrinsicWidth(Constraints.Infinity) <= beside
+        val width = if (fits) beside else constraints.maxWidth
+        val name = titles.first().measure(Constraints(minWidth = width, maxWidth = width))
+        val gap = 4.dp.roundToPx()
+        val content = if (fits) maxOf(name.height, side.height) else name.height + gap + side.height
+        val height = maxOf(content, constraints.minHeight)
+        layout(constraints.maxWidth, height) {
+            val top = (height - content) / 2
+            name.placeRelative(0, if (fits) (height - name.height) / 2 else top)
+            side.placeRelative(
+                constraints.maxWidth - side.width,
+                if (fits) (height - side.height) / 2 else top + name.height + gap,
+            )
+        }
     }
 }

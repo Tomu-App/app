@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import foo.tomu.R
@@ -41,8 +42,9 @@ private val Atkinson = FontFamily(
 )
 
 private val Count = TextStyle(fontFamily = Archivo, fontWeight = FontWeight.Black)
-private val Plain = TextStyle(fontFamily = Atkinson, fontWeight = FontWeight.Normal)
-private val Strong = TextStyle(fontFamily = Atkinson, fontWeight = FontWeight.Bold)
+// A word wider than its line, as German has them at large sizes, gets a hyphen where it breaks.
+private val Plain = TextStyle(fontFamily = Atkinson, fontWeight = FontWeight.Normal, hyphens = Hyphens.Auto)
+private val Strong = Plain.copy(fontWeight = FontWeight.Bold)
 
 internal val Type = TomuType(
     count = Count.copy(fontSize = 96.sp, lineHeight = 0.8.em, letterSpacing = (-0.02).em),

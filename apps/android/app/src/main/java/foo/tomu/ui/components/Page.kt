@@ -25,7 +25,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import foo.tomu.R
@@ -70,8 +69,7 @@ fun ColumnScope.SheetBody(scroll: ScrollState, content: @Composable ColumnScope.
 
 @Composable
 fun PageTitle(text: String) {
-    // A long word, as German has them, is hyphenated instead of being cut anywhere.
-    val style = TomuTheme.type.title.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)
+    val style = TomuTheme.type.title.copy(lineBreak = LineBreak.Paragraph)
     Text(text, Modifier.padding(bottom = 12.dp).semantics { heading() }, style = style)
 }
 

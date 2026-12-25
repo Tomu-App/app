@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import foo.tomu.R
@@ -73,12 +74,15 @@ fun Lifted(dragging: Boolean, content: @Composable () -> Unit) {
 
 /**
  * The grip of a row. It is held, not tapped: it stays bare. `modifier` makes it the drag handle; `label` is null
- * where nothing can be moved.
+ * where nothing can be moved. `moves` are those of its row, for a screen reader that lands on the grip.
  */
 @Composable
-fun Grip(label: String?, modifier: Modifier = Modifier) {
+fun Grip(label: String?, modifier: Modifier = Modifier, moves: List<CustomAccessibilityAction> = emptyList()) {
     Box(
-        modifier.size(48.dp).semantics { if (label != null) contentDescription = label },
+        modifier.size(48.dp).semantics {
+            if (label != null) contentDescription = label
+            if (moves.isNotEmpty()) customActions = moves
+        },
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(R.drawable.ic_grip), null, Modifier.size(24.dp), tint = TomuTheme.colors.inkSoft)

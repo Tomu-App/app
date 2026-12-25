@@ -56,11 +56,11 @@ fun ItemRow(
     val colors = TomuTheme.colors
     val edit = stringResource(R.string.item_edit)
     val moveName = stringResource(R.string.item_move, item.text)
-    val actions = listOfNotNull(
-        rowAction(edit, onEdit),
+    val moves = listOfNotNull(
         onMoveUp?.let { rowAction(stringResource(R.string.move_up), it) },
         onMoveDown?.let { rowAction(stringResource(R.string.move_down), it) },
     )
+    val actions = listOf(rowAction(edit, onEdit)) + moves
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -92,7 +92,7 @@ fun ItemRow(
                 )
                 if (fresh) FreshMark()
             }
-            Grip(moveName.takeIf { enabled }, dragHandle)
+            Grip(moveName.takeIf { enabled }, dragHandle, if (enabled) moves else emptyList())
         }
         HorizontalDivider(thickness = 1.5.dp, color = colors.perf.copy(alpha = 0.45f))
     }
