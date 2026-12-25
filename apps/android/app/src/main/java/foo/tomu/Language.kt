@@ -5,7 +5,10 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 
-/** Switches the app to "de" or "en". The choice is kept, and the screen is recreated in the new language. */
+/**
+ * Switches the app to "de" or "en". The choice is kept, and the screen is recreated in the new language.
+ * Needs a live AppCompatActivity: without one, nothing happens on Android 13 and newer.
+ */
 fun setLanguage(tag: String) {
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
 }

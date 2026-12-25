@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.HasUnitTest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -106,6 +107,40 @@ androidComponents {
                 }
             }
         }
+    }
+}
+
+// The groups of the libraries the release build bundles, one per line. LicencesTest finds each in the licence list.
+abstract class WriteLibraryGroups : DefaultTask() {
+    @get:Input
+    abstract val root: Property<ResolvedComponentResult>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val seen = mutableSetOf<ResolvedComponentResult>()
+        val waiting = mutableListOf(root.get())
+        while (waiting.isNotEmpty()) {
+            val next = waiting.removeAt(waiting.lastIndex)
+            if (!seen.add(next)) continue
+            waiting += next.dependencies.filterIsInstance<ResolvedDependencyResult>().map { it.selected }
+        }
+        // Only what comes from a repository: the app's own modules are no libraries of others.
+        val groups = seen.mapNotNull { (it.id as? ModuleComponentIdentifier)?.group }.toSortedSet()
+        output.file("library-groups.txt").get().asFile.writeText(groups.joinToString("\n"))
+    }
+}
+
+val writeLibraryGroups = tasks.register<WriteLibraryGroups>("writeLibraryGroups") {
+    root.set(configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent })
+}
+
+androidComponents {
+    onVariants { variant ->
+        (variant as? HasUnitTest)?.unitTest?.sources?.resources
+            ?.addGeneratedSourceDirectory(writeLibraryGroups, WriteLibraryGroups::output)
     }
 }
 

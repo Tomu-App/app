@@ -1,4 +1,4 @@
-// apps/web/src/lib/app/components/ShareView.svelte, and the frame of the three share screens.
+// apps/web/src/lib/app/components/ShareView.svelte.
 package foo.tomu.ui.share
 
 import android.content.ClipData
@@ -7,24 +7,14 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.PersistableBundle
-import androidx.annotation.StringRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,21 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import foo.tomu.R
-import foo.tomu.ui.Ui
-import foo.tomu.ui.components.BarIcon
-import foo.tomu.ui.components.Board
 import foo.tomu.ui.components.GhostButton
-import foo.tomu.ui.components.LocalOffline
-import foo.tomu.ui.components.OfflineMark
-import foo.tomu.ui.components.Sheet
+import foo.tomu.ui.components.PageTitle
 import foo.tomu.ui.components.SolidButton
 import foo.tomu.ui.theme.TomuTheme
 import kotlinx.coroutines.delay
@@ -72,7 +55,7 @@ fun ShareView(link: String, title: String, explain: String) {
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column {
-            ShareTitle(title)
+            PageTitle(title)
             Explain(explain)
         }
         QrImage(link, Modifier.align(Alignment.CenterHorizontally))
@@ -126,49 +109,7 @@ private fun send(context: Context, link: String, title: String) {
     context.startActivity(Intent.createChooser(intent, null))
 }
 
-/**
- * A screen of the sharing part: the bar with the way back, and below it what scrolls. `pane` names the screen for
- * screen readers.
- */
-@Composable
-internal fun SharePage(
-    pane: String,
-    ui: Ui,
-    @StringRes back: Int = R.string.menu_back,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(Modifier.fillMaxSize().semantics { paneTitle = pane }) {
-        Board(
-            start = { BarIcon(R.drawable.ic_back, stringResource(back)) { ui.nav.back() } },
-            end = { OfflineMark() },
-        )
-        Sheet(LocalOffline.current) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    // Before the scrolling, so that what scrolls ends above the keyboard: the window does not shrink.
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 20.dp),
-                content = content,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun ShareTitle(text: String) {
-    Text(text, Modifier.padding(bottom = 12.dp).semantics { heading() }, style = TomuTheme.type.title)
-}
-
 @Composable
 internal fun Explain(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, style = TomuTheme.type.button.copy(fontWeight = FontWeight.Normal, lineHeight = 1.4.em))
-}
-
-/** Said instead of what cannot be shown. */
-@Composable
-internal fun ShareNote(text: String) {
-    Text(text, Modifier.padding(vertical = 12.dp), style = TomuTheme.type.item)
 }

@@ -26,6 +26,9 @@ import foo.tomu.core.TomuState
 import foo.tomu.core.protocol.MAX_OWNER
 import foo.tomu.core.protocol.jsTrim
 import foo.tomu.ui.Ui
+import foo.tomu.ui.components.Page
+import foo.tomu.ui.components.PageNote
+import foo.tomu.ui.components.PageTitle
 import foo.tomu.ui.components.SolidButton
 import foo.tomu.ui.components.TitleField
 import kotlinx.coroutines.currentCoroutineContext
@@ -80,30 +83,30 @@ fun LabelShareScreen(id: String, state: TomuState, ui: Ui) {
         if (label?.shared == true && step == Step.Ask) share()
     }
 
-    SharePage(label?.name ?: stringResource(R.string.share_label_title), ui) {
+    Page(label?.name ?: stringResource(R.string.share_label_title), ui) {
         val at = step
         when {
-            label == null -> ShareNote(stringResource(R.string.label_missing))
+            label == null -> PageNote(stringResource(R.string.label_missing))
             at is Step.Ready -> ShareView(at.link, label.name, stringResource(R.string.share_explain_label))
             at == Step.NeedName -> {
-                ShareTitle(stringResource(R.string.share_label_title))
+                PageTitle(stringResource(R.string.share_label_title))
                 NameForm(name) {
                     val typed = name.text.toString()
                     if (jsTrim(typed).isNotEmpty()) share { setDisplayName(typed) }
                 }
             }
             at == Step.Failed -> {
-                ShareTitle(label.name)
-                ShareNote(stringResource(R.string.share_label_failed))
+                PageTitle(label.name)
+                PageNote(stringResource(R.string.share_label_failed))
                 SolidButton(stringResource(R.string.start_retry), { share() })
             }
             // A shared label starts by itself.
             at == Step.Ask && !label.shared -> {
-                ShareTitle(label.name)
+                PageTitle(label.name)
                 Explain(stringResource(R.string.share_explain_label), Modifier.padding(bottom = 16.dp))
                 SolidButton(stringResource(R.string.share_label_create), { share() })
             }
-            else -> ShareNote(stringResource(R.string.list_loading))
+            else -> PageNote(stringResource(R.string.list_loading))
         }
     }
 }

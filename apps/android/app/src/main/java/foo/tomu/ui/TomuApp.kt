@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,6 +43,9 @@ import foo.tomu.ui.components.Sheet
 import foo.tomu.ui.components.UndoBar
 import foo.tomu.ui.list.ListScreen
 import foo.tomu.ui.overview.OverviewScreen
+import foo.tomu.ui.settings.BinScreen
+import foo.tomu.ui.settings.LicencesScreen
+import foo.tomu.ui.settings.SettingsScreen
 import foo.tomu.ui.share.LabelShareScreen
 import foo.tomu.ui.share.LabelsScreen
 import foo.tomu.ui.share.ListShareScreen
@@ -136,6 +140,9 @@ fun Shell(ui: Ui, opening: Boolean = false) {
     val failed by ui.failed.collectAsState()
     // Kept here, so that the overview is where it was left.
     val overviewScroll = rememberLazyListState()
+    // The same for the settings, from the wastebin and the licences. Opened from the overview, they start at the top.
+    val settingsScroll = rememberScrollState()
+    if (ui.nav.current == Screen.Overview) LaunchedEffect(Unit) { settingsScroll.scrollTo(0) }
     // What a list screen saves (draft, scroll position) is kept per list while another screen is on top of it.
     val lists = rememberSaveableStateHolder()
     val barShown = waiting != null || binned != null || failed
@@ -161,11 +168,9 @@ fun Shell(ui: Ui, opening: Boolean = false) {
                         Screen.Labels -> LabelsScreen(state, ui)
                         is Screen.LabelShare -> LabelShareScreen(screen.id, state, ui)
                         is Screen.Link -> LinkScreen(screen.docId, opening, state, ui)
-                        // The screens that do not exist yet.
-                        else -> Column(Modifier.fillMaxSize()) {
-                            Board()
-                            Sheet(LocalOffline.current) {}
-                        }
+                        Screen.Settings -> SettingsScreen(state, ui, settingsScroll)
+                        Screen.Bin -> BinScreen(state, ui)
+                        Screen.Licences -> LicencesScreen(ui)
                     }
                 }
                 UndoBar(ui)

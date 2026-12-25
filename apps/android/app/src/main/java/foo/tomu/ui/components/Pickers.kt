@@ -106,8 +106,9 @@ private fun Group(heading: String, content: @Composable () -> Unit) {
     }
 }
 
+/** A row of a choice: its mark, then what it stands for. */
 @Composable
-private fun Choice(modifier: Modifier, mark: @Composable () -> Unit, content: @Composable () -> Unit) {
+internal fun Choice(modifier: Modifier, mark: @Composable () -> Unit, content: @Composable () -> Unit) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 54.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -131,7 +132,7 @@ private fun CheckMark(on: Boolean) {
 }
 
 @Composable
-private fun RadioMark(on: Boolean) {
+internal fun RadioMark(on: Boolean) {
     val ink = TomuTheme.colors.ink
     Box(Modifier.size(31.dp).border(3.dp, ink, CircleShape), contentAlignment = Alignment.Center) {
         if (on) Box(Modifier.size(15.dp).background(ink, CircleShape))

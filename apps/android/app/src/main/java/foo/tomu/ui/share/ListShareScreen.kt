@@ -12,6 +12,8 @@ import foo.tomu.R
 import foo.tomu.core.TomuState
 import foo.tomu.core.sync.DocStatus
 import foo.tomu.ui.Ui
+import foo.tomu.ui.components.Page
+import foo.tomu.ui.components.PageNote
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -37,14 +39,14 @@ fun ListShareScreen(id: String, state: TomuState, ui: Ui) {
         }
     }
 
-    SharePage(view?.title ?: stringResource(R.string.share_title), ui) {
+    Page(view?.title ?: stringResource(R.string.share_title), ui) {
         val shown = link
         when {
             there && shown != null -> ShareView(shown, view.title, stringResource(R.string.share_explain))
-            status == DocStatus.LOADING || there -> ShareNote(stringResource(R.string.list_loading))
-            status == DocStatus.GONE -> ShareNote(stringResource(R.string.list_gone))
-            status == DocStatus.REMOVED -> ShareNote(stringResource(R.string.list_removed))
-            else -> ShareNote(stringResource(R.string.list_missing))
+            status == DocStatus.LOADING || there -> PageNote(stringResource(R.string.list_loading))
+            status == DocStatus.GONE -> PageNote(stringResource(R.string.list_gone))
+            status == DocStatus.REMOVED -> PageNote(stringResource(R.string.list_removed))
+            else -> PageNote(stringResource(R.string.list_missing))
         }
     }
 }
