@@ -760,9 +760,14 @@ class SyncEngine(
         if (creating) return
         creating = true
         scope.launch {
+            // Refused by the server in this run: passed over, so that the docs after them are still created.
+            val refused = HashSet<String>()
+            var failed = false
             try {
                 while (ready && phase == Phase.STARTED) {
-                    val rec = records.values.firstOrNull { it.origin == Origin.OWN && !it.created } ?: break
+                    val rec = records.values.firstOrNull {
+                        it.origin == Origin.OWN && !it.created && it.id !in refused
+                    } ?: break
                     val attempt = gen
                     val status = post(rec.id)
                     if (phase != Phase.STARTED) break
@@ -771,8 +776,11 @@ class SyncEngine(
                         // The request belongs to a connection that is gone: its failure says nothing about this one,
                         // and the open handler of this one found us busy.
                         if (attempt != gen) continue
-                        scheduleCreateRetry()
-                        break
+                        failed = true
+                        // No answer, or the rate limit of this address: the next doc would fare no better.
+                        if (status == null || status == 429) break
+                        refused += rec.id
+                        continue
                     }
                     if (records[rec.id] !== rec) continue
                     rec.created = true
@@ -795,6 +803,8 @@ class SyncEngine(
             } finally {
                 creating = false
             }
+            // Only now: a timer that fires while the run is still busy does nothing.
+            if (failed) scheduleCreateRetry()
         }
     }
 

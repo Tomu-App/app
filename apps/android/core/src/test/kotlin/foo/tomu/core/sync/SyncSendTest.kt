@@ -45,6 +45,7 @@ private val KB = key43("kb")
 private val L = id22("listL")
 private val KL = key43("kl")
 private val URL_D = "http://example.test/api/docs/$D"
+private val URL_D2 = "http://example.test/api/docs/$D2"
 
 private fun init() = op("init", "kind" to "list")
 private fun title(text: String, ts: Long = 2) = op("title", "text" to text, ts = ts)
@@ -731,4 +732,46 @@ class SyncSendTest {
         assertEquals(listOf(D), state.links.values.map { it.list })
         assertEquals(sent.toSet(), state.seen.toSet())
     }
+
+    /** Two own lists the server does not have yet, `D2` first. */
+    private fun twoNewLists() = listOf(newDocRecord(D2, K2, Origin.OWN, DocKind.LIST), own())
+
+    @Test
+    fun `a list the server refuses does not keep later lists from being created`() = runTest {
+        val h = startEngine(twoNewLists() + labelDoc(A, emptyList(), Origin.LINK, KA), autoOpen = false)
+        h.engine.localOps(D, listOf(init()))
+        h.engine.localOps(A, listOf(link(D)))
+        h.transport.heldPost = CompletableDeferred<Int?>(400)
+        h.ws().open()
+        h.engine.flush()
+        runCurrent()
+        assertEquals(listOf(URL_D2, URL_D), h.transport.posts)
+        assertEquals(listOf(D, A), h.ws().sentTo())
+
+        // Only the refused one is asked again, and only after the wait.
+        h.transport.postStatus = 400
+        advanceAnswering(h, CREATE_RETRY_MS - 1)
+        assertEquals(2, h.transport.posts.size)
+        advanceAnswering(h, 1)
+        assertEquals(listOf(URL_D2, URL_D, URL_D2), h.transport.posts)
+    }
+
+    @Test
+    fun `a 429 answer ends the round the next list would fare no better`() = endsTheRound(429)
+
+    @Test
+    fun `a network answer ends the round the next list would fare no better`() = endsTheRound(null)
+
+    private fun endsTheRound(failure: Int?) = runTest {
+        val h = startEngine(twoNewLists(), autoOpen = false)
+        h.transport.postStatus = failure
+        h.ws().open()
+        h.engine.flush()
+        runCurrent()
+        assertEquals(listOf(URL_D2), h.transport.posts)
+        h.transport.postStatus = 201
+        advanceAnswering(h, CREATE_RETRY_MS)
+        assertEquals(listOf(URL_D2, URL_D2, URL_D), h.transport.posts)
+    }
 }
+
