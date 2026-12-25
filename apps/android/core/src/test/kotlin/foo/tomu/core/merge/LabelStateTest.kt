@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private fun run(log: List<Pair<String, LabelOp>>) = LabelState().also { state ->
@@ -27,7 +28,8 @@ class LabelStateTest {
                 // `name` is the vector's own name, so the label name is `name_`.
                 assertEquals(vector.name, vector.getValue("name_").jsonPrimitive.content, state.name)
                 assertEquals(vector.name, vector.getValue("owner").jsonPrimitive.content, state.owner)
-                assertEquals(vector.name, members, state.members())
+                // Not assertEquals: the members hold link keys, which a failure would print.
+                assertTrue(vector.name, members == state.members())
                 for ((list, ids) in live) assertEquals(vector.name, ids, state.liveLinkIds(list))
             }
         }
@@ -44,7 +46,7 @@ class LabelStateTest {
             assertEquals(vector.name, state.nameStamp, restored.nameStamp)
             assertEquals(vector.name, state.owner, restored.owner)
             assertEquals(vector.name, state.ownerStamp, restored.ownerStamp)
-            assertEquals(vector.name, state.members(), restored.members())
+            assertTrue(vector.name, state.members() == restored.members())
             // The stamps alone: the link entries hold keys.
             assertEquals(
                 vector.name,
