@@ -35,6 +35,20 @@ const links = load<LinkVectors>("links.json");
 const listMerges = load<ListMerge[]>("merge-list.json");
 const labelMerges = load<LabelMerge[]>("merge-label.json");
 
+// `test.each` over an empty array runs nothing, so an emptied vector array would otherwise pass.
+test("no vector array is empty", () => {
+  const arrays = {
+    ops,
+    keyBetween: order.keyBetween,
+    spreadKeys: order.spreadKeys,
+    build: links.build,
+    parse: links.parse,
+    listMerges,
+    labelMerges,
+  };
+  for (const [name, vectors] of Object.entries(arrays)) expect(vectors.length, name).toBeGreaterThan(0);
+});
+
 test.each(ops)("op: $name", ({ json, kind }) => {
   const op: unknown = JSON.parse(json);
   const list = listOpSchema.safeParse(op).success;

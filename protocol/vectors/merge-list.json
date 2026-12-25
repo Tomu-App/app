@@ -1026,5 +1026,127 @@
       "22222222-2222-4222-8222-222222222222",
       "33333333-3333-4333-8333-333333333333"
     ]
+  },
+  {
+    "name": "entries without pos and equal add ts: the smaller client id comes first",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "list"
+        }
+      },
+      {
+        "id": "add-1_________________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 5,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "from B"
+        }
+      },
+      {
+        "id": "add-2_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "from A"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "from A",
+          "checked": false
+        },
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "from B",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["22222222-2222-4222-8222-222222222222", "11111111-1111-4111-8111-111111111111"]
+  },
+  {
+    "name": "entries without pos and equal add ts and client: the smaller op id comes first, by code unit",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "list"
+        }
+      },
+      {
+        "id": "a-add_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "from op a"
+        }
+      },
+      {
+        "id": "Z-add_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "from op Z"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "from op Z",
+          "checked": false
+        },
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "from op a",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["22222222-2222-4222-8222-222222222222", "11111111-1111-4111-8111-111111111111"]
   }
 ]
