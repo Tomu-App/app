@@ -51,6 +51,7 @@ import foo.tomu.core.sync.Transport
 import foo.tomu.core.sync.newDocRecord
 import foo.tomu.core.sync.toStored
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -608,13 +609,27 @@ class Tomu private constructor(
     internal fun abandon() = scope.cancel()
 
     /** Runs on the dispatcher and is not a child of the caller, so cancelling the caller does not reach it. */
-    private suspend fun <T> onDispatcher(block: suspend CoroutineScope.() -> T): T = scope.async(block = block).await()
+    private suspend fun <T> onDispatcher(block: suspend CoroutineScope.() -> T): T =
+        scope.async(block = block).awaitOrLog()
 
     /** Like [onDispatcher], for what reads or writes documents: refused once stopped, and [stop] waits for it. */
     private suspend fun <T> change(block: suspend () -> T): T = changeScope.async {
         check(!stopped) { "Tomu is stopped" }
         block()
-    }.await()
+    }.awaitOrLog()
+
+    /** Like [Deferred.await], but the failure of a call is not lost with a cancelled caller: then it is logged. */
+    private suspend fun <T> Deferred<T>.awaitOrLog(): T = try {
+        await()
+    } catch (e: CancellationException) {
+        invokeOnCompletion { failure ->
+            if (failure != null && failure !is CancellationException) {
+                // Only the kind: the message of the exception may quote content.
+                log.warning("a call failed after its caller was cancelled: ${failure.javaClass.simpleName}")
+            }
+        }
+        throw e
+    }
 
     private fun list(id: String): DocRecord =
         requireNotNull(engine.docs[id]?.takeIf { it.kind == DocKind.LIST }) { "unknown list $id" }

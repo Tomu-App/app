@@ -1566,6 +1566,42 @@ class TomuTest {
     }
 
     @Test
+    fun `a change that fails after its caller was cancelled is logged without content`() = tomuTest {
+        val memory = MemoryStore()
+        val gate = CompletableDeferred<Unit>()
+        var failing = false
+        val store = object : LocalStore by memory {
+            override suspend fun commit(change: Change) {
+                if (!failing) return memory.commit(change)
+                gate.await()
+                error("could not save Milch")
+            }
+        }
+        val t = startTomu(store)
+        val id = t.createList("Geheim")
+        failing = true
+        val warnings = warningsOf {
+            val caller = launch { t.addItem(id, "Milch") }
+            runCurrent()
+            caller.cancel()
+            runCurrent()
+            gate.complete(Unit)
+            runCurrent()
+        }
+        assertEquals(listOf("a call failed after its caller was cancelled: IllegalStateException"), warnings)
+    }
+
+    @Test
+    fun `a change that fails for a waiting caller is not logged`() = tomuTest {
+        val store = MemoryStore()
+        val t = startTomu(store)
+        val id = t.createList("A")
+        store.failNextCommit = true
+        val warnings = warningsOf { assertFails<IllegalStateException> { t.addItem(id, "Milch") } }
+        assertEquals(emptyList<String>(), warnings)
+    }
+
+    @Test
     fun `a start that cannot load closes the store`() = tomuTest {
         var closed = false
         val store = object : LocalStore by MemoryStore() {
