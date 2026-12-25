@@ -552,3 +552,54 @@ test.each([429, "network"] as const)(
     await engine.stop();
   },
 );
+
+/** A new own list `D` with its `init` waiting, the `POST` not answered yet. */
+const postInFlight = async () => {
+  const f = fakeFetch();
+  const answer = f.hold();
+  const h = await startEngine({ fetch: f.fetch });
+  await h.engine.addDoc(newDocRecord(D, K, "own", "list"));
+  await h.engine.localOps(D, [init()]);
+  await settle(h.engine);
+  expect(f.calls).toEqual([URL_D]);
+  return { ...h, f, answer };
+};
+
+test("stop does not wait for a POST, and its late answer changes nothing", async () => {
+  const { engine, store, ws, f, answer } = await postInFlight();
+  await engine.stop();
+  answer(201);
+  await settle(engine);
+  expect(engine.docs.get(D)!.created).toBe(false);
+  expect((await store.load()).docs[0]!.created).toBe(false);
+  expect(f.calls).toEqual([URL_D]);
+  expect(noPing(ws())).toEqual([]);
+});
+
+test("a doc added during a POST is created after it, not beside it", async () => {
+  const { engine, ws, f, answer } = await postInFlight();
+  await engine.addDoc(newDocRecord(D2, K2, "own", "list"));
+  await engine.localOps(D2, [init()]);
+  await settle(engine);
+  expect(f.calls).toEqual([URL_D]);
+  answer(201);
+  await settle(engine);
+  expect(f.calls).toEqual([URL_D, `POST http://example.test/api/docs/${D2}`]);
+  expect(subs(ws()).map((m) => m.docs)).toEqual([[{ doc: D, since: 0 }], [{ doc: D2, since: 0 }]]);
+  expect(opMsgs(ws()).map((m) => m.doc)).toEqual([D, D2]);
+});
+
+test("a doc removed during its POST stays removed when the answer arrives", async () => {
+  const { engine, store, ws, f, answer } = await postInFlight();
+  await engine.addDoc(newDocRecord(D2, K2, "own", "list"));
+  await engine.removeDoc(D, { tombstone: "dropped" });
+  answer(201);
+  await settle(engine);
+  const snapshot = await store.load();
+  expect(engine.docs.has(D)).toBe(false);
+  expect(snapshot.docs.map((d) => d.id)).toEqual([D2]);
+  expect(engine.docStatus(D)).toBe("gone");
+  expect(snapshot.outbox).toEqual([]);
+  expect(f.calls).toEqual([URL_D, `POST http://example.test/api/docs/${D2}`]);
+  expect(subs(ws()).map((m) => m.docs)).toEqual([[{ doc: D2, since: 0 }]]);
+});
