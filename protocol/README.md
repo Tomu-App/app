@@ -2,6 +2,79 @@
 
 Files here are shared by every Tomu client. The reference implementation is `packages/shared` (`@tomu/shared`), the web app and the server use it.
 
+## Backup file
+
+One encrypted file holds everything a device needs to get its lists back. `packages/shared/src/backup.ts` is the reference. The file name is `tomu-backup-YYYY-MM-DD.tomu`, with the local date.
+
+### Envelope
+
+The file is a JSON object:
+
+```json
+{
+  "format": "tomu-backup",
+  "version": 1,
+  "kdf": { "name": "PBKDF2-HMAC-SHA256", "iterations": 600000, "salt": "S" },
+  "nonce": "N",
+  "content": "C"
+}
+```
+
+`S` is 16 random bytes, `N` is 12 random bytes, `C` is the AES-256-GCM ciphertext followed by the 128 bit tag, all base64url without padding. Writers use 600,000 iterations.
+
+- **Password:** normalised to NFC, then UTF-8, never trimmed. When saving it needs at least 8 UTF-16 code units after NFC. An empty password is a wrong password.
+- **Key:** PBKDF2-HMAC-SHA256 of the password bytes with the salt and the iteration count, 32 bytes.
+- **AAD:** exactly the UTF-8 of `tomu-backup:1:PBKDF2-HMAC-SHA256:<iterations>:<S>:<N>`, with `S` and `N` as written in the file and `<iterations>` as a plain integer.
+- **Plaintext:** the payload as UTF-8 JSON.
+
+A reader checks in this order and reports the first failure:
+
+| Check                                                                                          | Result           |
+| ---------------------------------------------------------------------------------------------- | ---------------- |
+| The file is at most 64 MiB (67,108,864 bytes). Writers refuse to write a larger one            | `too_large`      |
+| It is a JSON object with `format` `"tomu-backup"`                                              | `not_backup`     |
+| `version` is not an integer above 1                                                            | `newer_version`  |
+| `version` is 1, the KDF name is known, the iterations are an integer from 600,000 to 5,000,000 | `damaged`        |
+| `salt` and `nonce` decode to 16 and 12 bytes, `content` is base64url                           | `damaged`        |
+| The password is not empty and the content decrypts                                             | `wrong_password` |
+| The plaintext is valid UTF-8 JSON and a valid payload                                          | `damaged`        |
+
+Everything up to the password is checked before any key is derived.
+
+### Payload
+
+```
+{ docs, outbox, tombstones, labels, folders, settings }
+```
+
+| Field        | Content                                                           |
+| ------------ | ----------------------------------------------------------------- |
+| `docs`       | `{ id, key, origin, created, kind, state, labels, folder, rank }` |
+| `outbox`     | Unsent ops in send order: `{ doc, env: { id, n, c } }`            |
+| `tombstones` | `{ id, kind }`, `kind` is `"dropped"` or `"forgotten"`            |
+| `labels`     | Private labels: `{ id, name, key }`                               |
+| `folders`    | `{ id, name }`                                                    |
+| `settings`   | `{ displayName, largeView, binDays }`, `binDays` is 0, 7 or 30    |
+
+In a document, `origin` is `"own"`, `"link"` or `"label"`, `created` says whether the server knows it, `labels` holds private label ids, `folder` is a folder id or `null`, and `rank` is an integer (smaller is higher up).
+`kind` is `"list"`, `"label"` or `null` (not loaded yet, then `state` is `null` too).
+
+A stamp is `{ ts, c, id }`: a non-negative integer, the client id and the op id.
+
+- List state: `{ initialized, title, titleStamp, dropped, items }`. `items` maps an item id to `{ text, textStamp, checked, checkedStamp, created, pos, posStamp, deleted }`.
+- Label state: `{ initialized, name, nameStamp, owner, ownerStamp, links, removed }`. `links` maps a link op id to `{ list, key, stamp }`, `removed` is an array of link op ids.
+
+Stamps, `created` of an item and `pos` may be `null`, but every field is always written. A state holds no applied op ids (`seen`). The file also holds no client id, no `lastSeq`, no wastebin deadlines and no `missing` or `full` flags.
+
+### Reader rules for the payload
+
+- Unknown fields are ignored.
+- Document and label ids and op ids (`env.id`, keys of `links`, `removed`) are 22 characters base64url, keys 43. Item ids are UUIDs as in ops. Folder ids are not empty.
+- A missing field, a wrong type, an unknown `origin`, `kind`, tombstone kind or `binDays`, or a key `__proto__` in `items` or `links` rejects the whole file.
+- A duplicate id rejects the whole file: two documents, tombstones, labels or folders with the same id, or two outbox entries with the same `doc` and `env.id`. `removed` and the `labels` of a document are sets, a repeated value there does no harm.
+- A folder or private label id that points nowhere is dropped.
+- Texts may be empty. The length limits of ops do not apply.
+
 ## Test vectors
 
 Every file in `vectors/` is normative: a client must give exactly the listed results. Each client's tests read these files. Never regenerate or change existing vectors. Add new ones.
@@ -86,3 +159,11 @@ Applying the ops in every one of the `orders` must give `view` and `itemOrder`. 
 ### Entry text
 
 `vectors/clean-text.json` is an array of `{ input, output }`. Cleaning the typed text `input` of one entry (`cleanMultiline` in `apps/web/src/lib/tomu/items.ts`) must give `output`.
+
+### Backup files
+
+`vectors/backup.json` is an array of `{ name, password, file }` with either `payload` or `error`. `file` is the whole text of a backup file. Opening it with `password` must give `payload`, or fail with `error`: `"not_backup"`, `"newer_version"`, `"wrong_password"` or `"damaged"`. The decomposed password is written with an escape (`\u0308`), so no editor normalises it away. `too_large` has no vector.
+
+### Restoring a backup
+
+`vectors/backup-restore.json` is an array of `{ name, now, device, backup, expected }`. `device` holds what a device has stored (`docs`, `outbox`, `tombstones`, `labels`, `folders`, `settings`), `backup` is a payload and `now` is the time of the restore in ms. Restoring must give `expected`: the device's `docs`, `outbox`, `tombstones`, `labels`, `folders` and `settings` afterwards, `unassigned` (lists that lost a label), `added` (how many lists are new) and `clockLast` (the clock).
