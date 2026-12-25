@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -110,6 +112,69 @@ class SettingsTest {
     private fun binnedList(title: String = "Shopping") = runBlocking {
         tomu.setBinDays(7)
         tomu.createList(title).also { tomu.binList(it) }
+    }
+
+    private fun search(text: String) {
+        rule.onNodeWithContentDescription(string(R.string.settings_search)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(string(R.string.settings_search)).performTextReplacement(text)
+        rule.waitForIdle()
+    }
+
+    private fun heading(id: Int) = rule.onNode(hasText(string(id)) and isHeading())
+
+    @Test
+    fun `search replaces the title and filters the sections`() {
+        show()
+
+        search("LANGU")
+
+        heading(R.string.settings_title).assertDoesNotExist()
+        rule.onNodeWithContentDescription(string(R.string.settings_search)).assertIsFocused()
+        heading(R.string.settings_language_heading).assertExists()
+        heading(R.string.settings_name_heading).assertDoesNotExist()
+        heading(R.string.settings_about_heading).assertDoesNotExist()
+    }
+
+    @Test
+    fun `search finds texts and names inside a section`() {
+        runBlocking { tomu.createFolder("Trips") }
+        show()
+
+        search("bigger")
+        heading(R.string.settings_large_heading).assertExists()
+        heading(R.string.folder_heading).assertDoesNotExist()
+
+        rule.onNodeWithContentDescription(string(R.string.settings_search)).performTextReplacement("trip")
+        rule.waitForIdle()
+        heading(R.string.folder_heading).assertExists()
+        heading(R.string.settings_large_heading).assertDoesNotExist()
+    }
+
+    @Test
+    fun `search says when nothing matches`() {
+        show()
+
+        search("zzz")
+
+        rule.onNodeWithText(string(R.string.settings_search_none)).assertExists()
+    }
+
+    @Test
+    fun `closing the search or going back shows everything again`() {
+        show()
+        for (close in listOf<() -> Unit>(
+            { rule.onNodeWithContentDescription(string(R.string.settings_search_close)).performClick() },
+            { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } },
+        )) {
+            search("zzz")
+            close()
+            rule.waitForIdle()
+
+            assertEquals(Screen.Settings, harness.ui.nav.current)
+            heading(R.string.settings_title).assertExists()
+            heading(R.string.settings_name_heading).assertExists()
+        }
     }
 
     @Test

@@ -81,6 +81,9 @@
     <string name="link_not_found_hint">Frag, ob dir jemand den Link noch einmal schickt.</string>
     <string name="list_waiting_offline">Du bist offline. Die Liste erscheint, sobald du wieder Internet hast.</string>
     <string name="settings_title">Einstellungen</string>
+    <string name="settings_search">Einstellungen durchsuchen</string>
+    <string name="settings_search_close">Suche schließen</string>
+    <string name="settings_search_none">Keine Einstellung passt.</string>
     <string name="settings_name_heading">Dein Name</string>
     <string name="settings_name_hint">Andere sehen ihn bei Labels, die du teilst.</string>
     <string name="settings_name_field">Anzeigename</string>

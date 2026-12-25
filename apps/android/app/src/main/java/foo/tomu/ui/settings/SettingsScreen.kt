@@ -1,8 +1,14 @@
 // apps/web/src/routes/settings/+page.svelte, without the backup.
 package foo.tomu.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,16 +34,21 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -66,6 +77,7 @@ import foo.tomu.model.legalLinks
 import foo.tomu.setLanguage
 import foo.tomu.ui.Screen
 import foo.tomu.ui.Ui
+import foo.tomu.ui.components.BarIcon
 import foo.tomu.ui.components.Choice
 import foo.tomu.ui.components.ConfirmDialog
 import foo.tomu.ui.components.DashedRule
@@ -75,9 +87,11 @@ import foo.tomu.ui.components.GhostButton
 import foo.tomu.ui.components.Hint
 import foo.tomu.ui.components.LabelTag
 import foo.tomu.ui.components.Page
+import foo.tomu.ui.components.PageNote
 import foo.tomu.ui.components.PageTitle
 import foo.tomu.ui.components.RadioMark
 import foo.tomu.ui.components.SolidButton
+import foo.tomu.ui.components.SquareButton
 import foo.tomu.ui.components.TitleField
 import foo.tomu.ui.components.TomuDialog
 import foo.tomu.ui.theme.TomuTheme
@@ -92,15 +106,62 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
     var removing by retain { mutableStateOf<Target?>(null) }
     val title = stringResource(R.string.settings_title)
 
+    var searching by retain { mutableStateOf(false) }
+    val search = retain { TextFieldState() }
+    fun closeSearch() {
+        searching = false
+        search.clearText()
+    }
+    // Back closes the search first. Not on the screen that slides out, which would take the press of the next one.
+    BackHandler(enabled = searching && ui.nav.current == Screen.Settings, onBack = ::closeSearch)
+
+    val query = jsTrim(search.text.toString())
+    var found = false
+
+    /** A section stays when the search is in its heading, one of its texts or one of the names in it. */
+    @Composable
+    fun Filtered(
+        @StringRes heading: Int,
+        vararg texts: Int,
+        names: List<String> = emptyList(),
+        content: @Composable () -> Unit,
+    ) {
+        val words = texts.map { stringResource(it) } + stringResource(heading) + names
+        if (query.isNotEmpty() && words.none { it.contains(query, ignoreCase = true) }) return
+        found = true
+        Section(heading, content)
+    }
+
     Page(title, ui, back = R.string.back_to_lists, scroll = scroll) {
-        PageTitle(title)
-        Section(R.string.settings_name_heading) { Name(state, ui) }
-        Section(R.string.settings_large_heading) { LargeView(state.largeView, ui) }
-        Section(R.string.settings_delete_buttons_heading) {
+        AnimatedContent(
+            searching,
+            transitionSpec = {
+                (fadeIn() + expandHorizontally(expandFrom = Alignment.End)) togetherWith fadeOut()
+            },
+            label = "search",
+        ) { open ->
+            if (open) {
+                SearchField(search, ::closeSearch)
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.weight(1f).padding(end = 12.dp)) { PageTitle(title) }
+                    SquareButton(R.drawable.ic_search, stringResource(R.string.settings_search), { searching = true })
+                }
+            }
+        }
+        Filtered(R.string.settings_name_heading, R.string.settings_name_hint, R.string.settings_name_field) {
+            Name(state, ui)
+        }
+        Filtered(R.string.settings_large_heading, R.string.settings_large_label) { LargeView(state.largeView, ui) }
+        Filtered(R.string.settings_delete_buttons_heading, R.string.settings_delete_buttons_label) {
             DeleteText(state.deleteText, ui)
         }
-        Section(R.string.settings_bin_heading) { Wastebin(state, ui) }
-        Section(R.string.labels_heading) {
+        Filtered(R.string.settings_bin_heading, R.string.settings_bin_hint) { Wastebin(state, ui) }
+        Filtered(
+            R.string.labels_heading,
+            R.string.settings_label_new_field,
+            names = state.labels.map { labelText(it) },
+        ) {
             if (state.labels.isEmpty()) Hint(stringResource(R.string.labels_none))
             for (label in state.labels) {
                 val target = Target(isLabel = true, label.id)
@@ -113,7 +174,11 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
             }
             NewName(R.string.settings_label_new_field, ui) { createLabel(it) }
         }
-        Section(R.string.folder_heading) {
+        Filtered(
+            R.string.folder_heading,
+            R.string.settings_folder_new_field,
+            names = state.folders.map { it.name },
+        ) {
             if (state.folders.isEmpty()) Hint(stringResource(R.string.settings_folders_none))
             for (folder in state.folders) {
                 val target = Target(isLabel = false, folder.id)
@@ -123,8 +188,15 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
             }
             NewName(R.string.settings_folder_new_field, ui) { createFolder(it) }
         }
-        Section(R.string.settings_language_heading) { Language() }
-        Section(R.string.settings_about_heading) { About(ui) }
+        Filtered(R.string.settings_language_heading, names = listOf("Deutsch", "English")) { Language() }
+        Filtered(
+            R.string.settings_about_heading,
+            R.string.settings_about_text,
+            R.string.settings_imprint,
+            R.string.settings_privacy,
+            R.string.settings_licences,
+        ) { About(ui) }
+        if (!found) PageNote(stringResource(R.string.settings_search_none))
     }
 
     renaming?.let { target ->
@@ -157,6 +229,23 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
             )
         }
     }
+}
+
+/** In place of the title while searching. */
+@Composable
+private fun SearchField(state: TextFieldState, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalFocusManager.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val name = stringResource(R.string.settings_search)
+    TitleField(
+        state,
+        { keyboard.clearFocus() },
+        Modifier.focusRequester(focus).semantics { contentDescription = name },
+        label = name,
+        showLabel = false,
+        trailing = { BarIcon(R.drawable.ic_close, stringResource(R.string.settings_search_close), onClose) },
+    )
 }
 
 /** The name of the label or folder; null when it is gone. */
