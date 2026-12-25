@@ -42,7 +42,8 @@ dependencies {
     // api: the public client API has StateFlow and suspend functions, so :app needs coroutines.
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.okhttp)
+    // api: OkHttpTransport takes an OkHttpClient in its public constructor.
+    api(libs.okhttp)
 
     testFixturesApi(libs.junit)
     testFixturesApi(libs.kotlinx.coroutines.test)
