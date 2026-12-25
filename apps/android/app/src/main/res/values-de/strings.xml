@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Tomu</string>
+    <string name="start_failed">Tomu konnte die Daten auf diesem Gerät nicht öffnen. Es wurde nichts gelöscht.</string>
+</resources>
