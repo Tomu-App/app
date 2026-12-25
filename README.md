@@ -6,7 +6,7 @@ Specification: `../docs/spec.md` (repo `Tomu-App/docs`).
 
 ## Install
 
-pnpm workspace (`apps/*`, `packages/*`), Node version in `.node-version`, Bun version in `.bun-version`.
+pnpm workspace (`apps/*`, `packages/*`), Node version in `.node-version`, Bun version in `.bun-version`. `apps/android` is a Gradle project outside the workspace; the commands below do not cover it.
 
 ```sh
 pnpm install
@@ -20,14 +20,10 @@ pnpm changeset   # describe a user-facing change, see CONTRIBUTING.md
 
 - `packages/shared` (`@tomu/shared`): protocol core used by server and client. IDs and share links (`https://app.tomu.foo/share/<docId>#<key>`), Zod schemas for ops, envelopes and sync messages, AES-256-GCM encryption of ops (WebCrypto), the logical clock, and the CRDT reducers for list documents (LWW fields, tombstones) and shared label documents (add-wins set).
 - `apps/server` (`@tomu/server`): sync server on Bun. Hono for REST, `Bun.serve` for the multiplexed WebSocket `/api/ws`, SQLite (WAL) via Drizzle. It stores and numbers encrypted ops and never sees plaintext.
+- `apps/android`: Kotlin app, so far only the project scaffold. See [`apps/android/README.md`](apps/android/README.md).
+- `apps/ios`: planned, only a [README](apps/ios/README.md).
 
-`packages/shared/test/vectors/aes-gcm.ts` holds fixed encryption test vectors for other implementations (the planned Kotlin app). Each vector has the key, nonce, op id, the exact `plaintext` bytes (UTF-8 JSON), the parsed `op` and the resulting `envelope`. Normative for interop:
-
-- Encrypting `plaintext` with `nonce` and AAD `docId + ":" + opId` must give exactly `envelope.c`.
-- Decrypting `envelope` must give `plaintext`, which must parse to `op` and pass the op schema.
-- JSON key order and formatting are not part of the protocol; implementations only need to produce valid JSON and read any key order.
-
-Never regenerate the file; add new vectors instead.
+`protocol/vectors/aes-gcm.json` holds fixed encryption test vectors that every client's tests read. Format and rules: [`protocol/README.md`](protocol/README.md).
 
 ## Usage
 
@@ -60,11 +56,13 @@ pnpm --filter @tomu/web dev    # http://localhost:5173, needs the server on port
 pnpm --filter @tomu/web test
 ```
 
+On a push to `main`, CI deploys the web app (once `DEPLOY_ENABLED` is `true`) only if something that ends up in it changed since the last successful deploy.
+
 `PUBLIC_API_URL` (default `http://localhost:3000`) is the server origin; it is also allowed in the CSP `connect-src`. For local settings copy `apps/web/.env.example` to `apps/web/.env`; that file is local only and not committed.
 
 #### Routes and features
 
-- `/` overview of all lists; `/list/[id]` one list; `/list/[id]/share` and `/labels/[id]/share` share a list or a label (link plus QR code); `/share/[id]` opens a received link; `/settings` language, large view and install.
+- `/` overview of all lists; `/list/[id]` one list; `/list/[id]/share` and `/labels/[id]/share` share a list or a label (link plus QR code); `/share/[id]` opens a received link; `/settings` language, large view and install; `/datenschutz` and `/privacy` the privacy policy of the app and the server (German and English, prerendered). Its text is `apps/web/src/lib/content/datenschutz.md` and `privacy.en.md`; `{{name}}` placeholders are filled from `legal.json` next to them at build time. Change both languages together, with the date.
 - Languages: German and English via Paraglide (`apps/web/messages`). The choice is stored in `localStorage`; without one the browser language is used. There is no URL prefix, so share links stay language neutral.
 - Large view: a setting that raises the root font size to 24px.
 - PWA: the app can be installed and starts offline from the cached shell. Changes made offline sync when the connection returns.
@@ -76,7 +74,7 @@ Tests run with Vitest and `fake-indexeddb`. On a low-memory Windows machine the 
 
 - Still 0.x. The protocol in `packages/shared` can still change; the test vectors are the fixed point for other implementations.
 - The web app needs the sync server; neither works alone. The server runs only on Bun.
-- Only a web client exists. The Kotlin app is planned, not built.
+- Only the web client is usable. The Android app has no features yet, and the iOS app is not started.
 
 ## Contributing
 

@@ -2,6 +2,9 @@ name: CI
 
 on:
   push:
+    branches: ["**"]
+    # android-v* tags version the Android app alone. Nothing here is built from them.
+    tags-ignore: ["android-v*"]
   pull_request:
 
 permissions:
@@ -28,9 +31,12 @@ jobs:
           PUBLIC_API_URL: http://localhost:3000
 
   web:
-    needs: ci
-    # Same switch as the image: the app is useless without its API.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    needs: [ci, changes]
+    # Same switch as the image: the app is useless without its API. Skipped when the push changed nothing
+    # that ends up in the web app.
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' &&
+      needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     # CLOUDFLARE_API_TOKEN is an environment secret of "production" (restricted to branch main).
     environment: production
@@ -88,33 +94,29 @@ jobs:
           commit-message: "chore: release"
           pr-title: "chore: release"
 
-  # Tells the image job whether this push to main touched anything that ends up in the server image.
+  # Tells the web and image jobs whether this push to main has anything new for what they ship.
   changes:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read
     outputs:
       server: ${{ steps.diff.outputs.server }}
+      web: ${{ steps.diff.outputs.web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - id: deployed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/last-web-deploy.sh
       - id: diff
         env:
           BEFORE: ${{ github.event.before }}
-        run: |
-          # No usable "before" (first push, force push): build to be safe.
-          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo "server=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Server and shared code, the lockfile, the toolchain and this workflow; not tests or docs.
-          if git diff --name-only "$BEFORE" "$GITHUB_SHA" \
-            | grep -vE '^apps/server/(test|deploy)/|\.md$' \
-            | grep -qE '^(apps/server/|packages/shared/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.bun-version$|\.github/workflows/ci\.yml$)'; then
-            echo "server=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "server=false" >> "$GITHUB_OUTPUT"
-          fi
+          DEPLOYED: ${{ steps.deployed.outputs.sha }}
+        run: bash scripts/ci/changed.sh
 
   image:
     needs: [ci, changes, release]
@@ -148,22 +150,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # "latest" follows main only, so tagging an older commit never moves it back. A release that did not
-      # change the image leaves it alone too.
-      # A version tag v1.2.3, pushed or created by the "release" job, publishes ghcr.io/tomu-app/server:1.2.3.
       - id: tags
         env:
           RELEASED: ${{ needs.release.outputs.version }}
           SERVER_CHANGED: ${{ needs.changes.outputs.server }}
-        run: |
-          {
-            echo "list<<EOF"
-            if [[ "$GITHUB_REF" == refs/heads/main && "$SERVER_CHANGED" == true ]]; then echo "ghcr.io/tomu-app/server:latest"; fi
-            echo "ghcr.io/tomu-app/server:sha-$GITHUB_SHA"
-            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "ghcr.io/tomu-app/server:${GITHUB_REF_NAME#v}"; fi
-            if [[ -n "$RELEASED" ]]; then echo "ghcr.io/tomu-app/server:$RELEASED"; fi
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+        run: bash scripts/ci/image-tags.sh
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: apps/server

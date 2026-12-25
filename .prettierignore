@@ -14,5 +14,8 @@ apps/server/drizzle/
 apps/web/static/
 
 # Local tooling
+.gradle/
+.kotlin/
+.idea/
 .superpowers/
 .impeccable/

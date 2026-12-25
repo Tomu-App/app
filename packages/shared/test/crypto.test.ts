@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeAll, expect, test } from "vitest";
 import { decryptOp, encryptOp, EnvelopeTooLargeError, importDocKey } from "../src/crypto.ts";
 import { fromBase64Url, toBase64Url } from "../src/encoding.ts";
@@ -5,7 +6,21 @@ import { newDocId, newDocKey, newOpId } from "../src/ids.ts";
 import { envelopeSize, type Envelope } from "../src/schemas/envelope.ts";
 import { MAX_ITEM_TEXT, type Op } from "../src/schemas/ops.ts";
 import { addOp } from "./fixtures.ts";
-import { vectors } from "./vectors/aes-gcm.ts";
+
+type Vector = {
+  docId: string;
+  key: string;
+  opId: string;
+  nonce: string;
+  op: Op;
+  plaintext: string;
+  envelope: Envelope;
+};
+
+// Shared with the other implementations, see protocol/README.md.
+const vectors: Vector[] = JSON.parse(
+  readFileSync(new URL("../../../protocol/vectors/aes-gcm.json", import.meta.url), "utf8"),
+);
 
 const docId = newDocId();
 let k: CryptoKey;
