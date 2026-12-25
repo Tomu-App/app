@@ -26,8 +26,8 @@ sourceSets {
     }
 }
 
-// This module is compiled against the JDK, which has more than Android 7. Android lint does not check the API level
-// of a JVM module, so the compiled classes are checked against the signatures of API 24 instead.
+// This module is compiled against the JDK, which has more than Android 10. Android lint does not check the API level
+// of a JVM module, so the compiled classes are checked against the signatures of API 29 instead.
 animalsniffer {
     // Only what ships: the tests run on this computer's JDK.
     sourceSets = listOf(project.sourceSets.main.get())
@@ -36,7 +36,7 @@ animalsniffer {
 // `./gradlew lint`, as CI runs it, includes the check.
 tasks.register("lint") {
     group = "verification"
-    description = "Checks that no API above Android 7 is used."
+    description = "Checks that no API above Android 10 is used."
     dependsOn("animalsnifferMain")
 }
 
@@ -73,5 +73,5 @@ dependencies {
 
     testImplementation(libs.junit)
 
-    signature(variantOf(libs.android.api24.signature) { artifactType("signature") })
+    signature(variantOf(libs.android.api29.signature) { artifactType("signature") })
 }

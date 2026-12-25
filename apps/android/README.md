@@ -2,7 +2,7 @@
 
 Native Kotlin app (Jetpack Compose). The sync layer exists: lists are stored on the device and synced with the server, end-to-end encrypted. The screens do not exist yet: the app only shows the sync status and the number of lists.
 
-The app runs on Android 7.0 (API 24) and newer.
+The app runs on Android 10 (API 29) and newer.
 
 ## Modules
 
@@ -53,7 +53,7 @@ adb reverse tcp:3000 tcp:3000
 
 ## Smoke test
 
-`app/src/androidTest` checks what unit tests on a computer cannot: storage, encryption, text functions and the bundled root certificates on a real Android. Run it on Android 7.0 (an API 24 emulator is enough) and on a current version, above all after changes to these parts or to dependencies.
+`app/src/androidTest` checks what unit tests on a computer cannot: storage, encryption, text functions and the connection to the server on a real Android. Run it on Android 10 (an API 29 emulator is enough) and on a current version, above all after changes to these parts or to dependencies.
 
 It needs a network connection, because one test calls `https://api.tomu.foo/api/health`. It creates nothing on the server. Gradle uninstalls the debug app afterwards, together with its data.
 

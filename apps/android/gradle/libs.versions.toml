@@ -45,7 +45,7 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 
-android-api24-signature = { group = "com.toasttab.android", name = "gummy-bears-api-24", version.ref = "gummyBears" }
+android-api29-signature = { group = "com.toasttab.android", name = "gummy-bears-api-29", version.ref = "gummyBears" }
 
 [plugins]
 animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer" }
