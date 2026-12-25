@@ -132,6 +132,8 @@ export class Tomu {
   #engine: SyncEngine | null = null;
   #privLabels: LocalLabel[] = [];
   #stopped = false;
+  /** The running share of each label. */
+  readonly #sharing = new Map<string, Promise<string>>();
   #purging: Promise<void> | null = null;
   #purgeTimer: ReturnType<typeof setInterval> | null = null;
   #onlineTarget: EventTarget | null = null;
@@ -544,6 +546,18 @@ export class Tomu {
 
   /** Turns a private label into a label document with the same id (once) and returns its link. */
   async shareLabel(labelId: string): Promise<string> {
+    this.#eng();
+    // One share at a time: a second one would write another `init`, and taking it back after a failed commit would
+    // also undo what the first one set.
+    let run = this.#sharing.get(labelId);
+    if (!run) {
+      run = this.#share(labelId).finally(() => this.#sharing.delete(labelId));
+      this.#sharing.set(labelId, run);
+    }
+    return run;
+  }
+
+  async #share(labelId: string): Promise<string> {
     const eng = this.#eng();
     const existing = eng.docs.get(labelId);
     const priv = this.#privLabels.find((l) => l.id === labelId);

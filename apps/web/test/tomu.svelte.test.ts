@@ -262,6 +262,43 @@ test("a failing shareLabel brings back the label with the name it has now", asyn
   await t.stop();
 });
 
+test("two shareLabel calls at once share the label once", async () => {
+  const opts = offlineOpts();
+  const t = await startTomu(opts);
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const real = LocalStore.prototype.commit;
+  let shares = 0;
+  // A second commit of the label's ops would fail and take them back, with the `init` of the first.
+  const spy = vi.spyOn(LocalStore.prototype, "commit").mockImplementation(function (this: LocalStore, change) {
+    if (change.deleteLabels && ++shares > 1) return Promise.reject(new Error("commit failed"));
+    return real.call(this, change);
+  });
+  onTestFinished(() => spy.mockRestore());
+  const [first, second] = await Promise.all([t.shareLabel(a), t.shareLabel(a)]);
+  // Not toBe: a failure would print the link with its key.
+  expect(first === second).toBe(true);
+  expect(t.labels).toEqual([{ id: a, name: "A", shared: true, owner: null }]);
+  expect(types(await outboxOf(opts.dbName!, {}))).toEqual(["init", "meta"]);
+  await t.stop();
+});
+
+test("calls that waited for a failed share both fail, and the label can be shared again", async () => {
+  const opts = offlineOpts();
+  const t = await startTomu(opts);
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const commit = holdCommit("deleteLabels");
+  const calls = Promise.allSettled([t.shareLabel(a), t.shareLabel(a)]);
+  await vi.waitFor(() => expect(commit.held()).toBe(true));
+  commit.fail();
+  expect((await calls).map((r) => r.status)).toEqual(["rejected", "rejected"]);
+  expect(t.labels).toEqual([{ id: a, name: "A", shared: false, owner: null }]);
+  expect(parseLink(await t.shareLabel(a))!.docId === a).toBe(true);
+  expect(types(await outboxOf(opts.dbName!, {}))).toEqual(["init", "meta"]);
+  await t.stop();
+});
+
 test("a failing deleteFolder keeps a folder that was created during its commit", async () => {
   const t = await startTomu(offlineOpts());
   const a = await t.createFolder("A");
