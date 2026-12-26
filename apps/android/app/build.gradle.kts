@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HasUnitTest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -9,6 +10,41 @@ plugins {
 }
 
 private val apiUrl = "https://api.tomu.foo"
+
+// The release version comes from -PreleaseVersion=1.2.3 (the workflow takes it from the tag). Absent: 1 / "1.0".
+// versionCode = major * 10000 + minor * 100 + patch.
+val releaseVersionRule = Regex("""^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.]+)?$""")
+val releaseVersion = providers.gradleProperty("releaseVersion").orNull?.removePrefix("v")
+val releaseVersionMatch = releaseVersion?.let { value ->
+    releaseVersionRule.matchEntire(value)
+        ?.takeIf { it.groupValues[2].toInt() <= 99 && it.groupValues[3].toInt() <= 99 }
+        ?: throw GradleException(
+            "releaseVersion '$value' is invalid: use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-suffix " +
+                "(for example 1.2.3 or 1.2.3-rc1), with minor and patch at most 99.",
+        )
+}
+val appVersionName = releaseVersion ?: "1.0"
+val appVersionCode = releaseVersionMatch?.let {
+    val (major, minor, patch) = it.destructured
+    major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt()
+} ?: 1
+
+// Signing inputs: keystore.properties next to settings.gradle.kts first, then the environment. Without all four the
+// release build stays unsigned.
+val keystoreProps = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties"))
+        .asText.orNull?.let { load(it.reader()) }
+}
+fun signingInput(property: String, env: String): String? =
+    keystoreProps.getProperty(property)?.takeIf { it.isNotBlank() }
+        ?: providers.environmentVariable(env).orNull?.takeIf { it.isNotBlank() }
+val signingStoreFile = signingInput("storeFile", "KEYSTORE_FILE")
+val signingStorePassword = signingInput("storePassword", "KEYSTORE_PASSWORD")
+val signingKeyAlias = signingInput("keyAlias", "KEY_ALIAS")
+val signingKeyPassword = signingInput("keyPassword", "KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword,
+).all { it != null }
 
 android {
     namespace = "foo.tomu"
@@ -21,8 +57,8 @@ android {
         applicationId = "foo.tomu"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -35,6 +71,17 @@ android {
         localeFilters += listOf("de", "en")
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(signingStoreFile!!)
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -43,6 +90,7 @@ android {
             providers.gradleProperty("tomu.apiUrl").orNull?.let { buildConfigField("String", "API_URL", "\"$it\"") }
         }
         release {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -107,6 +155,12 @@ androidComponents {
                 }
             }
         }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { it.outputFileName.set("tomu-$appVersionName.apk") }
     }
 }
 
