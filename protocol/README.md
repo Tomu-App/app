@@ -41,6 +41,10 @@ A reader checks in this order and reports the first failure:
 
 Everything up to the password is checked before any key is derived.
 
+Turning the file's bytes into text drops one leading byte order mark, as a browser's `File.text()` does. A mark still in the text is `not_backup`. A mark at the start of the decrypted payload is skipped.
+
+Numbers, in the envelope and in the payload, are JSON numbers read as IEEE 754 doubles and judged by value, not by spelling: `"version": 1.0` and `"iterations": 6e5` open, and `"version": 2.0` is `newer_version`. The AAD always has the plain integers.
+
 ### Payload
 
 ```
@@ -59,7 +63,7 @@ Everything up to the password is checked before any key is derived.
 In a document, `origin` is `"own"`, `"link"` or `"label"`, `created` says whether the server knows it, `labels` holds private label ids, `folder` is a folder id or `null`, and `rank` is an integer (smaller is higher up).
 `kind` is `"list"`, `"label"` or `null` (not loaded yet, then `state` is `null` too).
 
-A stamp is `{ ts, c, id }`: a non-negative integer, the client id and the op id.
+A stamp is `{ ts, c, id }`: `ts` is a whole number from 0 to 2^53-1, `c` (the client id) and `id` (the op id) are any string.
 
 - List state: `{ initialized, title, titleStamp, dropped, items }`. `items` maps an item id to `{ text, textStamp, checked, checkedStamp, created, pos, posStamp, deleted }`.
 - Label state: `{ initialized, name, nameStamp, owner, ownerStamp, links, removed }`. `links` maps a link op id to `{ list, key, stamp }`, `removed` is an array of link op ids.
@@ -69,7 +73,10 @@ Stamps, `created` of an item and `pos` may be `null`, but every field is always 
 ### Reader rules for the payload
 
 - Unknown fields are ignored.
-- Document and label ids and op ids (`env.id`, keys of `links`, `removed`) are 22 characters base64url, keys 43. Item ids are UUIDs as in ops. Folder ids are not empty.
+- Document and label ids (also every entry of a document's `labels`) and op ids (`env.id`, keys of `links`, `removed`) are 22 characters base64url, keys 43. A document's `folder` is `null` or a non-empty string, a folder's `id` a non-empty string.
+- Item ids are UUIDs as in ops: 8-4-4-4-12 hex digits in either case, the version digit 1 to 8 and the variant digit 8, 9, a or b, or else the nil UUID or `ffffffff-ffff-ffff-ffff-ffffffffffff` (lower case only).
+- An outbox `env` has `id`, `n` (16 base64url characters) and `c` (a non-empty string of base64url characters).
+- `rank` is a whole number from -(2^53-1) to 2^53-1.
 - A missing field, a wrong type, an unknown `origin`, `kind`, tombstone kind or `binDays`, or a key `__proto__` in `items` or `links` rejects the whole file.
 - A duplicate id rejects the whole file: two documents, tombstones, labels or folders with the same id, or two outbox entries with the same `doc` and `env.id`. `removed` and the `labels` of a document are sets, a repeated value there does no harm.
 - A folder or private label id that points nowhere is dropped.
