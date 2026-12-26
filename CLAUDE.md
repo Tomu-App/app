@@ -4,6 +4,10 @@ Tomu app monorepo (pnpm): `apps/web` (SvelteKit 3 SPA, Svelte 5, Paraglide de/en
 
 Git hooks (husky, `.husky/`): `commit-msg` enforces Conventional Commits; `pre-push` runs lint, check, test and the web build, but only for pushes to `main`.
 
+## CI
+
+Workflow YAML holds no long scripts: a `run:` block of more than about five lines goes into a script in `scripts/ci/`, called with `bash scripts/ci/<name>.sh`, with a header comment saying what it reads and writes.
+
 ## Android
 
 - Check in `apps/android`: `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` (add `:core:test` for `:core` changes). Test output floods with harmless `Davey!` lines: redirect it to a file and read failures in `app/build/test-results/`.

@@ -39,6 +39,8 @@ Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before y
 - **UI text goes through Paraglide.** Add every new string to both `apps/web/messages` files (German and English). UI work follows `apps/web/DESIGN.md`.
 - **Keep the server blind.** Nothing may send plaintext list content to the server.
 
+Workflow YAML holds no long scripts: a `run:` block of more than about five lines goes into a script in `scripts/ci/`, called with `bash scripts/ci/<name>.sh`, with a header comment saying what it reads and writes.
+
 ## Pull requests
 
 - Branch off `main`; PRs target `main`.
