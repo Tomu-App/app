@@ -1,0 +1,100 @@
+name: Release Android
+
+on:
+  push:
+    tags: ["android-v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release notes need the history back to the previous tag.
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # Node, pnpm, the server's dependencies and Bun, for the integration tests.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          node-version-file: .node-version
+          cache: true
+          require-lockfile: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # The checks of android.yml, before any secret is in reach.
+      - run: ./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug assembleRelease checkReleasePackageNames
+
+      - name: Decode the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "secret KEYSTORE_BASE64 is not set" >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tomu.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/tomu.jks" >> "$GITHUB_ENV"
+
+      - name: Build the signed APK and AAB
+        env:
+          TAG: ${{ github.ref_name }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          VERSION="${TAG#android-v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          ./gradlew :app:assembleRelease :app:bundleRelease -PreleaseVersion="$VERSION"
+
+      - name: Delete the decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/tomu.jks"
+
+      - name: Verify the signature and the permissions
+        run: |
+          apk="app/build/outputs/apk/release/tomu-$VERSION.apk"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          want=$(jq -r '.[0].target.sha256_cert_fingerprints[0]' ../web/static/.well-known/assetlinks.json | tr -d ':' | tr 'A-F' 'a-f')
+          got=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+          [ "$got" = "$want" ] || { echo "APK signed with $got, assetlinks.json names $want" >&2; exit 1; }
+          perms=$("$tools/aapt2" dump permissions "$apk" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p")
+          echo "$perms" | grep -qx android.permission.INTERNET
+          extra=$(echo "$perms" | grep -vxE 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)|foo\.tomu\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' || true)
+          [ -z "$extra" ] || { echo "unexpected permissions: $extra" >&2; exit 1; }
+
+      - name: Keep the AAB as a workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tomu-${{ env.VERSION }}-aab
+          path: apps/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      # A draft, and not "Latest": that is the web release.
+      - name: Create the draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'android-v*' --exclude 'android-v*-*' "$TAG^" 2>/dev/null || true)
+          if [ -n "$prev" ]; then git log --no-merges --pretty='- %s' "$prev..$TAG" -- . > "$RUNNER_TEMP/notes.md"
+          else echo "First release." > "$RUNNER_TEMP/notes.md"; fi
+          flags=""; case "$VERSION" in *-*) flags="--prerelease" ;; esac
+          gh release create "$TAG" "app/build/outputs/apk/release/tomu-$VERSION.apk" --draft --latest=false --title "Android $VERSION" --notes-file "$RUNNER_TEMP/notes.md" $flags

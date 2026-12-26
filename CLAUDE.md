@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Tomu app monorepo (pnpm): `apps/web` (SvelteKit 3 SPA, Svelte 5, Paraglide de/en), `apps/server` (sync server, Bun), `apps/android` (Kotlin, Gradle: `:core` sync layer, `:app` storage and Compose screens; no release signing yet; details in `apps/android/README.md`), `apps/ios` (README only), `packages/shared` (schemas, crypto, link format), `protocol` (test vectors shared by all clients). Setup and commands: `README.md`. Product: `apps/web/PRODUCT.md`. Design system: `apps/web/DESIGN.md`. Specs and plans live outside this repo in `../docs/`.
+Tomu app monorepo (pnpm): `apps/web` (SvelteKit 3 SPA, Svelte 5, Paraglide de/en), `apps/server` (sync server, Bun), `apps/android` (Kotlin, Gradle: `:core` sync layer, `:app` storage and Compose screens; details in `apps/android/README.md`), `apps/ios` (README only), `packages/shared` (schemas, crypto, link format), `protocol` (test vectors shared by all clients). Setup and commands: `README.md`. Product: `apps/web/PRODUCT.md`. Design system: `apps/web/DESIGN.md`. Specs and plans live outside this repo in `../docs/`.
 
 Git hooks (husky, `.husky/`): `commit-msg` enforces Conventional Commits; `pre-push` runs lint, check, test and the web build, but only for pushes to `main`.
 
