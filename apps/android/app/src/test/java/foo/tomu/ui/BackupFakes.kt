@@ -6,9 +6,11 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ProviderInfo
+import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
@@ -52,6 +54,8 @@ class FakeDocs : ContentProvider() {
 
     /** The file is emptied, and then the writing fails. */
     var failMidWrite = false
+    /** What the provider reports as the size, whatever can be read. null: it does not say. */
+    var size: Long? = null
     val modes = mutableListOf<String>()
     val deleted = mutableListOf<Uri>()
 
@@ -82,7 +86,8 @@ class FakeDocs : ContentProvider() {
     }
 
     override fun onCreate() = true
-    override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) = null
+    override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) =
+        size?.let { MatrixCursor(arrayOf(OpenableColumns.SIZE)).apply { addRow(arrayOf<Any>(it)) } }
     override fun getType(uri: Uri) = null
     override fun insert(uri: Uri, values: ContentValues?) = null
     override fun delete(uri: Uri, s: String?, a: Array<String>?) = 0

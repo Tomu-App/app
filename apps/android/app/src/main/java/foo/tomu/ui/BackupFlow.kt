@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -220,9 +221,16 @@ class BackupFlow(
         return false
     }
 
-    // Reads, because a provider's size may be unknown or wrong. Throws when it cannot tell, and the file stays.
+    // Reads, because a provider's size may be unknown or wrong. A size above zero still counts: a cloud copy that did
+    // not load reads as nothing. Throws when it cannot tell, and the file stays.
     private fun isEmpty(resolver: ContentResolver, uri: Uri): Boolean =
-        resolver.openInputStream(uri)!!.use { it.read() } == -1
+        !hasSize(resolver, uri) && resolver.openInputStream(uri)!!.use { it.read() } == -1
+
+    private fun hasSize(resolver: ContentResolver, uri: Uri): Boolean =
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
+            val column = it.getColumnIndex(OpenableColumns.SIZE)
+            column >= 0 && it.moveToFirst() && it.getLong(column) > 0
+        } == true
 
     /** The open picker has answered, with null when it was left. */
     fun opened(uri: Uri?, resolver: ContentResolver) {

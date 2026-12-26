@@ -275,6 +275,27 @@ class BackupTest {
         assertEquals(listOf(docs.uri("out.tomu")), docs.deleted)
     }
 
+    // A cloud provider whose copy did not load: nothing to read, but the backup is there.
+    @Test
+    fun `a file that looks empty but has a size is kept`() {
+        saveInto("") {
+            docs.fail = true
+            docs.size = 500
+        }
+
+        assertTrue(docs.deleted.isEmpty())
+    }
+
+    @Test
+    fun `an empty file with a reported size of zero is deleted`() {
+        saveInto("") {
+            docs.fail = true
+            docs.size = 0
+        }
+
+        assertEquals(listOf(docs.uri("out.tomu")), docs.deleted)
+    }
+
     @Test
     fun `an older backup survives a file that cannot be opened for writing`() {
         saveInto("older backup") { docs.fail = true }
