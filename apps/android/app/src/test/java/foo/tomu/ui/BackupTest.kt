@@ -247,7 +247,8 @@ class BackupTest {
 
         await { tomu.state.value.lastBackup > 0 }
         rule.waitForIdle()
-        assertEquals("wt", docs.modes.single())
+        // The "r" before it looks whether there is something to lose.
+        assertEquals("wt", docs.modes.single { it != "r" })
         openBackup(docs.file("out.tomu").readBytes(), PASSWORD)
         assertTrue(rule.onAllNodes(hasText("Last saved:", substring = true)).fetchSemanticsNodes().size == 1)
         assertFalse(exists("•".repeat(PASSWORD.length)))
@@ -319,10 +320,25 @@ class BackupTest {
     }
 
     @Test
-    fun `a write that fails half way deletes the document`() {
-        saveInto("older backup") { docs.failMidWrite = true }
+    fun `a write that fails half way deletes the new document`() {
+        saveInto("") { docs.failMidWrite = true }
 
         assertEquals(listOf(docs.uri("out.tomu")), docs.deleted)
+    }
+
+    @Test
+    fun `an older backup survives a failed write of a provider that stages it`() {
+        saveInto("older backup") { docs.failStaged = true }
+
+        assertKept()
+    }
+
+    // Emptied already, but whether the provider kept a copy cannot be told: the file stays.
+    @Test
+    fun `an overwritten file is kept when the write fails half way`() {
+        saveInto("older backup") { docs.failMidWrite = true }
+
+        assertTrue(docs.deleted.isEmpty())
     }
 
     @Test

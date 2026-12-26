@@ -197,24 +197,27 @@ class BackupFlow(
     }
 
     // The URI may be an older backup that was chosen to be overwritten, maybe the only one. So it is deleted only
-    // when nothing can be lost: this code has emptied it, or there is nothing in it.
+    // when it was empty before. Having opened it for writing proves nothing: a provider that writes to a copy first
+    // empties nothing, and "I truncated it, honest" would delete the untouched original.
     // Deletes in here and not after it: a cancelled scope would not get that far, and half a file would stay.
     private fun write(resolver: ContentResolver, uri: Uri, bytes: ByteArray?): Boolean {
-        var truncated = false
+        val wasEmpty = try {
+            isEmpty(resolver, uri)
+        } catch (e: Exception) {
+            log(e)
+            false
+        }
         try {
             if (bytes != null) {
                 // "wt": plain "w" keeps the tail of a longer file that is overwritten, on some providers.
-                resolver.openOutputStream(uri, "wt")!!.use {
-                    truncated = true
-                    it.write(bytes)
-                }
+                resolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
                 return true
             }
         } catch (e: Exception) {
             log(e)
         }
         try {
-            if (truncated || isEmpty(resolver, uri)) DocumentsContract.deleteDocument(resolver, uri)
+            if (wasEmpty) DocumentsContract.deleteDocument(resolver, uri)
         } catch (e: Exception) {
             log(e)
         }

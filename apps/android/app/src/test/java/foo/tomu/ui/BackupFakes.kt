@@ -54,6 +54,10 @@ class FakeDocs : ContentProvider() {
 
     /** The file is emptied, and then the writing fails. */
     var failMidWrite = false
+
+    /** The writing fails, and the file was never touched: the provider writes to a copy first. */
+    var failStaged = false
+
     /** What the provider reports as the size, whatever can be read. null: it does not say. */
     var size: Long? = null
     val modes = mutableListOf<String>()
@@ -67,8 +71,8 @@ class FakeDocs : ContentProvider() {
         modes += mode
         if (mode != "r") {
             if (fail) throw FileNotFoundException("full")
-            if (failMidWrite) {
-                file(uri.lastPathSegment!!).writeBytes(ByteArray(0))
+            if (failMidWrite || failStaged) {
+                if (failMidWrite) file(uri.lastPathSegment!!).writeBytes(ByteArray(0))
                 return ParcelFileDescriptor.open(file(uri.lastPathSegment!!), ParcelFileDescriptor.MODE_READ_ONLY)
             }
         }
