@@ -46,3 +46,15 @@ export {
   type ListView,
 } from "./list-state.ts";
 export { emptyLabelState, applyLabelOp, labelMembers, liveLinkIds, type LabelState } from "./label-state.ts";
+export {
+  sealBackup,
+  openBackup,
+  backupPayloadSchema,
+  BackupError,
+  MIN_PASSWORD,
+  MAX_BACKUP_BYTES,
+  type BackupPayload,
+  type BackupDoc,
+  type BackupListState,
+  type BackupLabelState,
+} from "./backup.ts";

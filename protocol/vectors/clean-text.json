@@ -1,0 +1,146 @@
+[
+  {
+    "input": "Hafer\tmilch   1l",
+    "output": "Hafer milch 1l"
+  },
+  {
+    "input": "Mi\u0000lch\u007f",
+    "output": "Milch"
+  },
+  {
+    "input": "Äpfel 🍎, Birnen",
+    "output": "Äpfel 🍎, Birnen"
+  },
+  {
+    "input": "  Milch \r\n\r\n\r\n\tHafer  \rBrot\n\n",
+    "output": "Milch\n\nHafer\nBrot"
+  },
+  {
+    "input": "Milch, Brot\nEier",
+    "output": "Milch, Brot\nEier"
+  },
+  {
+    "input": "a  b\u0007c",
+    "output": "a bc"
+  },
+  {
+    "input": " \n \r\n ",
+    "output": ""
+  },
+  {
+    "input": "a\u00a0\u00a0b",
+    "output": "a b"
+  },
+  {
+    "input": "\u00a0\u00a0a\u00a0",
+    "output": "a"
+  },
+  {
+    "input": "a\n\u00a0\nb",
+    "output": "a\n\nb"
+  },
+  {
+    "input": "a\u3000\u3000b",
+    "output": "a b"
+  },
+  {
+    "input": "\u3000\u3000a\u3000",
+    "output": "a"
+  },
+  {
+    "input": "a\n\u3000\nb",
+    "output": "a\n\nb"
+  },
+  {
+    "input": "a\u2028\u2028b",
+    "output": "a b"
+  },
+  {
+    "input": "\u2028\u2028a\u2028",
+    "output": "a"
+  },
+  {
+    "input": "a\n\u2028\nb",
+    "output": "a\n\nb"
+  },
+  {
+    "input": "a\ufeff\ufeffb",
+    "output": "a b"
+  },
+  {
+    "input": "\ufeff\ufeffa\ufeff",
+    "output": "a"
+  },
+  {
+    "input": "a\n\ufeff\nb",
+    "output": "a\n\nb"
+  },
+  {
+    "input": "a\r\nb",
+    "output": "a\nb"
+  },
+  {
+    "input": "a\rb",
+    "output": "a\nb"
+  },
+  {
+    "input": "a\r\r\nb",
+    "output": "a\n\nb"
+  },
+  {
+    "input": "a\n\n\n\n\nb",
+    "output": "a\n\nb"
+  },
+  {
+    "input": "\n\n\na\n\n\n",
+    "output": "a"
+  },
+  {
+    "input": "a\n   \nb",
+    "output": "a\n\nb"
+  },
+  {
+    "input": "a\n   \n\n \nb",
+    "output": "a\n\nb"
+  },
+  {
+    "input": "\ta\t\tb\t",
+    "output": "a b"
+  },
+  {
+    "input": "a\u000b\fb",
+    "output": "a b"
+  },
+  {
+    "input": "a\u0000b",
+    "output": "ab"
+  },
+  {
+    "input": "a \u0000 b",
+    "output": "a b"
+  },
+  {
+    "input": "\u0000",
+    "output": ""
+  },
+  {
+    "input": "a\u007fb",
+    "output": "ab"
+  },
+  {
+    "input": "a\u001cb",
+    "output": "ab"
+  },
+  {
+    "input": "a\u0085b",
+    "output": "a\u0085b"
+  },
+  {
+    "input": "\u200ba\u200b",
+    "output": "\u200ba\u200b"
+  },
+  {
+    "input": "",
+    "output": ""
+  }
+]

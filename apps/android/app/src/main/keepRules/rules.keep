@@ -10,3 +10,7 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+# R8 only optimizes the packages named in packageScope (app/build.gradle.kts). Left free to move those classes, it
+# tore kotlin.text apart, so that a class could no longer reach its package-private superclass: the release build
+# crashed at start with IllegalAccessError.
+-keeppackagenames

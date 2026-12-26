@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "foo.tomu",
+      "sha256_cert_fingerprints": [
+        "7A:41:3F:20:4B:A7:50:17:42:F3:7C:01:7B:F3:A6:B6:4A:0C:3B:12:84:66:4D:89:78:F6:11:A8:B1:18:CA:DD"
+      ]
+    }
+  }
+]

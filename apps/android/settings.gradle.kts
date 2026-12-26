@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Tomu"
 include(":app")
+include(":core")

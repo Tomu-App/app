@@ -1,0 +1,193 @@
+name: Release Android
+
+# Web, server and Android share one version. ci.yml calls this for every new release vX.Y.Z and the APK
+# joins that release. A tag android-vX.Y.Z-rc1 is a dry run: it drafts a pre-release of its own.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: X.Y.Z of the existing release vX.Y.Z
+        type: string
+        required: true
+  push:
+    tags: ["android-v*-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-android-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+# Four jobs, so that no step has both the signing key and a token that can write,
+# and neither npm nor Gradle, with all they download, runs on the runner that holds the key.
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # Node, pnpm, the server's dependencies and Bun, for the integration tests.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          node-version-file: .node-version
+          cache: true
+          require-lockfile: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # The checks of android.yml, before any secret is in reach.
+      - run: ./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug assembleRelease checkReleasePackageNames
+
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      apk: ${{ steps.build.outputs.apk }}
+      aab: ${{ steps.build.outputs.aab }}
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # What ships is built from the sources, not from what another run left behind.
+          cache-disabled: true
+
+      # Without any signing input the release build comes out unsigned.
+      - name: Build the unsigned APK and AAB
+        id: build
+        env:
+          RELEASE: ${{ inputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: bash ../../scripts/ci/android-build.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tomu-unsigned
+          path: apps/android/unsigned
+          if-no-files-found: error
+          retention-days: 30
+
+  sign:
+    needs: build
+    # The signing secrets live in this environment, which asks a reviewer first.
+    environment: android-release
+    # Artifacts are open to every job of the run, npm ones included, so each job checks what it takes over.
+    outputs:
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tomu-unsigned
+          path: ${{ runner.temp }}/unsigned
+      - name: Check that these are the files the build job made
+        env:
+          APK: ${{ needs.build.outputs.apk }}
+          AAB: ${{ needs.build.outputs.aab }}
+        run: |
+          echo "$APK  $RUNNER_TEMP/unsigned/app.apk" | sha256sum --check --strict
+          echo "$AAB  $RUNNER_TEMP/unsigned/app.aab" | sha256sum --check --strict
+      - name: Decode the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: bash ../../scripts/ci/android-keystore.sh
+
+      - name: Sign the APK and the AAB
+        env:
+          RELEASE: ${{ inputs.version }}
+          TAG: ${{ github.ref_name }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash ../../scripts/ci/android-sign.sh
+
+      - name: Delete the decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/tomu.jks"
+
+      - name: Verify the signature and the permissions
+        id: verify
+        run: bash ../../scripts/ci/android-verify.sh
+
+      - name: Keep the AAB as a workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tomu-${{ env.VERSION }}-aab
+          path: apps/android/signed/*.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Hand the APK to the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tomu-apk
+          path: apps/android/signed/tomu-${{ env.VERSION }}.apk
+          if-no-files-found: error
+          # Long enough to re-run a failed release job alone.
+          retention-days: 30
+
+  release:
+    needs: sign
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tomu-apk
+          path: ${{ runner.temp }}
+      - name: Check that it is the APK the signing job verified
+        env:
+          RELEASE: ${{ inputs.version }}
+          TAG: ${{ github.ref_name }}
+          SHA256: ${{ needs.sign.outputs.sha256 }}
+        run: echo "$SHA256  $RUNNER_TEMP/tomu-${RELEASE:-${TAG#android-v}}.apk" | sha256sum --check --strict
+      - name: Attach the APK to the release
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release upload "v$VERSION" "$RUNNER_TEMP/tomu-$VERSION.apk" --clobber
+
+      # A dry run: a draft, and not "Latest".
+      - name: Create the draft pre-release
+        if: inputs.version == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" "$RUNNER_TEMP/tomu-${TAG#android-v}.apk" --draft --prerelease --latest=false --title "Android ${TAG#android-v}" --notes "Dry run."

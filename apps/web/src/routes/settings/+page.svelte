@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MAX_LABEL_NAME, MAX_OWNER } from "@tomu/shared";
   import { tick } from "svelte";
+  import BackupSection from "#lib/app/components/BackupSection.svelte";
   import Board from "#lib/app/components/Board.svelte";
   import ConfirmDialog from "#lib/app/components/ConfirmDialog.svelte";
   import Dialog from "#lib/app/components/Dialog.svelte";
@@ -41,6 +42,11 @@
     }
     name = tomu.displayName;
     nameSaved = true;
+  }
+
+  // A restore fills in a missing name; the field must not keep showing the empty one.
+  function showRestoredName(): void {
+    if (!name.trim()) name = tomu.displayName;
   }
 
   // large view; Tomu rolls the value back itself when the save fails
@@ -340,6 +346,8 @@
         </label>
       </div>
     </section>
+
+    <BackupSection onrestored={showRestoredName} />
 
     <section>
       <h2>{m.settings_about_heading()}</h2>

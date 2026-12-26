@@ -200,13 +200,40 @@ test("nudge keeps a socket that started connecting less than NUDGE_REPLACE_AFTER
   expect(f.sockets.length).toBe(2);
 });
 
-test("nudge does nothing while a socket is connected", () => {
+test("nudge keeps a socket that is open", () => {
   const f = fakeSocket();
   const c = new Connection({ url: U, connect: f.connect }, noop);
   c.start();
   f.last().open();
   c.nudge();
   expect(f.sockets.length).toBe(1);
+});
+
+test("nudge pings an open socket at once and drops it without an answer", () => {
+  const f = fakeSocket({ silentClose: true });
+  const on = { open: vi.fn(), message: vi.fn(), close: vi.fn() };
+  const c = new Connection({ url: U, connect: f.connect }, on);
+  c.start();
+  f.last().open();
+  c.nudge();
+  expect(f.last().sent).toEqual([{ type: "ping" }]);
+  vi.advanceTimersByTime(10_000);
+  expect(f.last().closed).toBe(true);
+  expect(on.close).toHaveBeenCalledTimes(1);
+});
+
+test("a nudge ping and the periodic ping share one pong deadline", () => {
+  const f = fakeSocket();
+  const c = new Connection({ url: U, connect: f.connect }, noop);
+  c.start();
+  f.last().open();
+  vi.advanceTimersByTime(25_000);
+  c.nudge();
+  vi.advanceTimersByTime(5_000);
+  expect(f.last().sent).toEqual([{ type: "ping" }, { type: "ping" }]);
+  f.last().receive({ type: "pong" });
+  vi.advanceTimersByTime(10_000);
+  expect(f.last().closed).toBe(false);
 });
 
 test("send returns false while not open", () => {

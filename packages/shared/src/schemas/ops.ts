@@ -13,7 +13,9 @@ export const MAX_SEEN = 100;
 const text = (max: number, { multiline = false } = {}) =>
   z
     .string()
-    .max(max)
+    // UTF-16 units, as the clients' input checks and the Kotlin port count. Zod's `.max` counts code points,
+    // which would let an entry of emoji outgrow the envelope.
+    .refine((s) => s.length <= max, { error: "too long" })
     .refine((s) => s.trim().length > 0, { error: "empty" })
     // Lone surrogates (e.g. from a cut emoji) would be escaped to 6 bytes each and break the 4 KB limit.
     .refine((s) => s.isWellFormed(), { error: "malformed text" })

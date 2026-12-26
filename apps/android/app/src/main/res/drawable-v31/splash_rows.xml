@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The splash icon from Android 12 on: the drawing of ui/Loading.kt, played once. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+        <group android:name="row1" android:pivotX="72" android:pivotY="88">
+            <path android:name="card1" android:fillColor="@color/splash_sheet" android:pathData="M82,88h124a10,10 0 0 1 10,10v12a10,10 0 0 1 -10,10h-124a10,10 0 0 1 -10,-10v-12a10,10 0 0 1 10,-10z" />
+            <path android:name="box1" android:strokeColor="@color/splash_ink" android:strokeWidth="2" android:pathData="M85,95h8a5,5 0 0 1 5,5v8a5,5 0 0 1 -5,5h-8a5,5 0 0 1 -5,-5v-8a5,5 0 0 1 5,-5z" />
+            <path android:name="bar1" android:fillColor="@color/splash_perf" android:pathData="M111,101h86a3,3 0 0 1 3,3v0a3,3 0 0 1 -3,3h-86a3,3 0 0 1 -3,-3v0a3,3 0 0 1 3,-3z" />
+            <path android:name="fill1" android:fillColor="@color/splash_ink" android:fillAlpha="0" android:pathData="M85,94h8a6,6 0 0 1 6,6v8a6,6 0 0 1 -6,6h-8a6,6 0 0 1 -6,-6v-8a6,6 0 0 1 6,-6z" />
+            <path android:name="tick1" android:strokeColor="@color/splash_sheet" android:strokeAlpha="0" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M83.5,104.5l4,4l7,-8.5" />
+        </group>
+        <group android:name="row2" android:pivotX="72" android:pivotY="128">
+            <path android:name="card2" android:fillColor="@color/splash_sheet" android:pathData="M82,128h124a10,10 0 0 1 10,10v12a10,10 0 0 1 -10,10h-124a10,10 0 0 1 -10,-10v-12a10,10 0 0 1 10,-10z" />
+            <path android:name="box2" android:strokeColor="@color/splash_ink" android:strokeWidth="2" android:pathData="M85,135h8a5,5 0 0 1 5,5v8a5,5 0 0 1 -5,5h-8a5,5 0 0 1 -5,-5v-8a5,5 0 0 1 5,-5z" />
+            <path android:name="bar2" android:fillColor="@color/splash_perf" android:pathData="M111,141h86a3,3 0 0 1 3,3v0a3,3 0 0 1 -3,3h-86a3,3 0 0 1 -3,-3v0a3,3 0 0 1 3,-3z" />
+            <path android:name="fill2" android:fillColor="@color/splash_ink" android:fillAlpha="0" android:pathData="M85,134h8a6,6 0 0 1 6,6v8a6,6 0 0 1 -6,6h-8a6,6 0 0 1 -6,-6v-8a6,6 0 0 1 6,-6z" />
+            <path android:name="tick2" android:strokeColor="@color/splash_sheet" android:strokeAlpha="0" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M83.5,144.5l4,4l7,-8.5" />
+        </group>
+        <group android:name="row3" android:pivotX="72" android:pivotY="168">
+            <path android:name="card3" android:fillColor="@color/splash_sheet" android:pathData="M82,168h124a10,10 0 0 1 10,10v12a10,10 0 0 1 -10,10h-124a10,10 0 0 1 -10,-10v-12a10,10 0 0 1 10,-10z" />
+            <path android:name="box3" android:strokeColor="@color/splash_ink" android:strokeWidth="2" android:pathData="M85,175h8a5,5 0 0 1 5,5v8a5,5 0 0 1 -5,5h-8a5,5 0 0 1 -5,-5v-8a5,5 0 0 1 5,-5z" />
+            <path android:name="bar3" android:fillColor="@color/splash_perf" android:pathData="M111,181h86a3,3 0 0 1 3,3v0a3,3 0 0 1 -3,3h-86a3,3 0 0 1 -3,-3v0a3,3 0 0 1 3,-3z" />
+            <path android:name="fill3" android:fillColor="@color/splash_ink" android:fillAlpha="0" android:pathData="M85,174h8a6,6 0 0 1 6,6v8a6,6 0 0 1 -6,6h-8a6,6 0 0 1 -6,-6v-8a6,6 0 0 1 6,-6z" />
+            <path android:name="tick3" android:strokeColor="@color/splash_sheet" android:strokeAlpha="0" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M83.5,184.5l4,4l7,-8.5" />
+        </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="fill1">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="150" android:duration="200" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="tick1">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="150" android:duration="200" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="fill2">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="400" android:duration="200" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="tick2">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="400" android:duration="200" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="fill3">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="650" android:duration="200" />
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" android:startOffset="1100" android:duration="450" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="tick3">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="650" android:duration="200" />
+            <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" android:startOffset="1100" android:duration="450" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="row3">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="72" android:valueType="floatType" android:startOffset="1100" android:duration="450" />
+            <objectAnimator android:propertyName="rotation" android:valueFrom="0" android:valueTo="14" android:valueType="floatType" android:startOffset="1100" android:duration="450" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="card3">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" android:startOffset="1100" android:duration="450" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="bar3">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" android:startOffset="1100" android:duration="450" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="box3">
+        <aapt:attr name="android:animation">
+            <set>
+            <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" android:startOffset="1100" android:duration="450" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

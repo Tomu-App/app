@@ -12,9 +12,10 @@ import {
   spreadKeys,
 } from "@tomu/shared";
 import { flushSync } from "svelte";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { LocalStore } from "../src/lib/tomu/db.ts";
 import { applyToDoc, newDocRecord } from "../src/lib/tomu/docs.ts";
+import { STATE_FLUSH_MS } from "../src/lib/tomu/sync.ts";
 import { DisplayNameRequiredError, startTomu, type Tomu } from "../src/lib/tomu/tomu.svelte.ts";
 import {
   addAll,
@@ -129,6 +130,217 @@ test("private labels are local only", async () => {
   expect(t.lists[0]!.labelIds).toEqual([]);
   expect((await outboxOf(opts.dbName!, {})).length).toBe(2);
   await t.stop();
+});
+
+/** The next commit that has `key` hangs until `fail()` rejects it; all others run. */
+function holdCommit(key: "deleteLabels" | "deleteFolders") {
+  const real = LocalStore.prototype.commit;
+  let reject: ((err: Error) => void) | null = null;
+  const spy = vi.spyOn(LocalStore.prototype, "commit").mockImplementation(function (
+    this: LocalStore,
+    change,
+  ) {
+    if (!change[key] || reject) return real.call(this, change);
+    return new Promise<void>((_, r) => (reject = r));
+  });
+  onTestFinished(() => spy.mockRestore());
+  return { held: () => reject !== null, fail: () => reject!(new Error("commit failed")) };
+}
+
+const names = (all: { name: string }[]): string[] => all.map((x) => x.name);
+
+/** Long enough for the state timer to write what is in memory. */
+const flushed = () => new Promise((r) => setTimeout(r, STATE_FLUSH_MS + 50));
+
+test.each(["deleteLabel", "deleteFolder"] as const)(
+  "a failing %s leaves the lists where they were, also after a restart",
+  async (change) => {
+    const opts = offlineOpts();
+    const t = await startTomu(opts);
+    const label = await t.createLabel("Familie");
+    const folder = await t.createFolder("Küche");
+    const id = await t.createList("Liste", [label], folder);
+    const commit = holdCommit(change === "deleteLabel" ? "deleteLabels" : "deleteFolders");
+    const failing = expect(t[change](change === "deleteLabel" ? label : folder)).rejects.toThrow(
+      "commit failed",
+    );
+    // A change of the list meanwhile makes the engine write the whole record, as it is in memory then.
+    await t.addItem(id, "Milch");
+    await flushed();
+    commit.fail();
+    await failing;
+    const where = { labelIds: [label], folderId: folder };
+    expect(t.listInfo(id)).toMatchObject(where);
+    await t.stop();
+    const again = await startTomu(opts);
+    expect(again.listInfo(id)).toMatchObject(where);
+    await again.stop();
+  },
+);
+
+test("a failing deleteFolder does not undo a move made during its commit", async () => {
+  const t = await startTomu(offlineOpts());
+  const a = await t.createFolder("A");
+  const b = await t.createFolder("B");
+  const id = await t.createList("Liste", [], a);
+  const commit = holdCommit("deleteFolders");
+  const failing = expect(t.deleteFolder(a)).rejects.toThrow("commit failed");
+  await t.setListFolder(id, b);
+  commit.fail();
+  await failing;
+  expect(t.listInfo(id)!.folderId).toBe(b);
+  await t.stop();
+});
+
+test("a failing deleteLabel does not undo a label given during its commit", async () => {
+  const t = await startTomu(offlineOpts());
+  const a = await t.createLabel("A");
+  const b = await t.createLabel("B");
+  const id = await t.createList("Liste", [a]);
+  const commit = holdCommit("deleteLabels");
+  const failing = expect(t.deleteLabel(a)).rejects.toThrow("commit failed");
+  await t.setListLabels(id, [b]);
+  commit.fail();
+  await failing;
+  expect(t.listInfo(id)!.labelIds).toEqual([a, b]);
+  await t.stop();
+});
+
+test.each(["deleteLabel", "shareLabel"] as const)(
+  "a failing %s keeps a label that was created during its commit",
+  async (change) => {
+    const t = await startTomu(offlineOpts());
+    await t.setDisplayName("Lisa");
+    const a = await t.createLabel("A");
+    await t.createLabel("B");
+    const id = await t.createList("Liste", [a]);
+    const commit = holdCommit("deleteLabels");
+    const failing = expect(t[change](a)).rejects.toThrow("commit failed");
+    await vi.waitFor(() => expect(commit.held()).toBe(true));
+    await t.createLabel("C");
+    commit.fail();
+    await failing;
+    expect(names(t.labels)).toEqual(["A", "B", "C"]);
+    expect(t.labels.some((l) => l.shared)).toBe(false);
+    if (change === "shareLabel") expect(t.listInfo(id)!.labelIds).toContain(a);
+    await t.stop();
+  },
+);
+
+test("shareLabel keeps a label that was created while the label doc was stored", async () => {
+  const t = await startTomu(offlineOpts());
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const created = t.createLabel("B");
+  await Promise.all([created, t.shareLabel(a)]);
+  expect(names(t.labels.filter((l) => !l.shared))).toEqual(["B"]);
+  await t.stop();
+});
+
+test("shareLabel shares the name the label has once the label doc is stored", async () => {
+  const t = await startTomu(offlineOpts());
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const renamed = t.renameLabel(a, "Neu");
+  await Promise.all([renamed, t.shareLabel(a)]);
+  expect(t.labels).toEqual([{ id: a, name: "Neu", shared: true, owner: null }]);
+  await t.stop();
+});
+
+test("a failing shareLabel brings back the label with the name it has now", async () => {
+  const t = await startTomu(offlineOpts());
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const commit = holdCommit("deleteLabels");
+  const renamed = t.renameLabel(a, "Neu");
+  const failing = expect(t.shareLabel(a)).rejects.toThrow("commit failed");
+  await renamed;
+  await vi.waitFor(() => expect(commit.held()).toBe(true));
+  commit.fail();
+  await failing;
+  expect(t.labels).toEqual([{ id: a, name: "Neu", shared: false, owner: null }]);
+  await t.stop();
+});
+
+test("two shareLabel calls at once share the label once", async () => {
+  const opts = offlineOpts();
+  const t = await startTomu(opts);
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const real = LocalStore.prototype.commit;
+  let shares = 0;
+  // A second commit of the label's ops would fail and take them back, with the `init` of the first.
+  const spy = vi.spyOn(LocalStore.prototype, "commit").mockImplementation(function (
+    this: LocalStore,
+    change,
+  ) {
+    if (change.deleteLabels && ++shares > 1) return Promise.reject(new Error("commit failed"));
+    return real.call(this, change);
+  });
+  onTestFinished(() => spy.mockRestore());
+  const [first, second] = await Promise.all([t.shareLabel(a), t.shareLabel(a)]);
+  // Not toBe: a failure would print the link with its key.
+  expect(first === second).toBe(true);
+  expect(t.labels).toEqual([{ id: a, name: "A", shared: true, owner: null }]);
+  expect(types(await outboxOf(opts.dbName!, {}))).toEqual(["init", "meta"]);
+  await t.stop();
+});
+
+test("calls that waited for a failed share both fail, and the label can be shared again", async () => {
+  const opts = offlineOpts();
+  const t = await startTomu(opts);
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const commit = holdCommit("deleteLabels");
+  const calls = Promise.allSettled([t.shareLabel(a), t.shareLabel(a)]);
+  await vi.waitFor(() => expect(commit.held()).toBe(true));
+  commit.fail();
+  expect((await calls).map((r) => r.status)).toEqual(["rejected", "rejected"]);
+  expect(t.labels).toEqual([{ id: a, name: "A", shared: false, owner: null }]);
+  expect(parseLink(await t.shareLabel(a))!.docId === a).toBe(true);
+  expect(types(await outboxOf(opts.dbName!, {}))).toEqual(["init", "meta"]);
+  await t.stop();
+});
+
+test("a failing deleteFolder keeps a folder that was created during its commit", async () => {
+  const t = await startTomu(offlineOpts());
+  const a = await t.createFolder("A");
+  await t.createFolder("B");
+  const commit = holdCommit("deleteFolders");
+  const failing = expect(t.deleteFolder(a)).rejects.toThrow("commit failed");
+  await t.createFolder("C");
+  commit.fail();
+  await failing;
+  expect(names(t.folders)).toEqual(["A", "B", "C"]);
+  await t.stop();
+});
+
+test("a failed shareLabel leaves only the private label, and it can be shared again", async () => {
+  const opts = offlineOpts();
+  const t = await startTomu(opts);
+  await t.setDisplayName("Lisa");
+  const a = await t.createLabel("A");
+  const id = await t.createList("Liste", [a]);
+  const commit = holdCommit("deleteLabels");
+  const failing = expect(t.shareLabel(a)).rejects.toThrow("commit failed");
+  await vi.waitFor(() => expect(commit.held()).toBe(true));
+  // The state timer writes the label doc with the ops applied.
+  await flushed();
+  commit.fail();
+  await failing;
+  const only = [{ id: a, name: "A", shared: false, owner: null }];
+  expect(t.labels).toEqual(only);
+  await t.stop();
+
+  const again = await startTomu(opts);
+  const labelOps = async () => (await outboxOf(opts.dbName!, {})).filter((e) => e.doc === a);
+  expect(again.labels).toEqual(only);
+  expect(again.listInfo(id)!.labelIds).toEqual([a]);
+  expect(await labelOps()).toEqual([]);
+  expect(parseLink(await again.shareLabel(a))!.docId).toBe(a);
+  expect(again.labels).toEqual([{ id: a, name: "A", shared: true, owner: null }]);
+  expect(types(await labelOps())).toEqual(["init", "meta", "link"]);
+  await again.stop();
 });
 
 test("shareLabel needs a display name", async () => {
@@ -1095,6 +1307,24 @@ test("purgeDue leaves lists whose time has not come", async () => {
   await t.purgeDue();
   expect(t.bin).toEqual([]);
   expect(t.docStatus(link)).toBe("removed");
+  await t.stop();
+});
+
+test("a list restored while a purge run is on its way is kept", async () => {
+  const clock = fakeClock(10);
+  const opts = offlineOpts({ now: clock.now });
+  const first = id22("firstbin");
+  const own = id22("ownbin");
+  await seedBinned(opts, first, "link", 20);
+  await seedBinned(opts, own, "own", 21);
+  const t = await startTomu(opts);
+  clock.advance(20);
+  const run = t.purgeDue();
+  await t.restoreList(own);
+  await run;
+  expect(t.docStatus(first)).toBe("removed");
+  expect(t.lists.map((l) => l.id)).toEqual([own]);
+  expect(await outboxOf(opts.dbName!, {})).toEqual([]);
   await t.stop();
 });
 

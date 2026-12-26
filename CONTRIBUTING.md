@@ -4,7 +4,7 @@ Thanks for considering a contribution to **Tomu App**.
 
 ## Scope
 
-This repo holds the protocol core, the web app at `app.tomu.foo`, the sync server that stores and numbers encrypted ops, and the Android app (scaffold only so far). It does not hold the specification (repo `Tomu-App/docs`) or the marketing site. The server never sees plaintext; a change that would give it plaintext is out of scope.
+This repo holds the protocol core, the web app at `app.tomu.foo`, the sync server that stores and numbers encrypted ops, and the Android app (not released yet). It does not hold the specification (repo `Tomu-App/docs`) or the marketing site. The server never sees plaintext; a change that would give it plaintext is out of scope.
 
 ## Layout
 
@@ -19,11 +19,11 @@ This repo holds the protocol core, the web app at `app.tomu.foo`, the sync serve
 ## Prerequisites
 
 - **Node.js** in the version from `.node-version` and **pnpm** (version pinned in `package.json` `packageManager`).
-- **Bun** in the version from `.bun-version`. The server runs on it, and the web integration tests start the real server as a Bun child process.
+- **Bun** in the version from `.bun-version`. The server runs on it, and the web and Android integration tests start the real server as a Bun child process.
 
-- For Android work only: the Android SDK and a JDK, see [`apps/android/README.md`](apps/android/README.md).
+- Optional, to run the Android tasks locally: the Android SDK and a JDK, see [`apps/android/README.md`](apps/android/README.md).
 
-Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before you push. CI runs the same three plus the web build. Changes under `apps/android` or `protocol` also run the Android workflow; run its Gradle tasks before you push them.
+Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before you push. CI runs the same three plus the web build. Changes to `apps/android`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow file also run the Android workflow, so CI covers them. If you have the Android SDK, run its Gradle tasks before you push such a change; without it, leave them to CI.
 
 `pnpm install` also installs two Git hooks (husky, `.husky/`):
 
@@ -39,6 +39,8 @@ Run `pnpm install` once, then `pnpm lint`, `pnpm check` and `pnpm test` before y
 - **UI text goes through Paraglide.** Add every new string to both `apps/web/messages` files (German and English). UI work follows `apps/web/DESIGN.md`.
 - **Keep the server blind.** Nothing may send plaintext list content to the server.
 
+Workflow YAML holds no long scripts: a `run:` block of more than about five lines goes into a script in `scripts/ci/`, called with `bash scripts/ci/<name>.sh`, with a header comment saying what it reads and writes.
+
 ## Pull requests
 
 - Branch off `main`; PRs target `main`.
@@ -52,6 +54,8 @@ Releases run in CI with [Changesets](https://changesets.dev). The `release` job 
 
 - **Changesets pending:** it opens or updates the PR "chore: release". That PR bumps `apps/web/package.json` (the app version) by the highest bump of the pending changesets, moves their entries into `CHANGELOG.md` as `[x.y.z] - <date>`, grouped by category, with a compare link, and deletes them.
 - **Version not released yet** (right after that PR was merged): it creates the GitHub release `vx.y.z` with that section as notes, which also creates the tag. The `image` job of the same run then publishes the server image `x.y.z` (a tag created by the workflow's `GITHUB_TOKEN` starts no CI run of its own). If the tag already exists, it releases nothing. If the `image` job fails, re-run the failed jobs of that run; later runs do not build that version again.
+
+Web, server and Android share this version. For a new release, the `android` job calls `release-android.yml`, which attaches the signed APK to it after a reviewer approves ([`apps/android/README.md`](apps/android/README.md)).
 
 To release, merge the "chore: release" PR. To see what it would contain locally: `pnpm changeset status`, or run `pnpm changeset:version` and discard the result.
 

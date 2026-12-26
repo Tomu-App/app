@@ -1,0 +1,467 @@
+[
+  {
+    "name": "a re-link concurrent with an unlink survives",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "label"
+        }
+      },
+      {
+        "id": "meta__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "meta",
+          "name": "Familie",
+          "owner": "Lisa"
+        }
+      },
+      {
+        "id": "link1_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "link",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "key": "1111111111111111111111111111111111111111111"
+        }
+      },
+      {
+        "id": "unlink________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 4,
+          "t": "unlink",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "seen": ["link1_________________"]
+        }
+      },
+      {
+        "id": "link2_________________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 4,
+          "t": "link",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "key": "2222222222222222222222222222222222222222222"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3, 4],
+      [4, 3, 2, 1, 0],
+      [1, 2, 3, 4, 0],
+      [1, 2, 0, 3, 4],
+      [3, 0, 4, 1, 2]
+    ],
+    "initialized": true,
+    "name_": "Familie",
+    "owner": "Lisa",
+    "members": {
+      "XXXXXXXXXXXXXXXXXXXXXX": "2222222222222222222222222222222222222222222"
+    },
+    "live": {
+      "XXXXXXXXXXXXXXXXXXXXXX": ["link2_________________"]
+    }
+  },
+  {
+    "name": "an unlink that arrives before its link still removes it",
+    "ops": [
+      {
+        "id": "unlink________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "unlink",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "seen": ["link1_________________"]
+        }
+      },
+      {
+        "id": "link1_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "link",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "key": "1111111111111111111111111111111111111111111"
+        }
+      },
+      {
+        "id": "link2_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "link",
+          "list": "YYYYYYYYYYYYYYYYYYYYYY",
+          "key": "2222222222222222222222222222222222222222222"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [0, 2, 1],
+      [1, 0, 2],
+      [2, 0, 1]
+    ],
+    "initialized": false,
+    "name_": "",
+    "owner": "",
+    "members": {
+      "YYYYYYYYYYYYYYYYYYYYYY": "2222222222222222222222222222222222222222222"
+    },
+    "live": {
+      "XXXXXXXXXXXXXXXXXXXXXX": [],
+      "YYYYYYYYYYYYYYYYYYYYYY": ["link2_________________"]
+    }
+  },
+  {
+    "name": "a list linked twice uses the key of the newest link",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "label"
+        }
+      },
+      {
+        "id": "z-old_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "link",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "key": "1111111111111111111111111111111111111111111"
+        }
+      },
+      {
+        "id": "A-new_________________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 5,
+          "t": "link",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "key": "2222222222222222222222222222222222222222222"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "initialized": true,
+    "name_": "",
+    "owner": "",
+    "members": {
+      "XXXXXXXXXXXXXXXXXXXXXX": "2222222222222222222222222222222222222222222"
+    },
+    "live": {
+      "XXXXXXXXXXXXXXXXXXXXXX": ["A-new_________________", "z-old_________________"]
+    }
+  },
+  {
+    "name": "name and owner changed by different ops: the newest meta sets both",
+    "ops": [
+      {
+        "id": "meta1_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "meta",
+          "name": "Familie",
+          "owner": "Lisa"
+        }
+      },
+      {
+        "id": "new-owner_____________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 2,
+          "t": "meta",
+          "name": "Familie",
+          "owner": "Mike"
+        }
+      },
+      {
+        "id": "new-name______________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "meta",
+          "name": "Family",
+          "owner": "Lisa"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0]
+    ],
+    "initialized": false,
+    "name_": "Family",
+    "owner": "Lisa",
+    "members": {},
+    "live": {}
+  },
+  {
+    "name": "unlink of unknown op ids removes nothing",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "label"
+        }
+      },
+      {
+        "id": "link1_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "link",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "key": "1111111111111111111111111111111111111111111"
+        }
+      },
+      {
+        "id": "unlink-x______________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "unlink",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "seen": ["nobody________________"]
+        }
+      },
+      {
+        "id": "unlink-y______________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 4,
+          "t": "unlink",
+          "list": "YYYYYYYYYYYYYYYYYYYYYY",
+          "seen": []
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3],
+      [3, 2, 1, 0],
+      [0, 1, 3, 2],
+      [3, 2, 0, 1],
+      [1, 0, 2, 3]
+    ],
+    "initialized": true,
+    "name_": "",
+    "owner": "",
+    "members": {
+      "XXXXXXXXXXXXXXXXXXXXXX": "1111111111111111111111111111111111111111111"
+    },
+    "live": {
+      "XXXXXXXXXXXXXXXXXXXXXX": ["link1_________________"],
+      "YYYYYYYYYYYYYYYYYYYYYY": []
+    }
+  },
+  {
+    "name": "equal ts meta: the larger client id wins",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "label"
+        }
+      },
+      {
+        "id": "meta-z________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "meta",
+          "name": "from A",
+          "owner": "Lisa"
+        }
+      },
+      {
+        "id": "meta-a________________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 5,
+          "t": "meta",
+          "name": "from B",
+          "owner": "Mike"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "initialized": true,
+    "name_": "from B",
+    "owner": "Mike",
+    "members": {},
+    "live": {}
+  },
+  {
+    "name": "equal ts link: the larger client id sets the key",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "label"
+        }
+      },
+      {
+        "id": "link-z________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "link",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "key": "1111111111111111111111111111111111111111111"
+        }
+      },
+      {
+        "id": "link-a________________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 5,
+          "t": "link",
+          "list": "XXXXXXXXXXXXXXXXXXXXXX",
+          "key": "2222222222222222222222222222222222222222222"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "initialized": true,
+    "name_": "",
+    "owner": "",
+    "members": {
+      "XXXXXXXXXXXXXXXXXXXXXX": "2222222222222222222222222222222222222222222"
+    },
+    "live": {
+      "XXXXXXXXXXXXXXXXXXXXXX": ["link-a________________", "link-z________________"]
+    }
+  },
+  {
+    "name": "equal ts: client ids and op ids compare by code unit, not by locale",
+    "ops": [
+      {
+        "id": "Z-meta________________",
+        "op": {
+          "v": 1,
+          "c": "ZZZZZZZZZZZZZZZZZZZZZZ",
+          "ts": 5,
+          "t": "meta",
+          "name": "from client Z",
+          "owner": "Lisa"
+        }
+      },
+      {
+        "id": "a-meta________________",
+        "op": {
+          "v": 1,
+          "c": "aaaaaaaaaaaaaaaaaaaaaa",
+          "ts": 5,
+          "t": "meta",
+          "name": "from client a",
+          "owner": "Mike"
+        }
+      },
+      {
+        "id": "Z-link________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "link",
+          "list": "YYYYYYYYYYYYYYYYYYYYYY",
+          "key": "1111111111111111111111111111111111111111111"
+        }
+      },
+      {
+        "id": "a-link________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "link",
+          "list": "YYYYYYYYYYYYYYYYYYYYYY",
+          "key": "2222222222222222222222222222222222222222222"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3],
+      [3, 2, 1, 0],
+      [1, 0, 3, 2],
+      [2, 3, 0, 1],
+      [3, 0, 2, 1]
+    ],
+    "initialized": false,
+    "name_": "from client a",
+    "owner": "Mike",
+    "members": {
+      "YYYYYYYYYYYYYYYYYYYYYY": "2222222222222222222222222222222222222222222"
+    },
+    "live": {
+      "YYYYYYYYYYYYYYYYYYYYYY": ["Z-link________________", "a-link________________"]
+    }
+  }
+]
