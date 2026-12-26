@@ -21,7 +21,9 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -79,7 +81,13 @@ fun PasswordField(
     val name = stringResource(label)
     BasicSecureTextField(
         state,
-        Modifier.fillMaxWidth().padding(bottom = 18.dp).semantics { contentType = type },
+        // In Compose 1.13 the field's dots are paint only: accessibility gets the password in plain text. This outer
+        // value wins over the field's own. Autofill has its own property and still gets the real one.
+        // A secure field that only keeps secrets from people who look.
+        Modifier.fillMaxWidth().padding(bottom = 18.dp).semantics {
+            contentType = type
+            editableText = AnnotatedString("\u2022".repeat(state.text.length))
+        },
         enabled = enabled,
         textStyle = TomuTheme.type.body.copy(color = colors.ink),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),

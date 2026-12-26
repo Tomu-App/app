@@ -183,6 +183,18 @@ class BackupTest {
         rule.runOnUiThread { ViewModelProvider(rule.activity)[BackupFlow::class.java] }
     }
 
+    /** Screen readers and other accessibility services read this: never the password itself. */
+    @Test
+    fun `the password fields tell accessibility dots only`() {
+        show()
+        passwords()
+
+        for (label in listOf(R.string.backup_password, R.string.backup_password_repeat)) {
+            val node = field(label).fetchSemanticsNode()
+            assertEquals("\u2022".repeat(PASSWORD.length), node.config[SemanticsProperties.EditableText].text)
+        }
+    }
+
     @Test
     fun `a short password blocks saving`() {
         show()
