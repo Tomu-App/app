@@ -4,9 +4,20 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { LocalStore } from "../src/lib/tomu/db.ts";
 import { newDocRecord } from "../src/lib/tomu/docs.ts";
 import { isSharedLabel, labelKey } from "../src/lib/tomu/shared-labels.ts";
+import { STATE_FLUSH_MS } from "../src/lib/tomu/sync.ts";
 import { startTomu } from "../src/lib/tomu/tomu.svelte.ts";
 import type { DocRecord, LocalLabel, Snapshot } from "../src/lib/tomu/types.ts";
-import { encrypted, fakeSocket, id22, labelDoc, listDoc, offlineOpts, op, outboxOf } from "./helpers.ts";
+import {
+  encrypted,
+  fakeFetch,
+  fakeSocket,
+  id22,
+  labelDoc,
+  listDoc,
+  offlineOpts,
+  op,
+  outboxOf,
+} from "./helpers.ts";
 
 async function stored(dbName: string): Promise<Snapshot> {
   const store = await LocalStore.open(dbName);
@@ -236,5 +247,84 @@ test("shareLabel writes nothing into a doc that came from a link", async () => {
   expect(parseLink(link)!.key === key).toBe(true);
   expect(await outboxOf(opts.dbName!, {})).toEqual([]);
   expect(t.labels).toEqual([]);
+  await t.stop();
+});
+
+/** The commit that removes a private label (the one of a share) hangs until `fail()`; all others run. */
+function holdShare() {
+  const real = LocalStore.prototype.commit;
+  let reject: ((err: Error) => void) | null = null;
+  const spy = vi.spyOn(LocalStore.prototype, "commit").mockImplementation(function (
+    this: LocalStore,
+    change,
+  ) {
+    if (!change.deleteLabels || reject) return real.call(this, change);
+    return new Promise<void>((_, r) => (reject = r));
+  });
+  onTestFinished(() => spy.mockRestore());
+  return { held: () => reject !== null, fail: () => reject!(new Error("commit failed")) };
+}
+
+/** A client with the private label "Familie" over one list, ready to share it, on an open fake socket. */
+async function sharing() {
+  const sock = fakeSocket();
+  const opts = offlineOpts({ connect: sock.connect, fetch: fakeFetch().fetch });
+  const id = newDocId();
+  const key = newDocKey();
+  const list = id22("list");
+  await seed(opts.dbName!, [titled(list, "Liste", [id])], [{ id, name: "Familie", key }]);
+  const t = await startTomu(opts);
+  await t.setDisplayName("Lisa");
+  sock.last().open();
+  return { t, opts, sock, id, key, list };
+}
+
+test("a failing share keeps the label shared when another device shared it meanwhile", async () => {
+  const { t, opts, sock, id, key, list } = await sharing();
+  const commit = holdShare();
+  const failing = expect(t.shareLabel(id)).rejects.toThrow("commit failed");
+  await vi.waitFor(() => expect(commit.held()).toBe(true));
+  // The other device's ops are older than ours, so ours win over its name while they last.
+  const ops = await encrypted(id, key, [
+    [id22("init"), op({ t: "init", kind: "label" })],
+    [id22("meta"), op({ t: "meta", name: "Sippe", owner: "Max" })],
+  ]);
+  sock.last().receive({ type: "ops", doc: id, ops, head: 2 });
+  // Long enough for the state timer to write the doc with lastSeq past those ops.
+  await new Promise((r) => setTimeout(r, STATE_FLUSH_MS + 50));
+  const sent = sock.last().sent.length;
+  commit.fail();
+  await failing;
+
+  expect(t.labels.map((l) => [l.id, l.shared])).toEqual([[id, true]]);
+  expect(t.listInfo(list)!.labelIds).toEqual([]);
+  expect(t.unassigned).toEqual([{ list: "Liste", label: "Familie" }]);
+  // Its name lost against ours, which are gone: everything is fetched again.
+  await vi.waitFor(() =>
+    expect(sock.last().sent.slice(sent)).toContainEqual({
+      type: "subscribe",
+      docs: [{ doc: id, since: 0 }],
+    }),
+  );
+  sock.last().receive({ type: "ops", doc: id, ops, head: 2 });
+  await vi.waitFor(() => expect(t.labels).toEqual([{ id, name: "Sippe", shared: true, owner: null }]));
+  await t.stop();
+
+  const again = await startTomu(opts);
+  expect(again.labels).toEqual([{ id, name: "Sippe", shared: true, owner: null }]);
+  await again.stop();
+  expect((await stored(opts.dbName!)).labels).toEqual([]);
+});
+
+test("an own op written during a failing share does not count as another device's", async () => {
+  const { t, id } = await sharing();
+  const commit = holdShare();
+  const failing = expect(t.shareLabel(id)).rejects.toThrow("commit failed");
+  await vi.waitFor(() => expect(commit.held()).toBe(true));
+  await t.renameLabel(id, "Neu");
+  commit.fail();
+  await failing;
+  expect(t.labels).toEqual([{ id, name: "Familie", shared: false, owner: null }]);
+  expect(t.unassigned).toEqual([]);
   await t.stop();
 });

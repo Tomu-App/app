@@ -66,16 +66,25 @@ export function applyToDoc(rec: DocRecord, opId: string, op: Op): DocRecord {
 }
 
 /**
- * Removes the label ops `ids` from `state` again; `before` is the state without them. What other ops brought stays.
- * Only for ops without `unlink`.
+ * Removes the label ops `ids` from `state` again; `before` is the state without them, `own` the ids of this device's
+ * other unsent ops for the doc. What other ops brought stays. Only for ops without `unlink`.
+ * True when ops of another device arrived meanwhile (one key per label, so it can share the same one). What they
+ * said may have lost against the ops taken back, so they no longer count as seen and have to be fetched again.
  */
-export function takeBackLabelOps(state: LabelState, before: LabelState, ids: ReadonlySet<string>): void {
+export function takeBackLabelOps(
+  state: LabelState,
+  before: LabelState,
+  ids: ReadonlySet<string>,
+  own: ReadonlySet<string>,
+): boolean {
   for (const id of ids) {
     delete state.seen[id];
     delete state.links[id];
   }
-  // Only the first ops of a label hold an `init`, so no other one can have set this meanwhile.
-  state.initialized = before.initialized;
+  const theirs = Object.keys(state.seen).filter((id) => !before.seen[id] && !own.has(id));
+  // Another device writes label ops only into an initialised doc: theirs mean that the label is shared, whatever
+  // became of ours.
+  state.initialized = before.initialized || theirs.length > 0;
   if (ids.has(state.nameStamp?.id ?? "")) {
     state.name = before.name;
     state.nameStamp = before.nameStamp;
@@ -84,6 +93,8 @@ export function takeBackLabelOps(state: LabelState, before: LabelState, ids: Rea
     state.owner = before.owner;
     state.ownerStamp = before.ownerStamp;
   }
+  for (const id of theirs) delete state.seen[id];
+  return theirs.length > 0;
 }
 
 export function isDropped(rec: DocRecord): boolean {

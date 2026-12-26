@@ -349,7 +349,8 @@ export class SyncEngine {
       if (before && rec.kind === "label") {
         // Not sent yet: `stored` is still false.
         this.outbox = this.outbox.filter((e) => !rows.includes(e));
-        takeBackLabelOps(rec.state, before, new Set(rows.map((r) => r.env.id)));
+        const own = new Set(this.outbox.filter((e) => e.doc === docId).map((e) => e.env.id));
+        if (takeBackLabelOps(rec.state, before, new Set(rows.map((r) => r.env.id)), own)) this.refetch(rec);
         // The state may have been written meanwhile, with these ops.
         this.markDirty(docId);
         this.emitStatus();
@@ -370,6 +371,16 @@ export class SyncEngine {
         if (changed.size > 0) this.opts.onChange(changed);
       });
     }
+  }
+
+  /** Fetches every op of the doc again. Queued, so that a message being processed cannot move lastSeq up after it. */
+  private refetch(rec: DocRecord): void {
+    this.run(() => {
+      if (this.docs.get(rec.id) !== rec) return;
+      rec.lastSeq = 0;
+      this.markDirty(rec.id);
+      if (this.ready) this.subscribeDocs([rec]);
+    });
   }
 
   /**
