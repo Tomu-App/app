@@ -126,7 +126,9 @@ test("opening the link of a private label removes it and writes no ops; nothing 
 
 test("the label's ops arrive after its link was opened: only lists outside it are reported, once caught up", async () => {
   const sock = fakeSocket();
-  const opts = offlineOpts({ connect: sock.connect, fetch: fakeFetch().fetch });
+  // offlineOpts has `online: null`: without this the "online" event below is shouting into the void, and
+  // the test only passes when the reconnect backoff (1 s, +-20 %) happens to beat waitFor's 1 s timeout.
+  const opts = offlineOpts({ connect: sock.connect, fetch: fakeFetch().fetch, online: window });
   const id = newDocId();
   const key = newDocKey();
   const inside = id22("inside");
@@ -156,11 +158,11 @@ test("the label's ops arrive after its link was opened: only lists outside it ar
   await vi.waitFor(() => expect(t.labels.map((l) => l.name)).toEqual(["Sippe"]));
   expect(t.unassigned).toEqual([]);
   // Losing the connection in the middle is not catching up.
+  const sockets = sock.sockets.length;
   sock.last().close();
   await t.createFolder("Neu");
   expect(t.unassigned).toEqual([]);
 
-  const sockets = sock.sockets.length;
   window.dispatchEvent(new Event("online"));
   await vi.waitFor(() => expect(sock.sockets.length).toBeGreaterThan(sockets));
   sock.last().open();
