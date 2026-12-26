@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -172,7 +173,13 @@ class BackupTest {
     private fun toPicker() {
         passwords()
         tap(R.string.backup_save)
-        await { pickers.asked.isNotEmpty() }
+        // Seen once on CI: no picker after 20 s and no clue why. This makes the next time talk.
+        try {
+            await { pickers.asked.isNotEmpty() }
+        } catch (e: ComposeTimeoutException) {
+            val flow = harness.ui.backup
+            throw AssertionError("no save picker: saving=${flow.saving} error=${flow.saveError} picker=${flow.picker}", e)
+        }
     }
 
     /** Opens without the slow key derivation and restores what `result` says. */
