@@ -54,6 +54,10 @@ adb reverse tcp:3000 tcp:3000
 
 On an emulator below Android 17, `-Ptomu.apiUrl=http://10.0.2.2:3000` works without `adb reverse`. Use it to test airplane mode: a connection through `adb reverse` stays up in airplane mode.
 
+## Update check
+
+The release build asks `https://tomu.foo/api/android/latest` at most once a day, when the app comes to the front, and hints at a newer version above the lists. `-Ptomu.updateCheck=false` builds a release without it, for a store that brings updates itself. A debug build does not ask, unless `-Ptomu.updateUrl=...` names what to ask.
+
 ## Backup
 
 Settings has "Save" and "Restore" under the Backup heading, and the first step of onboarding can restore. The file is the same as the web app's, so it moves both ways. Format and test vectors: [`protocol/README.md`](../../protocol/README.md). The restore rules are in `core/src/main/kotlin/foo/tomu/core/backup/Restore.kt`, the file pickers and dialogs in `app` (`ui/BackupFlow.kt`).

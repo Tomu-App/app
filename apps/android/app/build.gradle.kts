@@ -10,6 +10,7 @@ plugins {
 }
 
 private val apiUrl = "https://api.tomu.foo"
+private val updateUrl = "https://tomu.foo/api/android/latest"
 
 // The release version comes from -PreleaseVersion=1.2.3 (the workflow takes it from the tag). Absent: 1 / "1.0".
 // versionCode = major * 10000 + minor * 100 + patch.
@@ -63,6 +64,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
+        // Only the release build looks for updates, and debug when given a server to ask.
+        buildConfigField("boolean", "UPDATE_CHECK", "false")
     }
 
     androidResources {
@@ -88,8 +92,15 @@ android {
             // For a sync server of your own: -Ptomu.apiUrl=http://localhost:3000 and `adb reverse tcp:3000 tcp:3000`.
             // 10.0.2.2 works on emulators only below Android 17, which asks a permission for the local network.
             providers.gradleProperty("tomu.apiUrl").orNull?.let { buildConfigField("String", "API_URL", "\"$it\"") }
+            providers.gradleProperty("tomu.updateUrl").orNull?.let {
+                buildConfigField("String", "UPDATE_URL", "\"$it\"")
+                buildConfigField("boolean", "UPDATE_CHECK", "true")
+            }
         }
         release {
+            // -Ptomu.updateCheck=false for a build whose store brings the updates, as Play does.
+            val check = providers.gradleProperty("tomu.updateCheck").orNull != "false"
+            buildConfigField("boolean", "UPDATE_CHECK", "$check")
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
@@ -101,6 +112,7 @@ android {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".perf"
+            buildConfigField("boolean", "UPDATE_CHECK", "false")
         }
     }
     compileOptions {

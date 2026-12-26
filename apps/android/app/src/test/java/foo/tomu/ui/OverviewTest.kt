@@ -2,6 +2,7 @@ package foo.tomu.ui
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -15,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import foo.tomu.R
 import foo.tomu.ui.components.LabelPicker
 import foo.tomu.ui.theme.TomuTheme
+import foo.tomu.update.UpdateCheck
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,7 +32,12 @@ class OverviewTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val harness = UiHarness(rule)
+    private val updates = UpdateCheck(
+        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("update-test", Context.MODE_PRIVATE),
+        versionCode = 1,
+        now = { 0L },
+    ) { 10100 }
+    private val harness = UiHarness(rule, updates = updates)
     private val tomu = harness.tomu
 
     @After
@@ -42,6 +49,21 @@ class OverviewTest {
     private fun newListButton() = rule.onNode(hasText(string(R.string.new_list)) and hasClickAction())
 
     private fun top(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+
+    // The answer arrives after the lists are on screen: a row added above the first one would stay out of view.
+    @Test
+    fun `a hint that arrives later is in view until Not now`() {
+        runBlocking { tomu.createList("Shopping") }
+        harness.show(Screen.Overview)
+        rule.onNodeWithText(string(R.string.update_hint)).assertDoesNotExist()
+
+        runBlocking { updates.check() }
+
+        rule.onNodeWithText(string(R.string.update_hint)).assertIsDisplayed()
+        rule.onNodeWithText(string(R.string.update_open)).assertIsDisplayed()
+        rule.onNodeWithText(string(R.string.update_dismiss)).performClick()
+        rule.onNodeWithText(string(R.string.update_hint)).assertDoesNotExist()
+    }
 
     @Test
     fun `empty overview offers a new list`() {

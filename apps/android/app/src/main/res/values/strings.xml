@@ -177,4 +177,7 @@
     <string name="settings_delete_buttons_label">Show text instead of an icon</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_licences">Open source licences</string>
+    <string name="update_hint">A new version of Tomu is available.</string>
+    <string name="update_open">Download</string>
+    <string name="update_dismiss">Not now</string>
 </resources>
