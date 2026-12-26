@@ -23,6 +23,7 @@ import type { Connect } from "./connection.ts";
 import { LocalStore } from "./db.ts";
 import { newDocRecord } from "./docs.ts";
 import { cleanMultiline } from "./items.ts";
+import { isSharedLabel, labelKey } from "./shared-labels.ts";
 import { SyncEngine } from "./sync.ts";
 import type {
   BinDays,
@@ -124,6 +125,7 @@ export class Tomu {
   #bin = $state.raw<ListInfo[]>([]);
   #labels = $state.raw<LabelInfo[]>([]);
   #folders = $state.raw<Folder[]>([]);
+  #unassigned = $state.raw<{ list: string; label: string }[]>([]);
   #views = $state.raw<Map<string, ListView>>(new Map());
   /** Bumped on every rebuild, so `docStatus` reads are tracked. */
   #rev = $state.raw(0);
@@ -233,6 +235,14 @@ export class Tomu {
   }
   get folders(): Folder[] {
     return this.#folders;
+  }
+  /** Lists (title) that lost a private label (name) because the label is shared; until dismissed. */
+  get unassigned(): { list: string; label: string }[] {
+    return this.#unassigned;
+  }
+
+  dismissUnassigned(): void {
+    this.#unassigned = [];
   }
 
   list(id: string): ListView | null {
@@ -461,7 +471,7 @@ export class Tomu {
 
   async createLabel(name: string): Promise<string> {
     const eng = this.#eng();
-    const label = { id: newDocId(), name: bounded(name, MAX_LABEL_NAME, "label name") };
+    const label = { id: newDocId(), name: bounded(name, MAX_LABEL_NAME, "label name"), key: newDocKey() };
     await eng.commitLocal({ putLabels: [label] });
     this.#privLabels = [...this.#privLabels, label];
     this.#rebuild(null);
@@ -473,7 +483,7 @@ export class Tomu {
     const text = bounded(name, MAX_LABEL_NAME, "label name");
     const priv = this.#privLabels.find((l) => l.id === id);
     if (priv) {
-      const next = { id, name: text };
+      const next = { ...priv, name: text };
       await eng.commitLocal({ putLabels: [next] });
       this.#privLabels = this.#privLabels.map((l) => (l.id === id ? next : l));
       this.#rebuild(null);
@@ -519,7 +529,8 @@ export class Tomu {
     const want = new Set(desired);
     const labelOps: { label: string; op: Op }[] = [];
     for (const rec of eng.docs.values()) {
-      if (rec.kind !== "label") continue;
+      // A label that is still private here has a doc only from an interrupted share: nothing is linked into it.
+      if (rec.kind !== "label" || privIds.has(rec.id)) continue;
       const member = labelMembers(rec.state).has(listId);
       if (rec.full && want.has(rec.id) !== member) throw new Error(`label ${rec.id} is full`);
       if (want.has(rec.id) && !member)
@@ -561,13 +572,13 @@ export class Tomu {
     const eng = this.#eng();
     const existing = eng.docs.get(labelId);
     const priv = this.#privLabels.find((l) => l.id === labelId);
-    // Done already: the private label is gone or the label doc has its ops. Otherwise (first call, or a share that
+    // Done already, here or on another device, or the private label is gone. Otherwise (first call, or a share that
     // was interrupted after the doc was stored) the ops are written now.
-    if (existing?.kind === "label" && (!priv || existing.state.initialized))
+    if (existing && (isSharedLabel(existing) || (!priv && existing.kind === "label")))
       return buildLink(labelId, existing.key);
     if (!priv) throw new Error(`unknown label ${labelId}`);
     if (!this.#displayName) throw new DisplayNameRequiredError();
-    const rec = existing ?? newDocRecord(labelId, newDocKey(), "own", "label");
+    const rec = existing ?? newDocRecord(labelId, labelKey(priv, existing), "own", "label");
     if (!existing) await eng.addDoc(rec);
     // Read only now: the label may have been renamed, and others created, while the doc was stored.
     const at = this.#privLabels.findIndex((l) => l.id === labelId);
@@ -793,10 +804,44 @@ export class Tomu {
     await this.#eng().localOps(docId, ops, extra);
   }
 
+  /**
+   * Removes the private labels that turned out to be shared, from the device and from their lists, and remembers
+   * which lists lose one without being in the shared label. Writes no ops: a list that was only privately under the
+   * label must not reach everyone who has the link.
+   */
+  #settle(): void {
+    const eng = this.#engine!;
+    const gone = this.#privLabels.filter((l) => isSharedLabel(eng.docs.get(l.id)));
+    if (gone.length === 0) return;
+    const ids = new Set(gone.map((l) => l.id));
+    const affected = [...eng.docs.values()].filter((r) => r.labels.some((l) => ids.has(l)));
+    const lost = gone.flatMap((label) => {
+      const doc = eng.docs.get(label.id);
+      const members = doc?.kind === "label" ? labelMembers(doc.state) : null;
+      return affected.flatMap((r) =>
+        r.kind === "list" && r.labels.includes(label.id) && !members?.has(r.id)
+          ? [{ list: r.state.title, label: label.name }]
+          : [],
+      );
+    });
+    this.#privLabels = this.#privLabels.filter((l) => !ids.has(l.id));
+    this.#unassigned = [...this.#unassigned, ...lost];
+    // A failed commit is not taken back here: the label stays shared whatever the disk says, and bringing it back
+    // would settle it again at once, forever. What is still stored is settled at the next start.
+    void eng
+      .updateDocs(
+        affected.map((r) => ({ ...r, labels: r.labels.filter((l) => !ids.has(l)) })),
+        { deleteLabels: [...ids] },
+      )
+      .catch(() => console.warn("could not save the removal of a shared label"));
+  }
+
   /** Rebuilds lists, labels and the views of `changed` lists as new objects (null: all views). */
   #rebuild(changed: ReadonlySet<string> | null): void {
     const eng = this.#engine;
     if (!eng) return;
+    // Here, because every change of a label doc ends up here, and the start too: no label is ever shown twice.
+    this.#settle();
     const privIds = new Set(this.#privLabels.map((l) => l.id));
     const labelsOfList = new Map<string, string[]>();
     const shared: LabelInfo[] = [];

@@ -30,8 +30,11 @@ export type DocRecord = DocBase &
 /** `n` is autoincrement and gives FIFO order. */
 export type OutboxEntry = { n: number; doc: string; env: Envelope };
 
-/** Private label; id from newDocId(). */
-export type LocalLabel = { id: string; name: string };
+/**
+ * Private label; id from newDocId(). `key` is the document key that sharing uses, so that one label shared from two
+ * devices is one label. Never shown; missing on labels made before labels had one.
+ */
+export type LocalLabel = { id: string; name: string; key?: string };
 export type Folder = { id: string; name: string };
 /** How many days a deleted list stays in the local bin; 0 = bin off. */
 export type BinDays = 0 | 7 | 30;
