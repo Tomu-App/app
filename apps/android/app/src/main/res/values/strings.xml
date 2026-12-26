@@ -147,6 +147,25 @@
     <string name="bin_delete_named">Delete %1$s now</string>
     <string name="bin_remove_now">Remove now</string>
     <string name="bin_remove_named">Remove %1$s now</string>
+    <string name="backup_heading">Backup</string>
+    <string name="backup_save">Save backup</string>
+    <string name="backup_restore">Restore backup</string>
+    <string name="backup_warning">Without the password the file is worthless, nobody can reset it. Whoever has the file and the password can read and change all your lists.</string>
+    <string name="backup_password">Password</string>
+    <string name="backup_password_repeat">Repeat password</string>
+    <string name="backup_password_short">At least 8 characters.</string>
+    <string name="backup_password_differs">The passwords are not the same.</string>
+    <string name="backup_last">Last saved: %1$s</string>
+    <string name="backup_working">One moment …</string>
+    <string name="backup_wrong_password">Wrong password, or the file is damaged.</string>
+    <string name="backup_not_backup">This is not a Tomu backup.</string>
+    <string name="backup_newer">This backup is from a newer Tomu. Update Tomu first.</string>
+    <string name="backup_damaged">The file is damaged.</string>
+    <string name="backup_too_large">Your lists are too large for a backup file.</string>
+    <string name="backup_restored">Lists added: %1$d</string>
+    <string name="backup_unassigned">These lists lost a label, so nothing gets shared. Add it again if you want:</string>
+    <string name="backup_unassigned_item">%1$s: %2$s</string>
+    <string name="backup_close">Done</string>
 
     <!-- Only in the Android app. -->
     <string name="change_order">Change order</string>

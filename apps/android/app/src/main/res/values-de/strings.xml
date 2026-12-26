@@ -147,6 +147,25 @@
     <string name="bin_delete_named">%1$s jetzt löschen</string>
     <string name="bin_remove_now">Jetzt entfernen</string>
     <string name="bin_remove_named">%1$s jetzt entfernen</string>
+    <string name="backup_heading">Sicherung</string>
+    <string name="backup_save">Sicherung speichern</string>
+    <string name="backup_restore">Sicherung wiederherstellen</string>
+    <string name="backup_warning">Ohne das Passwort ist die Datei wertlos, niemand kann es zurücksetzen. Wer Datei und Passwort hat, kann alle deine Listen lesen und ändern.</string>
+    <string name="backup_password">Passwort</string>
+    <string name="backup_password_repeat">Passwort wiederholen</string>
+    <string name="backup_password_short">Mindestens 8 Zeichen.</string>
+    <string name="backup_password_differs">Die Passwörter sind nicht gleich.</string>
+    <string name="backup_last">Zuletzt gespeichert: %1$s</string>
+    <string name="backup_working">Einen Moment …</string>
+    <string name="backup_wrong_password">Falsches Passwort oder die Datei ist beschädigt.</string>
+    <string name="backup_not_backup">Das ist keine Tomu-Sicherung.</string>
+    <string name="backup_newer">Diese Sicherung stammt von einem neueren Tomu. Aktualisiere Tomu zuerst.</string>
+    <string name="backup_damaged">Die Datei ist beschädigt.</string>
+    <string name="backup_too_large">Deine Listen sind zu groß für eine Sicherungsdatei.</string>
+    <string name="backup_restored">Hinzugefügte Listen: %1$d</string>
+    <string name="backup_unassigned">Diese Listen haben ein Label verloren, damit nichts geteilt wird. Füge es wieder hinzu, wenn du magst:</string>
+    <string name="backup_unassigned_item">%1$s: %2$s</string>
+    <string name="backup_close">Fertig</string>
 
     <!-- Only in the Android app. -->
     <string name="change_order">Reihenfolge ändern</string>

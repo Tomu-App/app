@@ -9,9 +9,11 @@
   import { getLocale } from "#lib/paraglide/runtime.js";
   import { m } from "#lib/paraglide/messages.js";
   import type { Tomu } from "#lib/tomu/index.js";
+  import Dialog from "./Dialog.svelte";
   import DocumentTitle from "./DocumentTitle.svelte";
   import Onboarding from "./Onboarding.svelte";
   import Sheet from "./Sheet.svelte";
+  import UnassignedNotice from "./UnassignedNotice.svelte";
   import UndoBar from "./UndoBar.svelte";
 
   let {
@@ -86,6 +88,18 @@
 {:else}
   {@render children?.()}
   <UndoBar />
+  <!-- Closing it in any way counts as read. -->
+  <Dialog
+    bind:open={
+      () => tomu.unassigned.length > 0,
+      (open) => {
+        if (!open) tomu.dismissUnassigned();
+      }
+    }
+    title={m.labels_heading()}
+  >
+    <UnassignedNotice items={tomu.unassigned} ondone={() => tomu.dismissUnassigned()} />
+  </Dialog>
 {/if}
 
 <style>

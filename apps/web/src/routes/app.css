@@ -121,7 +121,8 @@ body > div {
 }
 
 /* Text fields, shared by every form. */
-input[type="text"] {
+input[type="text"],
+input[type="password"] {
   min-width: 0;
   min-height: 3.5rem;
   padding: 0 0.75rem;
