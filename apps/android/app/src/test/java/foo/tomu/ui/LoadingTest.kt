@@ -27,7 +27,7 @@ class LoadingTest {
 
     private fun open() = rule.setContent {
         val ui = harness.ui
-        TomuApp(starting, ui.pending, ui.binUndo, MainScope(), LinkInbox()) {}
+        TomuApp(starting, ui.pending, ui.binUndo, MainScope(), LinkInbox(), BackupFlow()) {}
     }
 
     private fun loading() = rule.onNodeWithTag("loading")

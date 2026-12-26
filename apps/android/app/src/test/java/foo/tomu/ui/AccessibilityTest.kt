@@ -1,5 +1,6 @@
 package foo.tomu.ui
 
+import android.os.Looper
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
@@ -31,6 +32,10 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.toSize
 import foo.tomu.R
 import foo.tomu.core.MemoryStore
+import foo.tomu.core.RestoreResult
+import foo.tomu.core.Unassigned
+import foo.tomu.core.backup.BackupPayload
+import foo.tomu.core.backup.BackupSettings
 import foo.tomu.core.id22
 import foo.tomu.core.labelDoc
 import foo.tomu.core.op
@@ -50,6 +55,7 @@ import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -370,6 +376,33 @@ class AccessibilityTest(private val dark: Boolean) {
 
         tap(R.string.confirm_cancel)
         icon(R.string.settings_delete_item, "Family").performScrollTo().performClick()
+        check()
+    }
+
+    @Test
+    fun `restore dialog and its result`() {
+        val docs = FakeDocs.create()
+        docs.file("in.tomu").writeText("{}")
+        val flow = BackupFlow(
+            open = { _, _ -> BackupPayload(
+                emptyList(), emptyList(), emptyMap(), emptyList(), emptyList(), BackupSettings("", false, 0),
+            ) },
+            restoreInto = { RestoreResult(1, listOf(Unassigned("Weekend plans", "Family"))) },
+        )
+        started = UiHarness(rule, store, flow)
+        show(Screen.Settings)
+        rule.runOnUiThread { flow.opened(docs.uri("in.tomu"), rule.activity.contentResolver) }
+        rule.waitUntil(20_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            flow.file != null
+        }
+        check()
+
+        rule.runOnUiThread { flow.restore(tomu, "password") }
+        rule.waitUntil(20_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            flow.result != null
+        }
         check()
     }
 

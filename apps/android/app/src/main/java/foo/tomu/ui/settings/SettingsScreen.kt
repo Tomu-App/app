@@ -1,4 +1,4 @@
-// apps/web/src/routes/settings/+page.svelte, without the backup.
+// apps/web/src/routes/settings/+page.svelte.
 package foo.tomu.ui.settings
 
 import androidx.activity.compose.BackHandler
@@ -161,6 +161,13 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
             NewName(R.string.settings_folder_new_field, ui) { createFolder(it) }
         }
         Filtered(R.string.settings_language_heading, names = listOf("Deutsch", "English")) { Language() }
+        Filtered(
+            R.string.backup_heading,
+            R.string.backup_warning,
+            R.string.backup_password,
+            R.string.backup_save,
+            R.string.backup_restore,
+        ) { BackupSection(state, ui) }
         Filtered(
             R.string.settings_about_heading,
             R.string.settings_about_text,

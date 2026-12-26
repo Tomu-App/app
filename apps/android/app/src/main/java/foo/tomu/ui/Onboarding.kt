@@ -82,6 +82,15 @@ fun Onboarding(state: TomuState, ui: Ui, offline: Boolean) {
     // A note about a failed save belongs to the step it happened on.
     LaunchedEffect(step) { ui.clearFailed() }
 
+    // Who restored has their name and lists: on to the last question, which a backup does not answer.
+    LaunchedEffect(ui.backup.restoredAtStart) {
+        if (!ui.backup.restoredAtStart) return@LaunchedEffect
+        ui.backup.restoredAtStart = false
+        name.setTextAndPlaceCursorAtEnd(ui.tomu.state.value.displayName)
+        nameEmpty = false
+        step = STEPS
+    }
+
     fun save(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -125,7 +134,12 @@ fun Onboarding(state: TomuState, ui: Ui, offline: Boolean) {
                     style = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold),
                 )
                 when (step) {
-                    1 -> Section(R.string.settings_language_heading) { Language() }
+                    1 -> {
+                        Section(R.string.settings_language_heading) { Language() }
+                        Section(R.string.backup_heading) {
+                            GhostButton(stringResource(R.string.backup_restore), ui.backup::chooseFile)
+                        }
+                    }
                     2 -> Section(R.string.settings_name_heading) {
                         Hint(stringResource(R.string.settings_name_hint))
                         TitleField(

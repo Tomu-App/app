@@ -18,6 +18,7 @@ class Ui(
     val pending: PendingDeletes,
     val binUndo: BinUndo,
     private val scope: CoroutineScope,
+    val backup: BackupFlow,
 ) {
     private val _failed = MutableStateFlow(false)
 

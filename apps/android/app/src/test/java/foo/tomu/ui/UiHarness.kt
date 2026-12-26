@@ -13,15 +13,22 @@ import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
 /** The shell on a client of its own: nothing stored unless the test says so, never connected. */
-class UiHarness(private val rule: ComposeContentTestRule, store: MemoryStore = MemoryStore()) {
-    private val scope = MainScope()
+class UiHarness(
+    private val rule: ComposeContentTestRule,
+    store: MemoryStore = MemoryStore(),
+    backup: BackupFlow = BackupFlow(),
+) {
+    val scope = MainScope()
     val tomu: Tomu = runBlocking { Tomu.start(store, FakeTransport(), "https://api.test") }
-    val ui = Ui(tomu, Navigator(), PendingDeletes(scope), BinUndo(scope) { tomu.restoreList(it) }, scope)
+    val ui = Ui(tomu, Navigator(), PendingDeletes(scope), BinUndo(scope) { tomu.restoreList(it) }, scope, backup)
 
     fun show(screen: Screen, largeView: Boolean = false) {
         runBlocking { tomu.setLargeView(largeView) }
         if (screen != Screen.Overview) ui.nav.open(screen)
-        rule.setContent { Shell(ui) }
+        rule.setContent {
+            Shell(ui)
+            BackupHost(ui)
+        }
     }
 
     /** Changes run on the main thread, which Robolectric only works off when told to. */

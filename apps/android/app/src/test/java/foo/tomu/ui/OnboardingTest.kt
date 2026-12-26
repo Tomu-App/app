@@ -3,6 +3,10 @@ package foo.tomu.ui
 import android.content.Intent
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -54,6 +58,8 @@ class OnboardingTest {
     private val store = MemoryStore()
     private val scope = MainScope()
     private val links = LinkInbox()
+    private val pickers = Pickers()
+    private val backup = BackupFlow()
     private lateinit var tomu: Tomu
 
     @Before
@@ -62,7 +68,11 @@ class OnboardingTest {
         val client = CompletableDeferred<Tomu?>(tomu)
         val pending = PendingDeletes(scope)
         val binUndo = BinUndo(scope) { tomu.restoreList(it) }
-        tester.setContent { TomuApp(client, pending, binUndo, scope, links) {} }
+        tester.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides pickers) {
+                TomuApp(client, pending, binUndo, scope, links, backup) {}
+            }
+        }
         rule.waitForIdle()
     }
 
@@ -225,6 +235,36 @@ class OnboardingTest {
         // Another step starts without the note.
         tap(R.string.onboarding_back)
         rule.onNodeWithText(string(R.string.save_failed)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a restore in the first step continues at the delete buttons`() {
+        val docs = FakeDocs.create()
+        val other = runBlocking { Tomu.start(MemoryStore(), FakeTransport(), "https://api.test") }
+        runBlocking {
+            other.setDisplayName("Kim")
+            other.createList("Groceries")
+            docs.file("in.tomu").writeBytes(other.exportBackup("correct horse"))
+            other.stop()
+        }
+        tap(R.string.backup_restore)
+        await { pickers.asked.isNotEmpty() }
+        rule.runOnUiThread { pickers.answer(docs.uri("in.tomu")) }
+        rule.waitForIdle()
+        rule.onNode(hasSetTextAction()).performTextReplacement("correct horse")
+        rule.onNode(hasText(string(R.string.backup_restore)) and hasClickAction() and hasAnyAncestor(isDialog()))
+            .performClick()
+        await { exists(string(R.string.backup_restored, 1)) }
+        assertStep(1)
+
+        tap(R.string.backup_close)
+
+        awaitStep(4)
+        assertFalse(tomu.state.value.onboarded)
+        // The name from the file is what step two shows.
+        tap(R.string.onboarding_back)
+        tap(R.string.onboarding_back)
+        rule.onNode(hasSetTextAction() and hasText("Kim")).assertExists()
     }
 
     @Test

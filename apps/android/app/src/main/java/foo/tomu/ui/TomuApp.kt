@@ -90,6 +90,7 @@ fun TomuApp(
     binUndo: BinUndo,
     scope: CoroutineScope,
     links: LinkInbox,
+    backup: BackupFlow,
     onLinkDone: () -> Unit,
 ) {
     // Outside the branch below, so that it is restored before the client is there.
@@ -119,7 +120,7 @@ fun TomuApp(
     val client = started?.client
     if (client != null) {
         val state by client.state.collectAsState()
-        val ui = remember(client, nav) { Ui(client, nav, pending, binUndo, scope) }
+        val ui = remember(client, nav) { Ui(client, nav, pending, binUndo, scope, backup) }
         // Who follows a link sees its list before anything else. A link that still waits counts too: it has not
         // reached the navigation yet in the first frame.
         if (!state.onboarded && !nav.viaShare && link == null) {
@@ -127,6 +128,7 @@ fun TomuApp(
         } else {
             Shell(ui, opening = link != null)
         }
+        BackupHost(ui)
     } else {
         TomuTheme {
             // Nothing waits for the animation: the screens replace it as soon as the client is there.

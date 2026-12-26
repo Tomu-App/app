@@ -58,7 +58,8 @@ fun GhostButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color = TomuTheme.colors.ink,
-) = TextAction(text, onClick, true, Color.Transparent, color, color, modifier)
+    enabled: Boolean = true,
+) = TextAction(text, onClick, enabled, Color.Transparent, color, color, modifier)
 
 /** Whether [DeleteButton] shows its text instead of the icon, as chosen in the settings. */
 val LocalDeleteText = staticCompositionLocalOf { false }

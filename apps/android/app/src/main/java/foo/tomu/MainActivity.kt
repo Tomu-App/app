@@ -8,11 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import foo.tomu.ui.BackupFlow
 import foo.tomu.ui.TomuApp
 
 class MainActivity : AppCompatActivity() {
     private val app get() = application as TomuApplication
     private val links by viewModels<LinkInbox>()
+    private val backup by viewModels<BackupFlow>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -20,7 +22,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         receive(intent, restored = savedInstanceState != null)
         // The intent holds no link any more once it is stored.
-        setContent { TomuApp(app.tomu, app.pending, app.binUndo, app.scope, links) { intent.data = null } }
+        setContent { TomuApp(app.tomu, app.pending, app.binUndo, app.scope, links, backup) { intent.data = null } }
     }
 
     override fun onNewIntent(intent: Intent) {

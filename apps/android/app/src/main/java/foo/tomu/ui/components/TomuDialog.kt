@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -38,8 +39,15 @@ import foo.tomu.ui.theme.TomuTheme
  * is a window of its own, which the large view of the screen behind it does not reach.
  */
 @Composable
-fun TomuDialog(title: String, largeView: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+fun TomuDialog(
+    title: String,
+    largeView: Boolean,
+    onClose: () -> Unit,
+    closable: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // Not closable: neither the button nor back or a tap beside it does anything.
+    Dialog({ if (closable) onClose() }, DialogProperties(usePlatformDefaultWidth = false)) {
         LargeScale(largeView) {
             val colors = TomuTheme.colors
             Surface(
@@ -57,7 +65,13 @@ fun TomuDialog(title: String, largeView: Boolean, onClose: () -> Unit, content: 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(title, Modifier.weight(1f).semantics { heading() }, style = TomuTheme.type.rowTitle)
-                        IconButton(onClose, Modifier.size(54.dp).border(3.dp, colors.ink, RoundedCornerShape(6.dp))) {
+                        IconButton(
+                            onClose,
+                            Modifier.size(54.dp)
+                                .alpha(if (closable) 1f else 0.45f)
+                                .border(3.dp, colors.ink, RoundedCornerShape(6.dp)),
+                            enabled = closable,
+                        ) {
                             Icon(
                                 painterResource(R.drawable.ic_close),
                                 stringResource(R.string.dialog_close),
