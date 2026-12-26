@@ -13,6 +13,7 @@ import type { LocalStore } from "./db.ts";
 import { applyToDoc, isDropped, newDocRecord, takeBackLabelOps } from "./docs.ts";
 import { Pacer, SEND_BURST, SEND_RATE } from "./pacer.ts";
 import { reconcile } from "./reconcile.ts";
+import type { DeviceState, RestorePlan } from "./restore.ts";
 import type { Change, DocRecord, Snapshot, SyncStatus, TombstoneKind } from "./types.ts";
 
 /** Delay before changed state + lastSeq pairs are written to IndexedDB (one commit for all waiting docs). */
@@ -37,6 +38,11 @@ export type EngineOptions = {
 };
 
 type Sequenced = Envelope & { seq: number };
+
+/** The part of the device state that the engine does not hold. */
+export type LocalState = Pick<DeviceState, "labels" | "folders"> & {
+  settings: Omit<DeviceState["settings"], "clockLast">;
+};
 
 /**
  * In-memory mirror of an outbox row (FIFO order). `stored` is false until the row is committed to IndexedDB.
@@ -141,6 +147,8 @@ export class SyncEngine {
   private stopped = false;
   /** Local ops that are being encrypted or stored. `stop()` waits for them. */
   private readonly localRuns = new Set<Promise<void>>();
+  /** The running restore, which never rejects. `stop()` waits for it too. */
+  private restoring: Promise<unknown> = Promise.resolve();
 
   private outbox: Pending[];
   /** Op ids sent on the current connection (not yet acked). Reset on every close and open. */
@@ -228,14 +236,8 @@ export class SyncEngine {
   /** Stops the socket, lets running local ops finish and writes pending state. */
   async stop(): Promise<void> {
     this.started = false;
-    this.gen++;
-    this.ready = false;
-    this.resetSending();
-    for (const t of [this.createTimer, this.missingTimer]) if (t) clearTimeout(t);
-    this.createTimer = this.missingTimer = null;
-    this.conn.stop();
-    // Cleared in queue order: messages already queued must still see the catch-up state they arrived under.
-    this.run(() => this.catchingUp.clear());
+    this.disconnect();
+    await this.restoring;
     while (this.localRuns.size > 0) await Promise.allSettled(this.localRuns);
     this.stopped = true;
     await this.flush();
@@ -262,6 +264,94 @@ export class SyncEngine {
       for (const id of ids) this.pending.add(id);
       this.scheduleFlush();
     }
+  }
+
+  /** Drops the socket and every timer that would talk to the server. `conn.start()` takes it up again. */
+  private disconnect(): void {
+    this.gen++;
+    this.ready = false;
+    this.resetSending();
+    for (const t of [this.createTimer, this.missingTimer]) if (t) clearTimeout(t);
+    this.createTimer = this.missingTimer = null;
+    this.conn.stop();
+    // Cleared in queue order: messages already queued must still see the catch-up state they arrived under.
+    this.run(() => this.catchingUp.clear());
+  }
+
+  /** What a backup holds and a restore is planned against: the live records, to be read and not kept. */
+  deviceState(local: LocalState): DeviceState {
+    return {
+      docs: [...this.docs.values()],
+      outbox: this.outbox.map(({ doc, env }) => ({ doc, env })),
+      tombstones: [...this.tombstones].map(([id, kind]) => ({ id, kind })),
+      labels: local.labels,
+      folders: local.folders,
+      settings: { ...local.settings, clockLast: this.clock.last },
+    };
+  }
+
+  /**
+   * Applies a restore while nothing else changes: disconnects, waits for running ops and writes pending state, then
+   * commits the change of `plan` in one go and takes it over in memory. When the commit fails, nothing changed.
+   * The caller keeps new local changes away until this resolves. `applied` runs in the same synchronous block as the
+   * memory update, so that nobody sees the docs without the labels, folders and settings.
+   */
+  async restore(
+    plan: (device: DeviceState) => RestorePlan,
+    host: { local(): LocalState; applied(change: RestorePlan["change"]): void },
+  ): Promise<RestorePlan> {
+    if (!this.started) throw new Error("sync engine is stopped");
+    const run = this.runRestore(plan, host);
+    this.restoring = run.catch(() => undefined);
+    return run;
+  }
+
+  private async runRestore(
+    plan: Parameters<SyncEngine["restore"]>[0],
+    host: Parameters<SyncEngine["restore"]>[1],
+  ): Promise<RestorePlan> {
+    this.disconnect();
+    this.emitStatus();
+    let result: RestorePlan;
+    try {
+      while (this.localRuns.size > 0) await Promise.allSettled(this.localRuns);
+      await this.flush();
+      result = plan(this.deviceState(host.local()));
+      await this.opts.store.commit(result.change);
+      this.adopt(result);
+      host.applied(result.change);
+    } finally {
+      // `started` is false when `stop()` came meanwhile: the socket stays closed then.
+      if (this.started) {
+        this.conn.start();
+        this.scheduleMissing();
+      }
+    }
+    // The restored labels may name lists without a record, or leave label-only lists in no label.
+    this.reconcileDue = true;
+    this.run(async () => {
+      const changed = new Set<string>();
+      await this.maybeReconcile(changed);
+      if (changed.size > 0) this.opts.onChange(changed);
+    });
+    await this.inbox;
+    return result;
+  }
+
+  /** Brings memory up to the committed change of a restore. */
+  private adopt({ change, stamps }: RestorePlan): void {
+    // Whole records: the key may be another one than before.
+    for (const rec of change.putDocs ?? []) {
+      this.docs.set(rec.id, rec);
+      this.keys.delete(rec.id);
+    }
+    for (const t of change.addTombstones ?? []) this.tombstones.set(t.id, t.kind);
+    for (const id of change.deleteTombstones ?? []) this.tombstones.delete(id);
+    for (const { doc, env, link } of change.addOutbox ?? [])
+      this.outbox.push({ doc, env, link, stored: true });
+    for (const ts of stamps) this.clock.observe(ts);
+    // A `POST` still in flight may write its old record over the restored one: write them once more.
+    for (const rec of change.putDocs ?? []) this.markDirty(rec.id);
   }
 
   docStatus(id: string): "loading" | "missing" | "list" | "label" | "gone" | "removed" {

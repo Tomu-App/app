@@ -50,6 +50,8 @@ export type Settings = {
   onboarded: boolean;
   /** Version of the derived list state, see `STATE_VERSION`. Missing in records from before it existed. */
   stateVersion: number;
+  /** When the last backup file was saved (ms since the epoch); 0 or missing: never. */
+  lastBackup?: number;
 };
 
 export type Change = {

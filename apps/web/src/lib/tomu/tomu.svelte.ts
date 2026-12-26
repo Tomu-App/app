@@ -1,5 +1,7 @@
 import {
   buildLink,
+  decryptOp,
+  importDocKey,
   labelMembers,
   liveLinkIds,
   listView,
@@ -8,13 +10,17 @@ import {
   MAX_OWNER,
   MAX_POS,
   MAX_TITLE,
+  MIN_PASSWORD,
   itemOrder,
   keyBetween,
   newDocId,
   newDocKey,
   opSchema,
   parseLink,
+  sealBackup,
   spreadKeys,
+  type BackupDoc,
+  type BackupPayload,
   type Op,
   type ListState,
   type ListView,
@@ -23,8 +29,9 @@ import type { Connect } from "./connection.ts";
 import { LocalStore } from "./db.ts";
 import { newDocRecord } from "./docs.ts";
 import { cleanMultiline } from "./items.ts";
+import { planRestore, type RestorePlan } from "./restore.ts";
 import { isSharedLabel, labelKey } from "./shared-labels.ts";
-import { SyncEngine } from "./sync.ts";
+import { SyncEngine, type LocalState } from "./sync.ts";
 import type {
   BinDays,
   Change,
@@ -109,6 +116,41 @@ function nextKey(state: ListState): string | null {
   return key.length > MAX_POS ? null : key;
 }
 
+/** A record as a backup file holds it: state without `seen`, no local sync fields, no wastebin deadline. */
+function backupDoc(rec: DocRecord): BackupDoc {
+  const { id, key, origin, created, labels, folder, rank } = rec;
+  const base = { id, key, origin, created, labels, folder, rank };
+  if (rec.kind === null) return { ...base, kind: null, state: null };
+  if (rec.kind === "label") {
+    const { seen: _, removed, ...state } = rec.state;
+    return { ...base, kind: rec.kind, state: { ...state, removed: Object.keys(removed) } };
+  }
+  const { seen: _, items, ...state } = rec.state;
+  // Entries stored before reordering existed lack `pos` and `posStamp`; the file has every field.
+  const full = Object.entries(items).map(([item, i]) => [
+    item,
+    { ...i, pos: i.pos ?? null, posStamp: i.posStamp ?? null },
+  ]);
+  return { ...base, kind: rec.kind, state: { ...state, items: Object.fromEntries(full) } };
+}
+
+/** The unsent ops of a backup that open with a known key, by op id. */
+async function openOutbox(payload: BackupPayload, docs: Map<string, DocRecord>): Promise<Map<string, Op>> {
+  const filed = new Map(payload.docs.map((d) => [d.id, d.key]));
+  const opened = new Map<string, Op>();
+  for (const { doc, env } of payload.outbox) {
+    // The file's key first; a record this device keeps may have another one.
+    for (const key of new Set([filed.get(doc), docs.get(doc)?.key])) {
+      if (key === undefined) continue;
+      const plain = await decryptOp(doc, await importDocKey(key), env);
+      if (!plain) continue;
+      opened.set(env.id, plain.op);
+      break;
+    }
+  }
+  return opened;
+}
+
 type Parts = { store: LocalStore; snapshot: Snapshot; opts: TomuOptions; release: () => Promise<void> };
 
 /**
@@ -121,6 +163,7 @@ export class Tomu {
   #largeView = $state.raw(false);
   #binDays = $state.raw<BinDays>(0);
   #onboarded = $state.raw(false);
+  #lastBackup = $state.raw(0);
   #lists = $state.raw<ListInfo[]>([]);
   #bin = $state.raw<ListInfo[]>([]);
   #labels = $state.raw<LabelInfo[]>([]);
@@ -134,6 +177,10 @@ export class Tomu {
   #engine: SyncEngine | null = null;
   #privLabels: LocalLabel[] = [];
   #stopped = false;
+  /** Changes that are running; a restore or export waits for them. */
+  readonly #running = new Set<Promise<unknown>>();
+  /** Set while a restore or export runs; new changes wait for it. */
+  #barrier: Promise<void> | null = null;
   /** The running share of each label. */
   readonly #sharing = new Map<string, Promise<string>>();
   #purging: Promise<void> | null = null;
@@ -157,6 +204,7 @@ export class Tomu {
     this.#largeView = snapshot.settings.largeView;
     this.#binDays = snapshot.settings.binDays;
     this.#onboarded = snapshot.settings.onboarded;
+    this.#lastBackup = snapshot.settings.lastBackup ?? 0;
     this.#privLabels = [...snapshot.labels];
     this.#folders = [...snapshot.folders];
     this.#engine = new SyncEngine({
@@ -222,6 +270,10 @@ export class Tomu {
   get binDays(): BinDays {
     return this.#binDays;
   }
+  /** When the last backup was saved (ms); 0: never. */
+  get lastBackup(): number {
+    return this.#lastBackup;
+  }
   /** Lists that are not in the wastebin, in overview order. */
   get lists(): ListInfo[] {
     return this.#lists;
@@ -262,7 +314,11 @@ export class Tomu {
 
   // ---- lists and items ----
 
-  async createList(title: string, labelIds: string[] = [], folderId: string | null = null): Promise<string> {
+  createList(title: string, labelIds: string[] = [], folderId: string | null = null): Promise<string> {
+    return this.#change(() => this.#createList(title, labelIds, folderId));
+  }
+
+  async #createList(title: string, labelIds: string[], folderId: string | null): Promise<string> {
     const eng = this.#eng();
     const text = bounded(title, MAX_TITLE, "title");
     const privIds = new Set(this.#privLabels.map((l) => l.id));
@@ -290,13 +346,21 @@ export class Tomu {
     return id;
   }
 
-  async renameList(id: string, title: string): Promise<void> {
+  renameList(id: string, title: string): Promise<void> {
+    return this.#change(() => this.#renameList(id, title));
+  }
+
+  async #renameList(id: string, title: string): Promise<void> {
     const text = bounded(title, MAX_TITLE, "title");
     this.#list(id);
     await this.#ops(id, [this.#op({ t: "title", text })]);
   }
 
-  async deleteList(id: string): Promise<void> {
+  deleteList(id: string): Promise<void> {
+    return this.#change(() => this.#deleteList(id));
+  }
+
+  async #deleteList(id: string): Promise<void> {
     const eng = this.#eng();
     const list = this.#list(id);
     const unlinks: { label: string; op: Op }[] = [];
@@ -322,7 +386,11 @@ export class Tomu {
   }
 
   /** Moves the list into the wastebin; it is purged at `now + binDays`. The deadline is fixed from here on. */
-  async binList(id: string): Promise<void> {
+  binList(id: string): Promise<void> {
+    return this.#change(() => this.#binList(id));
+  }
+
+  async #binList(id: string): Promise<void> {
     const eng = this.#eng();
     const list = this.#list(id);
     if (this.#binDays === 0) throw new Error("the wastebin is off");
@@ -331,7 +399,11 @@ export class Tomu {
   }
 
   /** Takes the list out of the wastebin; rank, folder and labels stay as they were. */
-  async restoreList(id: string): Promise<void> {
+  restoreList(id: string): Promise<void> {
+    return this.#change(() => this.#restoreList(id));
+  }
+
+  async #restoreList(id: string): Promise<void> {
     const eng = this.#eng();
     const { binUntil, ...rest } = this.#list(id);
     if (binUntil === undefined) return;
@@ -339,7 +411,11 @@ export class Tomu {
   }
 
   /** Removes a list from others on this device only: nothing is sent, queued ops stay. */
-  async forgetList(id: string): Promise<void> {
+  forgetList(id: string): Promise<void> {
+    return this.#change(() => this.#forgetList(id));
+  }
+
+  async #forgetList(id: string): Promise<void> {
     const eng = this.#eng();
     const list = this.#list(id);
     if (list.origin === "own") throw new Error("own lists are deleted, not removed");
@@ -347,9 +423,13 @@ export class Tomu {
   }
 
   /** Final removal: own lists are deleted for everyone, lists from others are forgotten. Binned or not. */
-  async purgeList(id: string): Promise<void> {
-    if (this.#list(id).origin === "own") await this.deleteList(id);
-    else await this.forgetList(id);
+  purgeList(id: string): Promise<void> {
+    return this.#change(() => this.#purgeList(id));
+  }
+
+  async #purgeList(id: string): Promise<void> {
+    if (this.#list(id).origin === "own") await this.#deleteList(id);
+    else await this.#forgetList(id);
   }
 
   /**
@@ -369,10 +449,12 @@ export class Tomu {
     const due = this.#bin.filter((l) => l.binUntil! <= now).map((l) => l.id);
     for (const id of due) {
       try {
-        // Asked again for each: the list may have been restored (or purged) while the run was busy with others.
-        const until = this.#eng().docs.get(id)?.binUntil;
-        if (until === undefined || until > now) continue;
-        await this.purgeList(id);
+        await this.#change(async () => {
+          // Asked again for each: the list may have been restored (or purged) while the run was busy with others.
+          const until = this.#eng().docs.get(id)?.binUntil;
+          if (until === undefined || until > now) return;
+          await this.#purgeList(id);
+        });
       } catch (err) {
         console.warn(`purging list ${id} failed`, err);
       }
@@ -383,7 +465,11 @@ export class Tomu {
    * Adds one entry at the bottom of the list. The text is never split: line breaks stay, commas are text.
    * Returns the new entry's id, or null when nothing is left after cleaning. RangeError when it is too long.
    */
-  async addItem(listId: string, input: string): Promise<string | null> {
+  addItem(listId: string, input: string): Promise<string | null> {
+    return this.#change(() => this.#addItem(listId, input));
+  }
+
+  async #addItem(listId: string, input: string): Promise<string | null> {
     const rec = this.#list(listId);
     if (cleanMultiline(input) === "") return null;
     const text = entryText(input);
@@ -397,7 +483,11 @@ export class Tomu {
    * Moves an entry between `prevId` and `nextId`, its neighbours in its zone (open or ticked) after the drop;
    * null is the edge of the zone. Sends nothing when the entry already sits there.
    */
-  async moveItem(
+  moveItem(listId: string, itemId: string, prevId: string | null, nextId: string | null): Promise<void> {
+    return this.#change(() => this.#moveItem(listId, itemId, prevId, nextId));
+  }
+
+  async #moveItem(
     listId: string,
     itemId: string,
     prevId: string | null,
@@ -441,23 +531,39 @@ export class Tomu {
     await this.#ops(listId, moves);
   }
 
-  async editItem(listId: string, itemId: string, text: string): Promise<void> {
+  editItem(listId: string, itemId: string, text: string): Promise<void> {
+    return this.#change(() => this.#editItem(listId, itemId, text));
+  }
+
+  async #editItem(listId: string, itemId: string, text: string): Promise<void> {
     const clean = entryText(text);
     this.#list(listId);
     await this.#ops(listId, [this.#op({ t: "text", item: itemId, text: clean })]);
   }
 
-  async setChecked(listId: string, itemId: string, checked: boolean): Promise<void> {
+  setChecked(listId: string, itemId: string, checked: boolean): Promise<void> {
+    return this.#change(() => this.#setChecked(listId, itemId, checked));
+  }
+
+  async #setChecked(listId: string, itemId: string, checked: boolean): Promise<void> {
     this.#list(listId);
     await this.#ops(listId, [this.#op({ t: "check", item: itemId, value: checked })]);
   }
 
-  async deleteItem(listId: string, itemId: string): Promise<void> {
+  deleteItem(listId: string, itemId: string): Promise<void> {
+    return this.#change(() => this.#deleteItem(listId, itemId));
+  }
+
+  async #deleteItem(listId: string, itemId: string): Promise<void> {
     this.#list(listId);
     await this.#ops(listId, [this.#op({ t: "del", item: itemId })]);
   }
 
-  async clearChecked(listId: string): Promise<void> {
+  clearChecked(listId: string): Promise<void> {
+    return this.#change(() => this.#clearChecked(listId));
+  }
+
+  async #clearChecked(listId: string): Promise<void> {
     const rec = this.#list(listId);
     const done = listView(rec.state).items.filter((i) => i.checked);
     if (done.length === 0) return;
@@ -469,7 +575,11 @@ export class Tomu {
 
   // ---- labels ----
 
-  async createLabel(name: string): Promise<string> {
+  createLabel(name: string): Promise<string> {
+    return this.#change(() => this.#createLabel(name));
+  }
+
+  async #createLabel(name: string): Promise<string> {
     const eng = this.#eng();
     const label = { id: newDocId(), name: bounded(name, MAX_LABEL_NAME, "label name"), key: newDocKey() };
     await eng.commitLocal({ putLabels: [label] });
@@ -478,7 +588,11 @@ export class Tomu {
     return label.id;
   }
 
-  async renameLabel(id: string, name: string): Promise<void> {
+  renameLabel(id: string, name: string): Promise<void> {
+    return this.#change(() => this.#renameLabel(id, name));
+  }
+
+  async #renameLabel(id: string, name: string): Promise<void> {
     const eng = this.#eng();
     const text = bounded(name, MAX_LABEL_NAME, "label name");
     const priv = this.#privLabels.find((l) => l.id === id);
@@ -497,7 +611,11 @@ export class Tomu {
   }
 
   /** Private labels only: a shared label has no delete. */
-  async deleteLabel(id: string): Promise<void> {
+  deleteLabel(id: string): Promise<void> {
+    return this.#change(() => this.#deleteLabel(id));
+  }
+
+  async #deleteLabel(id: string): Promise<void> {
     const eng = this.#eng();
     const at = this.#privLabels.findIndex((l) => l.id === id);
     const label = this.#privLabels[at];
@@ -518,7 +636,11 @@ export class Tomu {
     this.#rebuild(null);
   }
 
-  async setListLabels(listId: string, labelIds: string[]): Promise<void> {
+  setListLabels(listId: string, labelIds: string[]): Promise<void> {
+    return this.#change(() => this.#setListLabels(listId, labelIds));
+  }
+
+  async #setListLabels(listId: string, labelIds: string[]): Promise<void> {
     const eng = this.#eng();
     const list = this.#list(listId);
     const desired = [...new Set(labelIds)];
@@ -556,7 +678,11 @@ export class Tomu {
   // ---- sharing ----
 
   /** Turns a private label into a label document with the same id (once) and returns its link. */
-  async shareLabel(labelId: string): Promise<string> {
+  shareLabel(labelId: string): Promise<string> {
+    return this.#change(() => this.#shareOnce(labelId));
+  }
+
+  async #shareOnce(labelId: string): Promise<string> {
     this.#eng();
     // One share at a time: a second one would write another `init`, and taking it back after a failed commit would
     // also undo what the first one set.
@@ -625,7 +751,11 @@ export class Tomu {
    * A list this device only removed from others (tombstone "forgotten") comes back as a link list,
    * and a binned list comes out of the wastebin.
    */
-  async openLink(url: string): Promise<{ id: string } | null> {
+  openLink(url: string): Promise<{ id: string } | null> {
+    return this.#change(() => this.#openLink(url));
+  }
+
+  async #openLink(url: string): Promise<{ id: string } | null> {
     const eng = this.#eng();
     const parsed = parseLink(url);
     if (!parsed) return null;
@@ -655,7 +785,11 @@ export class Tomu {
 
   // ---- folders and settings ----
 
-  async createFolder(name: string): Promise<string> {
+  createFolder(name: string): Promise<string> {
+    return this.#change(() => this.#createFolder(name));
+  }
+
+  async #createFolder(name: string): Promise<string> {
     const eng = this.#eng();
     const folder = { id: crypto.randomUUID(), name: bounded(name, MAX_LABEL_NAME, "folder name") };
     await eng.commitLocal({ putFolders: [folder] });
@@ -664,7 +798,11 @@ export class Tomu {
     return folder.id;
   }
 
-  async renameFolder(id: string, name: string): Promise<void> {
+  renameFolder(id: string, name: string): Promise<void> {
+    return this.#change(() => this.#renameFolder(id, name));
+  }
+
+  async #renameFolder(id: string, name: string): Promise<void> {
     const eng = this.#eng();
     const text = bounded(name, MAX_LABEL_NAME, "folder name");
     if (!this.#folders.some((f) => f.id === id)) throw new Error(`unknown folder ${id}`);
@@ -675,7 +813,11 @@ export class Tomu {
   }
 
   /** Lists in the folder move out of it. */
-  async deleteFolder(id: string): Promise<void> {
+  deleteFolder(id: string): Promise<void> {
+    return this.#change(() => this.#deleteFolder(id));
+  }
+
+  async #deleteFolder(id: string): Promise<void> {
     const eng = this.#eng();
     const at = this.#folders.findIndex((f) => f.id === id);
     const folder = this.#folders[at];
@@ -702,7 +844,11 @@ export class Tomu {
    * `rankLists` next to ranked ones) cannot express an order, so then the group is renumbered `min..min+n-1`.
    * Nothing changes when an id is unknown.
    */
-  async reorderLists(ids: string[]): Promise<void> {
+  reorderLists(ids: string[]): Promise<void> {
+    return this.#change(() => this.#reorderLists(ids));
+  }
+
+  async #reorderLists(ids: string[]): Promise<void> {
     const eng = this.#eng();
     const recs = ids.map((id) => this.#list(id));
     if (new Set(ids).size !== ids.length) throw new Error("duplicate list in the new order");
@@ -712,7 +858,11 @@ export class Tomu {
     await eng.updateDocs(recs.map((r, i) => ({ ...r, rank: ranks[i]! })));
   }
 
-  async setListFolder(listId: string, folderId: string | null): Promise<void> {
+  setListFolder(listId: string, folderId: string | null): Promise<void> {
+    return this.#change(() => this.#setListFolder(listId, folderId));
+  }
+
+  async #setListFolder(listId: string, folderId: string | null): Promise<void> {
     const eng = this.#eng();
     const list = this.#list(listId);
     if (folderId !== null && !this.#folders.some((f) => f.id === folderId))
@@ -720,14 +870,22 @@ export class Tomu {
     await eng.updateDocs([{ ...list, folder: folderId }]);
   }
 
-  async setDisplayName(name: string): Promise<void> {
+  setDisplayName(name: string): Promise<void> {
+    return this.#change(() => this.#setDisplayName(name));
+  }
+
+  async #setDisplayName(name: string): Promise<void> {
     const eng = this.#eng();
     const displayName = bounded(name, MAX_OWNER, "display name");
     await eng.commitLocal({ settings: { displayName } });
     this.#displayName = displayName;
   }
 
-  async setLargeView(on: boolean): Promise<void> {
+  setLargeView(on: boolean): Promise<void> {
+    return this.#change(() => this.#setLargeView(on));
+  }
+
+  async #setLargeView(on: boolean): Promise<void> {
     const eng = this.#eng();
     const before = this.#largeView;
     // Flip at once so a quick second tap reads the new value; commits stay in call order.
@@ -740,7 +898,11 @@ export class Tomu {
     }
   }
 
-  async setBinDays(days: BinDays): Promise<void> {
+  setBinDays(days: BinDays): Promise<void> {
+    return this.#change(() => this.#setBinDays(days));
+  }
+
+  async #setBinDays(days: BinDays): Promise<void> {
     if (days !== 0 && days !== 7 && days !== 30) throw new RangeError("binDays must be 0, 7 or 30");
     const eng = this.#eng();
     const before = this.#binDays;
@@ -754,9 +916,67 @@ export class Tomu {
     }
   }
 
-  async completeOnboarding(): Promise<void> {
-    await this.#eng().commitLocal({ settings: { onboarded: true } });
-    this.#onboarded = true;
+  completeOnboarding(): Promise<void> {
+    return this.#change(async () => {
+      await this.#eng().commitLocal({ settings: { onboarded: true } });
+      this.#onboarded = true;
+    });
+  }
+
+  // ---- backup ----
+
+  /**
+   * The text of a backup file, encrypted with `password`; RangeError for one shorter than `MIN_PASSWORD`. Private
+   * labels without a key get one first. Saving the file is the caller's part, then `markBackupSaved`.
+   */
+  async exportBackup(password: string): Promise<string> {
+    // `sealBackup` takes any password, the empty one too, and no reader opens that file.
+    if (password.normalize("NFC").length < MIN_PASSWORD) throw new RangeError("password too short");
+    const payload = await this.#alone(async (): Promise<BackupPayload> => {
+      const eng = this.#eng();
+      const keyless = this.#privLabels.filter((l) => !l.key);
+      if (keyless.length > 0) {
+        const keyed = keyless.map((l) => ({ ...l, key: labelKey(l, eng.docs.get(l.id)) }));
+        await eng.commitLocal({ putLabels: keyed });
+        this.#privLabels = this.#privLabels.map((l) => keyed.find((k) => k.id === l.id) ?? l);
+      }
+      const { docs, outbox, tombstones, labels, folders, settings } = eng.deviceState(this.#local());
+      const { displayName, largeView, binDays } = settings;
+      // A copy: changes go on while the file is encrypted.
+      return structuredClone({
+        docs: docs.map(backupDoc),
+        outbox,
+        tombstones,
+        labels: labels.map((l) => ({ id: l.id, name: l.name, key: l.key! })),
+        folders,
+        settings: { displayName, largeView, binDays },
+      });
+    });
+    return sealBackup(payload, password);
+  }
+
+  markBackupSaved(): Promise<void> {
+    return this.#change(async () => {
+      const lastBackup = this.#now();
+      await this.#eng().commitLocal({ settings: { lastBackup } });
+      this.#lastBackup = lastBackup;
+    });
+  }
+
+  /**
+   * Adds what an opened backup holds to this device; nothing is replaced or deleted. `added` counts the lists that are
+   * new here, `unassigned` names the lists that lose a private label because it is shared.
+   */
+  restoreBackup(payload: BackupPayload): Promise<Pick<RestorePlan, "added" | "unassigned">> {
+    return this.#alone(async () => {
+      const eng = this.#eng();
+      const opened = await openOutbox(payload, eng.docs);
+      const { added, unassigned } = await eng.restore(
+        (device) => planRestore(device, payload, opened, this.#now()),
+        { local: () => this.#local(), applied: (change) => this.#adopt(change) },
+      );
+      return { added, unassigned };
+    });
   }
 
   /** Stops syncing, writes pending state, closes the database and gives up the lock. */
@@ -780,6 +1000,64 @@ export class Tomu {
     if (!this.#engine || this.#stopped)
       throw new Error(this.#parts ? "Tomu is stopped" : "Tomu is blocked by another tab");
     return this.#engine;
+  }
+
+  /**
+   * Runs a change, at once unless a restore or export is under way; then after it. Every public method that writes
+   * goes through here, exactly once: a second pass inside would wait for a restore that waits for the first.
+   */
+  #change<T>(run: () => Promise<T>): Promise<T> {
+    if (this.#barrier) return this.#barrier.then(() => this.#change(run));
+    const running = run();
+    this.#running.add(running);
+    const done = () => void this.#running.delete(running);
+    running.then(done, done);
+    return running;
+  }
+
+  /** Runs `run` while no change does: waits for the running ones and holds new ones back. */
+  async #alone<T>(run: () => Promise<T>): Promise<T> {
+    while (this.#barrier) await this.#barrier;
+    let open!: () => void;
+    this.#barrier = new Promise((resolve) => (open = resolve));
+    try {
+      await Promise.allSettled(this.#running);
+      return await run();
+    } finally {
+      this.#barrier = null;
+      open();
+    }
+  }
+
+  /** The part of the device state that lives here and not in the engine. */
+  #local(): LocalState {
+    return {
+      labels: this.#privLabels,
+      folders: this.#folders,
+      settings: {
+        displayName: this.#displayName,
+        largeView: this.#largeView,
+        binDays: this.#binDays,
+        onboarded: this.#onboarded,
+      },
+    };
+  }
+
+  /** Takes over what a restore committed besides the docs, then rebuilds everything. */
+  #adopt(change: RestorePlan["change"]): void {
+    const put = new Map((change.putLabels ?? []).map((l) => [l.id, l]));
+    const gone = new Set(change.deleteLabels);
+    const known = new Set(this.#privLabels.map((l) => l.id));
+    this.#privLabels = [
+      ...this.#privLabels.filter((l) => !gone.has(l.id)).map((l) => put.get(l.id) ?? l),
+      ...[...put.values()].filter((l) => !known.has(l.id)),
+    ];
+    this.#folders = [...this.#folders, ...(change.putFolders ?? [])];
+    const { displayName, largeView, binDays } = change.settings ?? {};
+    if (displayName !== undefined) this.#displayName = displayName;
+    if (largeView !== undefined) this.#largeView = largeView;
+    if (binDays !== undefined) this.#binDays = binDays;
+    this.#rebuild(null);
   }
 
   #now(): number {

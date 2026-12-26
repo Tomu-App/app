@@ -62,6 +62,7 @@ export class LocalStore {
         clockLast: 0,
         onboarded: false,
         stateVersion: STATE_VERSION,
+        lastBackup: 0,
       };
       await tx.store.put(fresh, SETTINGS_KEY);
     }
@@ -100,6 +101,7 @@ export class LocalStore {
         ...settings,
         onboarded,
         binDays: settings.binDays ?? 0,
+        lastBackup: settings.lastBackup ?? 0,
         stateVersion: settings.stateVersion ?? 0,
       },
     };
