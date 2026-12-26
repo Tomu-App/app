@@ -7,6 +7,7 @@ import foo.tomu.core.MemoryStore
 import foo.tomu.core.Tomu
 import foo.tomu.model.BinUndo
 import foo.tomu.model.PendingDeletes
+import foo.tomu.update.UpdateCheck
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -17,10 +18,11 @@ class UiHarness(
     private val rule: ComposeContentTestRule,
     store: MemoryStore = MemoryStore(),
     backup: BackupFlow = BackupFlow(),
+    updates: UpdateCheck? = null,
 ) {
     val scope = MainScope()
     val tomu: Tomu = runBlocking { Tomu.start(store, FakeTransport(), "https://api.test") }
-    val ui = Ui(tomu, Navigator(), PendingDeletes(scope), BinUndo(scope) { tomu.restoreList(it) }, scope, backup)
+    val ui = Ui(tomu, Navigator(), PendingDeletes(scope), BinUndo(scope) { tomu.restoreList(it) }, scope, backup, updates)
 
     fun show(screen: Screen, largeView: Boolean = false) {
         runBlocking { tomu.setLargeView(largeView) }

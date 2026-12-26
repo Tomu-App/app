@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: ["**"]
-    # android-v* tags version the Android app alone. Nothing here is built from them.
+    # android-v* tags are dry runs of the Android release (release-android.yml). Nothing here is built from them.
     tags-ignore: ["android-v*"]
   pull_request:
 
@@ -93,6 +93,19 @@ jobs:
           version-script: pnpm changeset:version
           commit-message: "chore: release"
           pr-title: "chore: release"
+
+  # Builds the APK for the release the job above just created and attaches it. A tag created with
+  # GITHUB_TOKEN starts no workflow run, so it is called from here.
+  android:
+    needs: release
+    if: "!cancelled() && needs.release.outputs.version != ''"
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-android.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+    # Without this the secrets of the called job's environment arrive empty.
+    secrets: inherit
 
   # Tells the web and image jobs whether this push to main has anything new for what they ship.
   changes:

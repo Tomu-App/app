@@ -26,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -75,6 +77,7 @@ import foo.tomu.ui.components.rowAction
 import foo.tomu.ui.list.ListMenu
 import foo.tomu.ui.list.MenuPage
 import foo.tomu.ui.theme.TomuTheme
+import foo.tomu.update.downloadUrl
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.util.Locale
@@ -88,11 +91,23 @@ fun OverviewScreen(ui: Ui, state: TomuState, scroll: LazyListState) {
     // Whether the rows show grips.
     var ordering by retain { mutableStateOf(false) }
     val context = LocalContext.current
+    val links = LocalUriHandler.current
     val locale = remember(context) { Locale.forLanguageTag(currentLanguage(context)) }
     val groups = remember(state.lists, state.folders, locale) { groupLists(state.lists, state.folders, locale) }
     val title = stringResource(R.string.overview_title)
 
     BackHandler(enabled = ordering) { ordering = false }
+
+    val update = ui.updates?.let { it.hint.collectAsState().value }
+    val hinted = update != null
+    // A list keeps its first row in place when one is added above it, so a hint that arrives late would be out of sight.
+    // Lurking up there is no way to announce anything: a list at the top is told to stay at the top.
+    remember(hinted) {
+        if (hinted && scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0) {
+            scroll.requestScrollToItem(0)
+        }
+        hinted
+    }
 
     // The held group keeps its own order until the drop is saved. A list never leaves its folder by dragging.
     var held by remember { mutableStateOf<Drag<String?>?>(null) }
@@ -162,6 +177,14 @@ fun OverviewScreen(ui: Ui, state: TomuState, scroll: LazyListState) {
                     // Room to scroll the last row clear of the floating button.
                     contentPadding = PaddingValues(bottom = bottom + 112.dp),
                 ) {
+                    if (hinted) {
+                        item(key = "update") {
+                            UpdateHint(
+                                onOpen = { ui.run { links.openUri(downloadUrl(currentLanguage(context))) } },
+                                onDismiss = { ui.updates?.dismiss() },
+                            )
+                        }
+                    }
                     if (groups.isEmpty()) {
                         item {
                             Text(

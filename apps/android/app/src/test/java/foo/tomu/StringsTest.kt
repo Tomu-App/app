@@ -18,7 +18,7 @@ import org.w3c.dom.Element
 private val androidOnly = setOf(
     "app_name", "start_failed", "change_order", "move_up", "move_down", "hint_hold", "settings_version",
     "settings_licences", "settings_delete_buttons_heading", "settings_delete_buttons_label",
-    "settings_search", "settings_search_close", "settings_search_none",
+    "settings_search", "settings_search_close", "settings_search_none", "update_hint", "update_open", "update_dismiss",
 )
 
 // Web messages for things the app does not have: installing, the second tab and the web's drag announcements.

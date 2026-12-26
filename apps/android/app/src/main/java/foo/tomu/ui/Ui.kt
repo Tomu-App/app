@@ -4,6 +4,7 @@ import android.util.Log
 import foo.tomu.core.Tomu
 import foo.tomu.model.BinUndo
 import foo.tomu.model.PendingDeletes
+import foo.tomu.update.UpdateCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,8 @@ class Ui(
     val binUndo: BinUndo,
     private val scope: CoroutineScope,
     val backup: BackupFlow,
+    /** Null in a build that does not look for updates. */
+    val updates: UpdateCheck? = null,
 ) {
     private val _failed = MutableStateFlow(false)
 

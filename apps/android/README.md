@@ -54,6 +54,10 @@ adb reverse tcp:3000 tcp:3000
 
 On an emulator below Android 17, `-Ptomu.apiUrl=http://10.0.2.2:3000` works without `adb reverse`. Use it to test airplane mode: a connection through `adb reverse` stays up in airplane mode.
 
+## Update check
+
+The release build asks `https://tomu.foo/api/android/latest` at most once a day, when the app comes to the front, and hints at a newer version above the lists. `-Ptomu.updateCheck=false` builds a release without it, for a store that brings updates itself. A debug build does not ask, unless `-Ptomu.updateUrl=...` names what to ask.
+
 ## Backup
 
 Settings has "Save" and "Restore" under the Backup heading, and the first step of onboarding can restore. The file is the same as the web app's, so it moves both ways. Format and test vectors: [`protocol/README.md`](../../protocol/README.md). The restore rules are in `core/src/main/kotlin/foo/tomu/core/backup/Restore.kt`, the file pickers and dialogs in `app` (`ui/BackupFlow.kt`).
@@ -107,4 +111,18 @@ The runs on a phone are still open. An emulator on a computer is much faster tha
 
 ## CI and releases
 
-`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/web/messages`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow itself. So CI covers these paths: without the Android SDK, leave the Gradle tasks to it. It does not run the smoke test. Android releases are tagged `android-vX.Y.Z`, separate from the web and server version. There is no release workflow or signing yet.
+`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/web/messages`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow itself. So CI covers these paths: without the Android SDK, leave the Gradle tasks to it. It does not run the smoke test. Android has the same version as the web app and the server.
+
+### Releasing
+
+There is nothing to tag. Merging the "chore: release" pull request creates the release `vX.Y.Z` ([`CONTRIBUTING.md`](../../CONTRIBUTING.md)), and `ci.yml` then calls `.github/workflows/release-android.yml`. An Android change reaches users through a changeset like any other change.
+
+1. The workflow runs the checks of `android.yml`, builds the APK and AAB unsigned and waits for a reviewer to approve the signing job, the only one with the key. No Gradle or npm code runs there.
+2. It signs both with `apksigner` and `jarsigner` and fails if the certificate is not the one in `apps/web/static/.well-known/assetlinks.json` or if the APK asks for a permission beyond `INTERNET`, `ACCESS_NETWORK_STATE` and AndroidX's `foo.tomu.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+3. It attaches `tomu-X.Y.Z.apk` to the release. The AAB stays a workflow artifact for 30 days. If a step fails, re-run the failed jobs of that run.
+
+The version gives versionName `1.2.3` and versionCode `10203`, so minor and patch stay at 99 or below. For a dry run, push a tag like `android-v1.2.3-rc1`: it drafts a pre-release of its own, which you delete afterwards.
+
+The workflow needs the secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` in the environment `android-release` (repository settings, Environments), not as repository secrets. Give that environment required reviewers, limit it to the branch `main` and tags `android-v*`, and add a tag ruleset for `v*` and `android-v*` so that only maintainers can create these tags. For a signed local build, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` into `apps/android/keystore.properties` (ignored by Git) and pass `-PreleaseVersion=1.2.3`. Without them the release build is unsigned.
+
+Keep two backups of the keystore outside Git: an installed app only accepts updates signed with the same key. Nothing goes to Google Play before this key is chosen there as the app signing key.

@@ -16,4 +16,4 @@
 
 ---
 
-AI: <!-- tool and model, e.g. "Claude Code (Claude Opus 5.5)", or "none" -->
+AI: <!-- tool and model, e.g. "Claude Code (Claude Opus 5.6)", or "none" -->

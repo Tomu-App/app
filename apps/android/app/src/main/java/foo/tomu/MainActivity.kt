@@ -22,7 +22,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         receive(intent, restored = savedInstanceState != null)
         // The intent holds no link any more once it is stored.
-        setContent { TomuApp(app.tomu, app.pending, app.binUndo, app.scope, links, backup) { intent.data = null } }
+        setContent { TomuApp(app.tomu, app.pending, app.binUndo, app.scope, links, backup, app.updates) { intent.data = null } }
     }
 
     override fun onNewIntent(intent: Intent) {
