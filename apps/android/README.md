@@ -117,8 +117,8 @@ The runs on a phone are still open. An emulator on a computer is much faster tha
 
 There is nothing to tag. Merging the "chore: release" pull request creates the release `vX.Y.Z` ([`CONTRIBUTING.md`](../../CONTRIBUTING.md)), and `ci.yml` then calls `.github/workflows/release-android.yml`. An Android change reaches users through a changeset like any other change.
 
-1. The workflow runs the checks of `android.yml` and waits for a reviewer to approve the signing job.
-2. It builds the signed APK and AAB and fails if the certificate is not the one in `apps/web/static/.well-known/assetlinks.json` or if the APK asks for a permission beyond `INTERNET`, `ACCESS_NETWORK_STATE` and AndroidX's `foo.tomu.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+1. The workflow runs the checks of `android.yml`, builds the APK and AAB unsigned and waits for a reviewer to approve the signing job, the only one with the key. No Gradle or npm code runs there.
+2. It signs both with `apksigner` and `jarsigner` and fails if the certificate is not the one in `apps/web/static/.well-known/assetlinks.json` or if the APK asks for a permission beyond `INTERNET`, `ACCESS_NETWORK_STATE` and AndroidX's `foo.tomu.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
 3. It attaches `tomu-X.Y.Z.apk` to the release. The AAB stays a workflow artifact for 30 days. If a step fails, re-run the failed jobs of that run.
 
 The version gives versionName `1.2.3` and versionCode `10203`, so minor and patch stay at 99 or below. For a dry run, push a tag like `android-v1.2.3-rc1`: it drafts a pre-release of its own, which you delete afterwards.

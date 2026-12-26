@@ -19,8 +19,8 @@ concurrency:
   group: release-android-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
-# Three jobs, so that no step has both the signing key and a token that can write,
-# and nothing from npm runs on the runner that holds the key.
+# Four jobs, so that no step has both the signing key and a token that can write,
+# and neither npm nor Gradle, with all they download, runs on the runner that holds the key.
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -50,15 +50,13 @@ jobs:
       # The checks of android.yml, before any secret is in reach.
       - run: ./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug assembleRelease checkReleasePackageNames
 
-  sign:
+  build:
     needs: checks
-    # The signing secrets live in this environment, which asks a reviewer first.
-    environment: android-release
-    # Artifacts are open to every job of the run, npm ones included, so the release job checks the APK against this.
-    outputs:
-      sha256: ${{ steps.verify.outputs.sha256 }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      apk: ${{ steps.build.outputs.apk }}
+      aab: ${{ steps.build.outputs.aab }}
     defaults:
       run:
         working-directory: apps/android
@@ -72,8 +70,58 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          # A cache written by another run has no business next to the key.
+          # What ships is built from the sources, not from what another run left behind.
           cache-disabled: true
+
+      # Without any signing input the release build comes out unsigned.
+      - name: Build the unsigned APK and AAB
+        id: build
+        env:
+          RELEASE: ${{ inputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${RELEASE:-${TAG#android-v}}"
+          ./gradlew :app:assembleRelease :app:bundleRelease -PreleaseVersion="$VERSION"
+          mkdir unsigned
+          cp "app/build/outputs/apk/release/tomu-$VERSION.apk" unsigned/app.apk
+          cp app/build/outputs/bundle/release/*.aab unsigned/app.aab
+          echo "apk=$(sha256sum unsigned/app.apk | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "aab=$(sha256sum unsigned/app.aab | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tomu-unsigned
+          path: apps/android/unsigned
+          if-no-files-found: error
+          retention-days: 30
+
+  sign:
+    needs: build
+    # The signing secrets live in this environment, which asks a reviewer first.
+    environment: android-release
+    # Artifacts are open to every job of the run, npm ones included, so each job checks what it takes over.
+    outputs:
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tomu-unsigned
+          path: ${{ runner.temp }}/unsigned
+      - name: Check that these are the files the build job made
+        env:
+          APK: ${{ needs.build.outputs.apk }}
+          AAB: ${{ needs.build.outputs.aab }}
+        run: |
+          echo "$APK  $RUNNER_TEMP/unsigned/app.apk" | sha256sum --check --strict
+          echo "$AAB  $RUNNER_TEMP/unsigned/app.aab" | sha256sum --check --strict
       - name: Decode the keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -85,7 +133,7 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tomu.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/tomu.jks" >> "$GITHUB_ENV"
 
-      - name: Build the signed APK and AAB
+      - name: Sign the APK and the AAB
         env:
           RELEASE: ${{ inputs.version }}
           TAG: ${{ github.ref_name }}
@@ -95,7 +143,13 @@ jobs:
         run: |
           VERSION="${RELEASE:-${TAG#android-v}}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          ./gradlew :app:assembleRelease :app:bundleRelease -PreleaseVersion="$VERSION"
+          mkdir signed
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$tools/apksigner" sign --ks "$KEYSTORE_FILE" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --v4-signing-enabled false \
+            --out "signed/tomu-$VERSION.apk" "$RUNNER_TEMP/unsigned/app.apk"
+          jarsigner -keystore "$KEYSTORE_FILE" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD \
+            -signedjar "signed/tomu-$VERSION.aab" "$RUNNER_TEMP/unsigned/app.aab" "$KEY_ALIAS"
 
       - name: Delete the decoded keystore
         if: always()
@@ -104,7 +158,7 @@ jobs:
       - name: Verify the signature and the permissions
         id: verify
         run: |
-          apk="app/build/outputs/apk/release/tomu-$VERSION.apk"
+          apk="signed/tomu-$VERSION.apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           want=$(jq -r '.[0].target.sha256_cert_fingerprints[0]' ../web/static/.well-known/assetlinks.json | tr -d ':' | tr 'A-F' 'a-f')
           got=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
@@ -122,7 +176,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tomu-${{ env.VERSION }}-aab
-          path: apps/android/app/build/outputs/bundle/release/*.aab
+          path: apps/android/signed/*.aab
           if-no-files-found: error
           retention-days: 30
 
@@ -130,9 +184,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tomu-apk
-          path: apps/android/app/build/outputs/apk/release/tomu-${{ env.VERSION }}.apk
+          path: apps/android/signed/tomu-${{ env.VERSION }}.apk
           if-no-files-found: error
-          retention-days: 1
+          # Long enough to re-run a failed release job alone.
+          retention-days: 30
 
   release:
     needs: sign
