@@ -54,6 +54,9 @@ jobs:
     needs: checks
     # The signing secrets live in this environment, which asks a reviewer first.
     environment: android-release
+    # Artifacts are open to every job of the run, npm ones included, so the release job checks the APK against this.
+    outputs:
+      sha256: ${{ steps.verify.outputs.sha256 }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -99,6 +102,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/tomu.jks"
 
       - name: Verify the signature and the permissions
+        id: verify
         run: |
           apk="app/build/outputs/apk/release/tomu-$VERSION.apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
@@ -112,6 +116,7 @@ jobs:
           echo "$perms" | grep -qx android.permission.INTERNET
           extra=$(echo "$perms" | grep -vxE 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)|foo\.tomu\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' || true)
           [ -z "$extra" ] || { echo "unexpected permissions: $extra" >&2; exit 1; }
+          echo "sha256=$(sha256sum "$apk" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - name: Keep the AAB as a workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -146,6 +151,12 @@ jobs:
         with:
           name: tomu-apk
           path: ${{ runner.temp }}
+      - name: Check that it is the APK the signing job verified
+        env:
+          RELEASE: ${{ inputs.version }}
+          TAG: ${{ github.ref_name }}
+          SHA256: ${{ needs.sign.outputs.sha256 }}
+        run: echo "$SHA256  $RUNNER_TEMP/tomu-${RELEASE:-${TAG#android-v}}.apk" | sha256sum --check --strict
       - name: Attach the APK to the release
         if: inputs.version != ''
         env:
