@@ -38,7 +38,7 @@ interface TomuDao {
         putTombstones(change.addTombstones.map { (id, kind) -> TombstoneEntity(id, kind.name) })
         for (id in change.deleteTombstones) deleteTombstone(id)
         for (label in change.putLabels) {
-            if (renameLabel(label.id, label.name) == 0) appendLabel(label.id, label.name)
+            if (updateLabel(label.id, label.name, label.key) == 0) appendLabel(label.id, label.name, label.key)
         }
         for (id in change.deleteLabels) deleteLabel(id)
         for (folder in change.putFolders) {
@@ -86,11 +86,14 @@ interface TomuDao {
     @Query("SELECT * FROM labels ORDER BY position")
     suspend fun labels(): List<LabelEntity>
 
-    @Query("UPDATE labels SET name = :name WHERE id = :id")
-    suspend fun renameLabel(id: String, name: String): Int
+    @Query("UPDATE labels SET name = :name, `key` = :key WHERE id = :id")
+    suspend fun updateLabel(id: String, name: String, key: String?): Int
 
-    @Query("INSERT INTO labels (id, name, position) SELECT :id, :name, COALESCE(MAX(position), 0) + 1 FROM labels")
-    suspend fun appendLabel(id: String, name: String)
+    @Query(
+        "INSERT INTO labels (id, name, `key`, position) " +
+            "SELECT :id, :name, :key, COALESCE(MAX(position), 0) + 1 FROM labels",
+    )
+    suspend fun appendLabel(id: String, name: String, key: String?)
 
     @Query("DELETE FROM labels WHERE id = :id")
     suspend fun deleteLabel(id: String)

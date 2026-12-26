@@ -237,6 +237,31 @@ abstract class LocalStoreContract {
     }
 
     @Test
+    fun `a label key survives a put and a rename`() = runTest {
+        val s = newStore()
+        s.commit(Change(putLabels = listOf(LocalLabel("a", "1", key43("a")), LocalLabel("b", "2"))))
+        assertEquals(listOf(LocalLabel("a", "1", key43("a")), LocalLabel("b", "2", null)), s.load().labels)
+        // A rename carries the key along, and a put may give a label the key it did not have.
+        s.commit(Change(putLabels = listOf(LocalLabel("a", "3", key43("a")), LocalLabel("b", "2", key43("b")))))
+        s.close()
+        assertEquals(
+            listOf(LocalLabel("a", "3", key43("a")), LocalLabel("b", "2", key43("b"))),
+            reopen(s).load().labels,
+        )
+    }
+
+    @Test
+    fun `a lastBackup patch is read back`() = runTest {
+        val s = newStore()
+        assertEquals(0L, s.load().settings.lastBackup)
+        s.commit(Change(settings = SettingsPatch(lastBackup = 5_000_000_000)))
+        // A patch of something else leaves it.
+        s.commit(Change(settings = SettingsPatch(displayName = "Lisa")))
+        s.close()
+        assertEquals(5_000_000_000, reopen(s).load().settings.lastBackup)
+    }
+
+    @Test
     fun `a failing commit writes nothing`() = runTest {
         val s = newStore()
         failNextFolderWrite(s)

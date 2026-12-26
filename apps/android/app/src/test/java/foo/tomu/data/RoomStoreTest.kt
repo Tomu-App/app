@@ -10,10 +10,17 @@ import foo.tomu.core.env
 import foo.tomu.core.id22
 import foo.tomu.core.listDoc
 import foo.tomu.core.op
+import foo.tomu.core.protocol.DocKind
+import foo.tomu.core.protocol.Envelope
 import foo.tomu.core.store.Change
+import foo.tomu.core.store.Folder
+import foo.tomu.core.store.LocalLabel
 import foo.tomu.core.store.LocalStore
+import foo.tomu.core.store.Origin
 import foo.tomu.core.store.PendingOp
+import foo.tomu.core.store.Settings
 import foo.tomu.core.store.SettingsPatch
+import foo.tomu.core.store.StoredDoc
 import foo.tomu.core.store.TombstoneKind
 import foo.tomu.core.sync.apply
 import foo.tomu.core.sync.toStored
@@ -146,10 +153,10 @@ class RoomStoreTest : LocalStoreContract() {
         }
     }
 
-    @Test
-    fun `a database of version 1 keeps its settings`() = runTest {
+    /** Writes the database file as the app of schema `version` left it, holding the rows of `inserts`. */
+    private fun writeOldDatabase(version: Int, vararg inserts: String) {
         file = folder.newFolder().resolve("tomu.db").absolutePath
-        val old = Json.parseToJsonElement(File("schemas/foo.tomu.data.TomuDatabase/1.json").readText())
+        val old = Json.parseToJsonElement(File("schemas/foo.tomu.data.TomuDatabase/$version.json").readText())
             .jsonObject.getValue("database").jsonObject
         val connection = BundledSQLiteDriver().open(file)
         for (entity in old.getValue("entities").jsonArray.map { it.jsonObject }) {
@@ -159,18 +166,81 @@ class RoomStoreTest : LocalStoreContract() {
             creates.forEach { connection.execSQL(it.jsonPrimitive.content.replace("\${TABLE_NAME}", table)) }
         }
         old.getValue("setupQueries").jsonArray.forEach { connection.execSQL(it.jsonPrimitive.content) }
-        connection.execSQL(
+        inserts.forEach { connection.execSQL(it) }
+        connection.execSQL("PRAGMA user_version = $version")
+        connection.close()
+    }
+
+    @Test
+    fun `a database of version 1 keeps its settings`() = runTest {
+        writeOldDatabase(
+            1,
             "INSERT INTO settings (id, clientId, displayName, largeView, binDays, clockLast, onboarded, stateVersion) " +
                 "VALUES (0, 'client', 'Lisa', 1, 30, 5, 1, 1)",
         )
-        connection.execSQL("PRAGMA user_version = 1")
-        connection.close()
 
         val settings = open().load().settings
 
         assertEquals("Lisa", settings.displayName)
         assertTrue(settings.largeView && settings.onboarded)
         assertFalse(settings.deleteText)
+        assertEquals(0L, settings.lastBackup)
+    }
+
+    @Test
+    fun `a database of version 2 keeps everything`() = runTest {
+        writeOldDatabase(
+            2,
+            "INSERT INTO docs (id, `key`, origin, created, missing, `full`, lastSeq, labels, folder, rank, binUntil, " +
+                "kind, state) VALUES ('L', 'key', 'OWN', 1, 0, 0, 7, '[\"P\"]', 'F', -3, 9, 'LIST', '{}')",
+            "INSERT INTO outbox (n, doc, opId, nonce, cipher) VALUES (4, 'L', 'op', 'nonce', 'cipher')",
+            "INSERT INTO tombstones (id, kind) VALUES ('T', 'DROPPED')",
+            "INSERT INTO labels (id, name, position) VALUES ('P', 'Familie', 1)",
+            "INSERT INTO folders (id, name, position) VALUES ('F', 'Haus', 1)",
+            "INSERT INTO settings (id, clientId, displayName, largeView, deleteText, binDays, clockLast, onboarded, " +
+                "stateVersion) VALUES (0, 'client', 'Lisa', 1, 1, 30, 5, 1, 1)",
+        )
+
+        val snap = open().load()
+
+        assertEquals(
+            listOf(
+                StoredDoc(
+                    id = "L",
+                    key = "key",
+                    origin = Origin.OWN,
+                    created = true,
+                    missing = false,
+                    full = false,
+                    lastSeq = 7,
+                    labels = listOf("P"),
+                    folder = "F",
+                    rank = -3,
+                    binUntil = 9,
+                    kind = DocKind.LIST,
+                    state = "{}",
+                ),
+            ),
+            snap.docs,
+        )
+        assertEquals(listOf(PendingOp("L", Envelope("op", "nonce", "cipher"))), snap.outbox)
+        assertEquals(mapOf("T" to TombstoneKind.DROPPED), snap.tombstones)
+        assertEquals(listOf(LocalLabel("P", "Familie", null)), snap.labels)
+        assertEquals(listOf(Folder("F", "Haus")), snap.folders)
+        assertEquals(
+            Settings(
+                clientId = "client",
+                displayName = "Lisa",
+                largeView = true,
+                deleteText = true,
+                binDays = 30,
+                clockLast = 5,
+                onboarded = true,
+                stateVersion = 1,
+                lastBackup = 0,
+            ),
+            snap.settings,
+        )
     }
 
     @Test

@@ -110,8 +110,9 @@ class LabelEntity(
     val name: String,
     /** Creation order; a rename keeps it. */
     val position: Long,
+    val key: String?,
 ) {
-    fun toLabel() = LocalLabel(id, name)
+    fun toLabel() = LocalLabel(id, name, key)
 }
 
 @Entity(tableName = "folders")
@@ -138,6 +139,7 @@ class SettingsEntity(
     val clockLast: Long,
     val onboarded: Boolean,
     val stateVersion: Int,
+    @ColumnInfo(defaultValue = "0") val lastBackup: Long,
 ) {
     fun toSettings() = Settings(
         clientId = clientId,
@@ -148,6 +150,7 @@ class SettingsEntity(
         clockLast = clockLast,
         onboarded = onboarded,
         stateVersion = stateVersion,
+        lastBackup = lastBackup,
     )
 }
 
@@ -161,4 +164,5 @@ fun Settings.toEntity() = SettingsEntity(
     clockLast = clockLast,
     onboarded = onboarded,
     stateVersion = stateVersion,
+    lastBackup = lastBackup,
 )
