@@ -53,6 +53,8 @@ Releases run in CI with [Changesets](https://changesets.dev). The `release` job 
 - **Changesets pending:** it opens or updates the PR "chore: release". That PR bumps `apps/web/package.json` (the app version) by the highest bump of the pending changesets, moves their entries into `CHANGELOG.md` as `[x.y.z] - <date>`, grouped by category, with a compare link, and deletes them.
 - **Version not released yet** (right after that PR was merged): it creates the GitHub release `vx.y.z` with that section as notes, which also creates the tag. The `image` job of the same run then publishes the server image `x.y.z` (a tag created by the workflow's `GITHUB_TOKEN` starts no CI run of its own). If the tag already exists, it releases nothing. If the `image` job fails, re-run the failed jobs of that run; later runs do not build that version again.
 
+Web, server and Android share this version. For a new release, the `android` job calls `release-android.yml`, which attaches the signed APK to it after a reviewer approves ([`apps/android/README.md`](apps/android/README.md)).
+
 To release, merge the "chore: release" PR. To see what it would contain locally: `pnpm changeset status`, or run `pnpm changeset:version` and discard the result.
 
 The pieces: `scripts/changeset-formatter.mjs` turns each changeset into entry lines, `scripts/changelog.mjs` groups them into `CHANGELOG.md` and checks pending changesets (run by `pnpm test`), `scripts/release.mjs` creates the GitHub release (`--dry-run` prints it). Their tests are in `scripts/*.test.mjs`.

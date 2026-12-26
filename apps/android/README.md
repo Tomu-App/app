@@ -107,15 +107,18 @@ The runs on a phone are still open. An emulator on a computer is much faster tha
 
 ## CI and releases
 
-`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/web/messages`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow itself. So CI covers these paths: without the Android SDK, leave the Gradle tasks to it. It does not run the smoke test. Android releases are tagged `android-vX.Y.Z`, separate from the web and server version.
+`.github/workflows/android.yml` runs on pull requests and pushes to `main` that change `apps/android`, `apps/web/messages`, `apps/server`, `packages/shared`, `protocol`, `pnpm-lock.yaml`, `.bun-version`, `.node-version` or the workflow itself. So CI covers these paths: without the Android SDK, leave the Gradle tasks to it. It does not run the smoke test. Android has the same version as the web app and the server.
 
 ### Releasing
 
-1. Tag the commit and push the tag: `git tag android-v1.2.3 && git push origin android-v1.2.3`. The tag is the only version input: it gives versionName `1.2.3` and versionCode `10203`, so minor and patch stay at 99 or below. A suffix (`-rc1`) makes a pre-release.
-2. `.github/workflows/release-android.yml` runs the checks of `android.yml`, waits for a reviewer to approve the signing job, builds the signed APK and AAB, and fails if a tag without suffix is not on `main`, if the certificate is not the one in `apps/web/static/.well-known/assetlinks.json` or if the APK asks for a permission beyond `INTERNET`, `ACCESS_NETWORK_STATE` and AndroidX's `foo.tomu.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. It then drafts a release with `tomu-1.2.3.apk`. The AAB stays a workflow artifact for 30 days.
-3. Edit the draft's notes.
-4. Publish with `gh release edit android-v1.2.3 --draft=false --latest=false`. Publishing in the web UI can mark it "Latest", which belongs to the web release.
+There is nothing to tag. Merging the "chore: release" pull request creates the release `vX.Y.Z` ([`CONTRIBUTING.md`](../../CONTRIBUTING.md)), and `ci.yml` then calls `.github/workflows/release-android.yml`. An Android change reaches users through a changeset like any other change.
 
-The workflow needs the secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` in the environment `android-release` (repository settings, Environments), not as repository secrets. Give that environment required reviewers, limit it to tags `android-v*`, and add a tag ruleset for `android-v*` so that only maintainers can create these tags. For a signed local build, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` into `apps/android/keystore.properties` (ignored by Git) and pass `-PreleaseVersion=1.2.3`. Without them the release build is unsigned.
+1. The workflow runs the checks of `android.yml` and waits for a reviewer to approve the signing job.
+2. It builds the signed APK and AAB and fails if the certificate is not the one in `apps/web/static/.well-known/assetlinks.json` or if the APK asks for a permission beyond `INTERNET`, `ACCESS_NETWORK_STATE` and AndroidX's `foo.tomu.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+3. It attaches `tomu-X.Y.Z.apk` to the release. The AAB stays a workflow artifact for 30 days. If a step fails, re-run the failed jobs of that run.
+
+The version gives versionName `1.2.3` and versionCode `10203`, so minor and patch stay at 99 or below. For a dry run, push a tag like `android-v1.2.3-rc1`: it drafts a pre-release of its own, which you delete afterwards.
+
+The workflow needs the secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` in the environment `android-release` (repository settings, Environments), not as repository secrets. Give that environment required reviewers, limit it to the branch `main` and tags `android-v*`, and add a tag ruleset for `v*` and `android-v*` so that only maintainers can create these tags. For a signed local build, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` into `apps/android/keystore.properties` (ignored by Git) and pass `-PreleaseVersion=1.2.3`. Without them the release build is unsigned.
 
 Keep two backups of the keystore outside Git: an installed app only accepts updates signed with the same key. Nothing goes to Google Play before this key is chosen there as the app signing key.
