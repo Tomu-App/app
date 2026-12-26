@@ -16,10 +16,14 @@ export function isSharedLabel(doc: LabelDoc | undefined): boolean {
 }
 
 /**
- * The key a private label has, or gets when it has none: the one of an interrupted share of it (`rec` is the record
- * with the label's id), because the server may know that record already, else a new one.
+ * The key of an interrupted share (`rec` is the record with a private label's id), which a keyless label must take:
+ * the server may know that record already.
  */
+export function interruptedShareKey(rec: DocRecord | undefined): string | undefined {
+  return rec?.kind === "label" && !isSharedLabel(rec) ? rec.key : undefined;
+}
+
+/** The key a private label has, or gets when it has none: that of an interrupted share, else a new one. */
 export function labelKey(label: LocalLabel, rec: DocRecord | undefined): string {
-  if (label.key) return label.key;
-  return rec?.kind === "label" && !isSharedLabel(rec) ? rec.key : newDocKey();
+  return label.key || (interruptedShareKey(rec) ?? newDocKey());
 }

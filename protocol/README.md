@@ -173,4 +173,29 @@ Applying the ops in every one of the `orders` must give `view` and `itemOrder`. 
 
 ### Restoring a backup
 
-`vectors/backup-restore.json` is an array of `{ name, now, device, backup, expected }`. `device` holds what a device has stored (`docs`, `outbox`, `tombstones`, `labels`, `folders`, `settings`), `backup` is a payload and `now` is the time of the restore in ms. Restoring must give `expected`: the device's `docs`, `outbox`, `tombstones`, `labels`, `folders` and `settings` afterwards, `unassigned` (lists that lost a label), `added` (how many lists are new) and `clockLast` (the clock).
+`vectors/backup-restore.json` is an array of `{ name, now, device, backup, expected }`. Restoring the payload `backup` at the time `now` (ms) into a device that holds `device` must give `expected`. `apps/web/src/lib/tomu/restore.ts` is the reference.
+
+The rules apply in this order:
+
+1. A document with a `dropped` tombstone on the device is skipped, with its outbox entries.
+2. A file never deletes. No `drop` from the file is applied or sent. A deletion is unsent if the file has a `dropped` tombstone for the id and also holds an outbox entry for it, or an `unlink` naming it. All entries of that id and those `unlink`s are skipped, the ids in their `seen` are taken out of `removed` of that label's state in the file, and the file's tombstone is not taken over.
+3. A list state of the file with `dropped` true is skipped as a whole.
+4. A document the device has no record of is added with the file's fields and state, `lastSeq` 0, `missing` and `full` false, not in the wastebin. A `forgotten` tombstone for it is removed. New documents that are not labels (lists, and those of unknown kind) go above everything on the device: sorted by the file's `rank`, then `id`, they get `min - count` to `min - 1`, where `count` is their number and `min` the smallest `rank` of any record on the device. On a device without records they get `0` to `count - 1`. New labels get rank 0.
+5. A record of unknown kind (still loading) takes the file's kind, state and `key`, with `lastSeq` 0 and `missing` false. Rule 6 applies to it too.
+6. A record the device has keeps its content, title and `rank`. Its `origin` moves up (`own` over `link` over `label`), private labels it lacks are added, the folder is set if it has none, and it leaves the wastebin.
+7. A tombstone of the file is taken over only for an id with no record (also none added now) and no tombstone on the device, and not for an unsent deletion.
+8. In the file's order: an outbox entry the device already has (same `doc` and `env.id`) is skipped. So is one that no known key opens, if the device or the file has a record for its `doc`. The others are appended to the outbox and, where there is a record, applied to its state. An entry for a document with no record anywhere is appended unopened.
+9. Private labels and folders merge by id and the device's names win. A label of the device without a key that the file also holds gets one: that of the device's own, uninitialised label record with its id (an interrupted share), else the file's.
+10. A private label is shared, and goes, if after rule 8 the device or the file has an initialised label document with its id, or a record with its id whose `origin` is not `own`. It is removed from every list. A list that loses it and is not a member of the shared label (neither in the device's record after rule 8 nor in the file's state) is listed in `unassigned`, with the list's title and the label's name. An own record without content changes nothing.
+11. `displayName`, `largeView` and `binDays` are taken from the file if the device is not onboarded. An onboarded device only takes `displayName`, and only if it has none. `onboarded` never changes.
+12. The clock observes every stamp in every state of the file (also of documents that are skipped or whose content is not taken) and the `ts` of every op applied in rule 8. No new ops are written. `added` is the number of documents added by rule 4 that are lists after rule 8.
+
+**Ops.** The vectors hold real envelopes. Before planning, decrypt each entry of `backup.outbox` with the key of the record with its `doc`, in `backup.docs` or in `device.docs`; either one that opens it will do. The result (op by op id) is what "a known key opens" means above. A `link` entry of the outbox also has to remember its list, so that it is not sent before that list is created; the vectors do not show this.
+
+**Format.** `backup` is a payload as above. `device` has the same six fields with these differences: a document also has `lastSeq`, `missing`, `full` and `binUntil` (`null`: not in the wastebin), a label's `key` may be `null` (a label from before labels had keys), and `settings` is `{ displayName, largeView, binDays, onboarded, clockLast }`. States have the payload's shape, without `seen`; a client that keeps applied op ids starts these vectors with none. `expected` has `docs`, `outbox`, `tombstones`, `labels` and `folders` in the shape of `device`, `settings` without `clockLast`, `unassigned` (`{ list, label }`, title and name), `added` and `clockLast`.
+
+**Clock.** `clockLast` is the largest of `device.settings.clockLast` and every observed `ts` that is at most `now + 86400000` (24 h). Later ones are ignored, and `now` itself is not observed.
+
+**Comparing.** `outbox` is in send order and must match exactly. The order of `docs`, `tombstones`, `labels`, `folders` and `unassigned` does not matter, nor does the order inside a document's `labels` or a label state's `removed`. Every field is written, `null` included, and no other field may differ.
+
+**Twice.** Restoring the same file into the result changes nothing (`added` is 0; `unassigned` may name lists again). The one exception is the case where rule 10 rests only on a link record that rule 6 then turns into an own one: until its ops are fetched, nothing says that the label is shared.

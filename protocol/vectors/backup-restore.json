@@ -1,0 +1,5816 @@
+[
+  {
+    "name": "rule 1: a list this device deleted for everyone is not brought back, and its ops are not sent",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [
+        {
+          "id": "gone__________________",
+          "kind": "dropped"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "gone__________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Alt",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Alt_____________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        },
+        {
+          "id": "other_________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Neu",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Neu_____________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "gone__________________",
+          "env": {
+            "id": "r1-add________________",
+            "n": "AAAAAAAAAAAAAAAB",
+            "c": "wPjmpeYPVQBqEepbVkXKBHdDGKRx5XpAQKna1Dsqa6cwqcu-4_GXBDEHmD1XDQLYk59Gbd89wVxl_OvBjAmrFwjV_xwrzyizn9RmlU3Yt9fZgivEkACryMlSQLjn0GElQlTCKik1yTIaewss0-YsSpqRVlygLsayA3CXm2RcQ89mlw"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "other_________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Neu",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Neu_____________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [
+        {
+          "id": "gone__________________",
+          "kind": "dropped"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 1,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 2: an unsent drop for a list this device does not hold is not sent and leaves no tombstone",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r2-add________________",
+            "n": "AAAAAAAAAAAAAAAC",
+            "c": "1uevXB-Xbl0uF0FHnOB1mfcKd-jYskmty8bPlLv_7xNqd6aIN3Mmj6-zZREjBddhkV1KFDL05RXJKLLiiafTPZjT1z4-pPGJmn-UhjtAgZSFxZWxJdxeyp2CKQVuR3YQvjqfvO554Nm7phPutHhSaC8xRVU8DcfbflidlX3YEuse-A"
+          }
+        },
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r2-drop_______________",
+            "n": "AAAAAAAAAAAAAAAD",
+            "c": "xswfAWLFYRaY0Jdi4r5RXqP02Ynvh7hhnCeafnG_o2uzjlIGYjJlpOZgTc_qt656-oW2-HjgQfDolyI-udXPqd4-IHJTw84"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "x_____________________",
+          "kind": "dropped"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 2: a deleted list in a shared label, unsent drop and unlink, on a device that does not hold it",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l0____________________": {
+                "list": "v_____________________",
+                "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l0____________________"
+                }
+              },
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              },
+              "l2____________________": {
+                "list": "w_____________________",
+                "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+                "stamp": {
+                  "ts": 32,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l2____________________"
+                }
+              }
+            },
+            "removed": ["l0____________________", "l1____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r2-drop-x_____________",
+            "n": "AAAAAAAAAAAAAAAE",
+            "c": "GuTLYsleoiTqbRBu_GvTXj0RsAeseSHVPa6qrf8L8XMGg1cv4pOjo8tqJcHVWvv9ARyCgDYLMU8nvgMMW6kbNV8kkMuBEtK9"
+          }
+        },
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-unlink_____________",
+            "n": "AAAAAAAAAAAAAAAF",
+            "c": "rPVLh7ZbKyEiHEv7qbxyxoKVS93hMt__QI1stY-wfOATIbQkNh7bhBYM_FzyiiF7kRhJ9KaDpXWWV4QIt3UEtt30BI0lxOmheqFJFl03tx4otDJP181tc3jBwkpAL0nPY2H353053zlculpjwIKn6WFuHoga2xM3o1zsc2UF2ZRb2nCcPbwqlHF3948"
+          }
+        },
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-meta_______________",
+            "n": "AAAAAAAAAAAAAAAG",
+            "c": "1t4qqfpVyDJveRiH5POQprevejnwdVbEsVlP9ISjiokVE4NETG3mXm6eerax4LgcrWgtWdQRNrhmypJJYl-8TRDK50fo6N_9XwXLsIpQfhZmR3rzuWfK7sSZ3JRbN1SKLCIJEXvLb14"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "x_____________________",
+          "kind": "dropped"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Zuhause",
+            "nameStamp": {
+              "ts": 502,
+              "c": "cccccccccccccccccccccc",
+              "id": "r2-meta_______________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 502,
+              "c": "cccccccccccccccccccccc",
+              "id": "r2-meta_______________"
+            },
+            "links": {
+              "l0____________________": {
+                "list": "v_____________________",
+                "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l0____________________"
+                }
+              },
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              },
+              "l2____________________": {
+                "list": "w_____________________",
+                "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+                "stamp": {
+                  "ts": 32,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l2____________________"
+                }
+              }
+            },
+            "removed": ["l0____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-meta_______________",
+            "n": "AAAAAAAAAAAAAAAG",
+            "c": "1t4qqfpVyDJveRiH5POQprevejnwdVbEsVlP9ISjiokVE4NETG3mXm6eerax4LgcrWgtWdQRNrhmypJJYl-8TRDK50fo6N_9XwXLsIpQfhZmR3rzuWfK7sSZ3JRbN1SKLCIJEXvLb14"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 2: a deleted list in a shared label, unsent drop and unlink, on a device that holds it",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Einkauf",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Einkauf_________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l0____________________": {
+                "list": "v_____________________",
+                "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l0____________________"
+                }
+              },
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              },
+              "l2____________________": {
+                "list": "w_____________________",
+                "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+                "stamp": {
+                  "ts": 32,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l2____________________"
+                }
+              }
+            },
+            "removed": ["l0____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 9,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l0____________________": {
+                "list": "v_____________________",
+                "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l0____________________"
+                }
+              },
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              },
+              "l2____________________": {
+                "list": "w_____________________",
+                "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+                "stamp": {
+                  "ts": 32,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l2____________________"
+                }
+              }
+            },
+            "removed": ["l0____________________", "l1____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r2-drop-x_____________",
+            "n": "AAAAAAAAAAAAAAAE",
+            "c": "GuTLYsleoiTqbRBu_GvTXj0RsAeseSHVPa6qrf8L8XMGg1cv4pOjo8tqJcHVWvv9ARyCgDYLMU8nvgMMW6kbNV8kkMuBEtK9"
+          }
+        },
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-unlink_____________",
+            "n": "AAAAAAAAAAAAAAAF",
+            "c": "rPVLh7ZbKyEiHEv7qbxyxoKVS93hMt__QI1stY-wfOATIbQkNh7bhBYM_FzyiiF7kRhJ9KaDpXWWV4QIt3UEtt30BI0lxOmheqFJFl03tx4otDJP181tc3jBwkpAL0nPY2H353053zlculpjwIKn6WFuHoga2xM3o1zsc2UF2ZRb2nCcPbwqlHF3948"
+          }
+        },
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-meta_______________",
+            "n": "AAAAAAAAAAAAAAAG",
+            "c": "1t4qqfpVyDJveRiH5POQprevejnwdVbEsVlP9ISjiokVE4NETG3mXm6eerax4LgcrWgtWdQRNrhmypJJYl-8TRDK50fo6N_9XwXLsIpQfhZmR3rzuWfK7sSZ3JRbN1SKLCIJEXvLb14"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "x_____________________",
+          "kind": "dropped"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Einkauf",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Einkauf_________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Zuhause",
+            "nameStamp": {
+              "ts": 502,
+              "c": "cccccccccccccccccccccc",
+              "id": "r2-meta_______________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 502,
+              "c": "cccccccccccccccccccccc",
+              "id": "r2-meta_______________"
+            },
+            "links": {
+              "l0____________________": {
+                "list": "v_____________________",
+                "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l0____________________"
+                }
+              },
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              },
+              "l2____________________": {
+                "list": "w_____________________",
+                "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+                "stamp": {
+                  "ts": 32,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l2____________________"
+                }
+              }
+            },
+            "removed": ["l0____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 9,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-meta_______________",
+            "n": "AAAAAAAAAAAAAAAG",
+            "c": "1t4qqfpVyDJveRiH5POQprevejnwdVbEsVlP9ISjiokVE4NETG3mXm6eerax4LgcrWgtWdQRNrhmypJJYl-8TRDK50fo6N_9XwXLsIpQfhZmR3rzuWfK7sSZ3JRbN1SKLCIJEXvLb14"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 2: a full list was deleted with only an unlink, which is not sent",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": ["l1____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-full_______________",
+            "n": "AAAAAAAAAAAAAAAH",
+            "c": "MyU4x5wZAm3cVnL7ZnnkpiRjWUcVIpKzrScrQowMVWvnzOleNfkTMgsB8Bzy6IdQtdB2xsg09magoJkMUyIGAY8lXTmc_yjeQ3gB_hc9xNvcLmoGIjt_TKFqfcV2G6wfIxJpc52dYDDrh1L908Dt2MKhgGWJWBLcvluWgh0sTu_du0Mhu1Cc9qNOK8k"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "x_____________________",
+          "kind": "dropped"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 2: a drop that was already sent: the tombstone is taken over, other unlinks are sent",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              },
+              "l2____________________": {
+                "list": "w_____________________",
+                "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+                "stamp": {
+                  "ts": 32,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l2____________________"
+                }
+              }
+            },
+            "removed": ["l1____________________", "l2____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-leave______________",
+            "n": "AAAAAAAAAAAAAAAI",
+            "c": "rlZy2q0HK-B3HjRH0Z8GSipTNeZfdBAiCw0bMCFBLGDbV-iWfiu0fY8fP4tR6xbMZZ2dko6otUcEG0DxBnY_LcU-5MVpuRP-H0XM2WjPhatdeOWcLSbpVMivVBbtn0tunM7odW_GBKLZnv0DEQkaOofy1qGOkfR8GACuy_fUBDS5bCCa8rVRuyHLf48"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "x_____________________",
+          "kind": "dropped"
+        },
+        {
+          "id": "y_____________________",
+          "kind": "forgotten"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              },
+              "l2____________________": {
+                "list": "w_____________________",
+                "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+                "stamp": {
+                  "ts": 32,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l2____________________"
+                }
+              }
+            },
+            "removed": ["l1____________________", "l2____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-leave______________",
+            "n": "AAAAAAAAAAAAAAAI",
+            "c": "rlZy2q0HK-B3HjRH0Z8GSipTNeZfdBAiCw0bMCFBLGDbV-iWfiu0fY8fP4tR6xbMZZ2dko6otUcEG0DxBnY_LcU-5MVpuRP-H0XM2WjPhatdeOWcLSbpVMivVBbtn0tunM7odW_GBKLZnv0DEQkaOofy1qGOkfR8GACuy_fUBDS5bCCa8rVRuyHLf48"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "x_____________________",
+          "kind": "dropped"
+        },
+        {
+          "id": "y_____________________",
+          "kind": "forgotten"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 3: a list the file holds as dropped is skipped, and its drop is not sent",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "z_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "link",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Behalten",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Behalten________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": 1800086400000
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Weg",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Weg_____________"
+            },
+            "dropped": true,
+            "items": {}
+          },
+          "labels": [],
+          "folder": "f1",
+          "rank": 0
+        },
+        {
+          "id": "z_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Weg",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Weg_____________"
+            },
+            "dropped": true,
+            "items": {}
+          },
+          "labels": [],
+          "folder": "f1",
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r3-add________________",
+            "n": "AAAAAAAAAAAAAAAJ",
+            "c": "QQN0na1ujTsai_7D32uJDOLpS7HNmQJYMpQSqFOviR0vhTiDE2xZM1NZMqnpzDxqiiRuGwYmut5PH1NCil4kViIHyrF6nhHEyyf2SJFW76186FU4AWworV9yw5pgftu6TY-sHoFL14_0-6JsceGFiK-xbP0KV50MfT5UbW_5Sq9luA"
+          }
+        },
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r3-drop_______________",
+            "n": "AAAAAAAAAAAAAAAK",
+            "c": "oejY7_VdkutSr4tWCp1-Xs1XJH6YXYkqJ5zfNMaqzCoZ4VQ5Ux9cd5H-HG7ypAnA8f_4e3P87H2Qk6wh4gJevanzVmKSPnM"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "z_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "link",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Behalten",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Behalten________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": 1800086400000
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r3-add________________",
+            "n": "AAAAAAAAAAAAAAAJ",
+            "c": "QQN0na1ujTsai_7D32uJDOLpS7HNmQJYMpQSqFOviR0vhTiDE2xZM1NZMqnpzDxqiiRuGwYmut5PH1NCil4kViIHyrF6nhHEyyf2SJFW76186FU4AWworV9yw5pgftu6TY-sHoFL14_0-6JsceGFiK-xbP0KV50MfT5UbW_5Sq9luA"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 4: unknown documents are added above the existing lists in file order, a forgotten one comes back",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "B",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-B_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 5,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [
+        {
+          "id": "forgot________________",
+          "kind": "forgotten"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "new1__________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "own",
+          "created": false,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Eins",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Eins____________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r4-1__________________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r4-1__________________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 2
+        },
+        {
+          "id": "s_____________________",
+          "key": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY",
+          "origin": "link",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Geteilt",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Geteilt__________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Geteilt__________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "new1__________________",
+                "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        },
+        {
+          "id": "new2__________________",
+          "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Zwei",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Zwei____________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": "f1",
+          "rank": 1
+        },
+        {
+          "id": "later_________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 9
+        },
+        {
+          "id": "forgot________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wieder",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wieder__________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 2
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "B",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-B_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 5,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "new2__________________",
+          "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Zwei",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Zwei____________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": "f1",
+          "rank": -4,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "forgot________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wieder",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wieder__________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": -3,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "new1__________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "own",
+          "created": false,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Eins",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Eins____________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r4-1__________________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r4-1__________________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": -2,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "later_________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": -1,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "s_____________________",
+          "key": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY",
+          "origin": "link",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Geteilt",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Geteilt__________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Geteilt__________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "new1__________________",
+                "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 3,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 4: on an empty device the new lists are numbered from 0",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "second________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Unten",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Unten___________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": -3
+        },
+        {
+          "id": "first_________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Oben",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Oben____________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": -7
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "first_________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Oben",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Oben____________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "second________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Unten",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Unten___________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 1,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 2,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 5: a loading document takes the file's state and key",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": -1,
+          "lastSeq": 3,
+          "missing": true,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "y_____________________",
+          "key": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": -2,
+          "lastSeq": 3,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Aus der Datei",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Aus der Datei___"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": "f1",
+          "rank": 4
+        },
+        {
+          "id": "y_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r5-add________________",
+            "n": "AAAAAAAAAAAAAAAL",
+            "c": "ThGdAJvFdRDYrLhn14fwHID5F6pA9q_GHIWHOejIpiA3831HeQjyweI1wX7B_d9uq2N8Es69i_dSUJAhKHhljTTiV1O33j2oeyl7cJ3A_qTVI8s9Z-xzmirrn8L9Pv6aw61d2AHrFlX_SI2w7T_vNeFxyrg8aDaoCVp25sBCCxfHPw"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Aus der Datei",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Aus der Datei___"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 50,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r5-add________________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 50,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r5-add________________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": ["p1____________________"],
+          "folder": "f1",
+          "rank": -1,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "y_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": -2,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r5-add________________",
+            "n": "AAAAAAAAAAAAAAAL",
+            "c": "ThGdAJvFdRDYrLhn14fwHID5F6pA9q_GHIWHOejIpiA3831HeQjyweI1wX7B_d9uq2N8Es69i_dSUJAhKHhljTTiV1O33j2oeyl7cJ3A_qTVI8s9Z-xzmirrn8L9Pv6aw61d2AHrFlX_SI2w7T_vNeFxyrg8aDaoCVp25sBCCxfHPw"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 6: a known list keeps content, title and rank and only gains what is missing",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "link",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Hier",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Hier____________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Hier",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r6-here_______________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r6-here_______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": ["p1____________________"],
+          "folder": "f1",
+          "rank": 3,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "label",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "B",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-B_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 4,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "c_____________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "C",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-C_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 5,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Datei",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Datei___________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000002": {
+                "text": "Datei",
+                "textStamp": {
+                  "ts": 41,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r6-file_______________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 41,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r6-file_______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": ["p2____________________"],
+          "folder": "f2",
+          "rank": -5
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "link",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Anders",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Anders__________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": "f2",
+          "rank": 0
+        },
+        {
+          "id": "c_____________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "label",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Anders",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Anders__________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Work",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        },
+        {
+          "id": "p2____________________",
+          "name": "Privat",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Home"
+        },
+        {
+          "id": "f2",
+          "name": "Garten"
+        }
+      ],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Hier",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Hier____________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Hier",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r6-here_______________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r6-here_______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": ["p1____________________", "p2____________________"],
+          "folder": "f1",
+          "rank": 3,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "link",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "B",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-B_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": "f2",
+          "rank": 4,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "c_____________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "C",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-C_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 5,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        },
+        {
+          "id": "p2____________________",
+          "name": "Privat",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        },
+        {
+          "id": "f2",
+          "name": "Garten"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 6: a list in the wastebin that the file holds comes back",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Kommt zurück",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Kommt zurück____"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": 1799999999000
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Bleibt",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Bleibt__________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": 1800086400000
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Kommt zurück",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Kommt zurück____"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Kommt zurück",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Kommt zurück____"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Bleibt",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Bleibt__________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": 1800086400000
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 7: file tombstones apply only to documents this device knows nothing about",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [
+        {
+          "id": "f_____________________",
+          "kind": "forgotten"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "n_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "N",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-N_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [
+        {
+          "id": "a_____________________",
+          "kind": "dropped"
+        },
+        {
+          "id": "f_____________________",
+          "kind": "dropped"
+        },
+        {
+          "id": "n_____________________",
+          "kind": "forgotten"
+        },
+        {
+          "id": "u_____________________",
+          "kind": "dropped"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "n_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "N",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-N_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": -1,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [
+        {
+          "id": "f_____________________",
+          "kind": "forgotten"
+        },
+        {
+          "id": "u_____________________",
+          "kind": "dropped"
+        }
+      ],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 1,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 8: unsent ops join the outbox in file order and are applied, known and undecryptable ones are not",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-brot_______________"
+                },
+                "checked": true,
+                "checkedStamp": {
+                  "ts": 60,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e1_________________"
+                },
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-brot_______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "here__________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Nur hier",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Nur hier________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 1,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r8-e1_________________",
+            "n": "AAAAAAAAAAAAAAAM",
+            "c": "5TYRbwmGXFpVZWKXJEUSxZclwXU8pvXp0JVyyIQr7KaRrWiZFh8XUOAMQi2K25lZWPNPPX7QHSbRZfVNcqvxCLQZQeKH5pW2Me6lwO1ilsoQS3EQkwlDnrYQ-Q7h9Ay-VyvLX06M2sw-yZgVckqr-wJHcWxMEOcAb5hGN2Zq1kFcWh0"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-brot_______________"
+                },
+                "checked": true,
+                "checkedStamp": {
+                  "ts": 60,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e1_________________"
+                },
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-brot_______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        },
+        {
+          "id": "n_____________________",
+          "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "N",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-N_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r8-e1_________________",
+            "n": "AAAAAAAAAAAAAAAM",
+            "c": "5TYRbwmGXFpVZWKXJEUSxZclwXU8pvXp0JVyyIQr7KaRrWiZFh8XUOAMQi2K25lZWPNPPX7QHSbRZfVNcqvxCLQZQeKH5pW2Me6lwO1ilsoQS3EQkwlDnrYQ-Q7h9Ay-VyvLX06M2sw-yZgVckqr-wJHcWxMEOcAb5hGN2Zq1kFcWh0"
+          }
+        },
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r8-e2_________________",
+            "n": "AAAAAAAAAAAAAAAN",
+            "c": "r39Mk_tQv_qv5GYMAHxxxBgHDlbTJHMRkHAea89KiUBoIeUFxklmLzG2ZfwM_kIMDpzPrlb_y8Hlx9CZCdV3Gcp4iQCM9EWIFsC4K0zPjZJiAvGo5XviKDUQdLEwhvRfkAOofZJHfIx0SQMAx_PMP5yldEIkfStHAj-xnfv8dypzrZIO0zR4iRPZNQ"
+          }
+        },
+        {
+          "doc": "here__________________",
+          "env": {
+            "id": "r8-e3_________________",
+            "n": "AAAAAAAAAAAAAAAO",
+            "c": "TgVF17m-LGES7BKTvc52kWczTnl30sUtAMmUvJW4nQD76Dbm_4sMOkVnrXhhn6oj-1LckE2FD_fPvtxkdjldHqOUeM-iMparcWIp2PCsgDhPpZc7jpz1fTfNr2PNgPMzAoNUa_Up4vzB52A4KiwoZgN8IczefDGvZxBcmBYOH5saKtM"
+          }
+        },
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r8-wrong______________",
+            "n": "AAAAAAAAAAAAAAAP",
+            "c": "gG4NKgnUZbkMZj40U8mt9hX41CqkB03RGUg-EkyDK-RZVfjkYkzWGbjtF80d4C4kmkBVCtSSgKVJFIwiml5BceTuYMhq1m3KJjvMvvhDnkiDwK9DiH7Xhw"
+          }
+        },
+        {
+          "doc": "nowhere_______________",
+          "env": {
+            "id": "r8-e5_________________",
+            "n": "AAAAAAAAAAAAAAAQ",
+            "c": "M6Ef9nrwh85D4ilcsxI-kMS9gOS7k51zwifYfM_xHs6g1fQII-_oPxPdPL4Xbbz_D1_RNjP3Imvwgs6yLaiRLOmRCklOUvmVMTkDCY5T2etQgnNJNNhfJ7Ea4GZlLJsT8-8PU3fomIpXoHdPuzAXDp6c31V4DB85zhlJdNGyH8X_Ig"
+          }
+        },
+        {
+          "doc": "n_____________________",
+          "env": {
+            "id": "r8-e6_________________",
+            "n": "AAAAAAAAAAAAAAAR",
+            "c": "9xcSouV_OHODepQRGtRYdltuuEK5JsvQimQIQG16SqBNVqTGEgmSBzCpuw4N4N4KsrZ4bPJhGmtOvq5f6f_skJiLvBW5nQmYy_WN7ylTYkd6D78NrBHTFTly6uumKRUx-2zCWlxubHhLkYlqiqiKiUls6dMa9eycr_3NJjVvmxV1Cw"
+          }
+        },
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r8-e7_________________",
+            "n": "AAAAAAAAAAAAAAAS",
+            "c": "PMpBhrhOenMogP7da_rTa3IfzMvRqTOnmOMnm_coqA7-z7V1mLVBYGh2OFAFGmmaFl8sRtcpqj57UQe0yVlBDgK3lZXZhKcwsSkfvXTZXLqgiYcABlrNtssy6f7RSpAvM_KmXMHHHZ0IIpki-CPgB2VZ0DmORW7kAaUdj625rK572LER37__DCvq6wzNG-rCvIrI4fXPhgBxvXo"
+          }
+        },
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r8-e8_________________",
+            "n": "AAAAAAAAAAAAAAAT",
+            "c": "7R6-qq3qWO9S-Z2VVweJv-77QRHpjeDwQd-V_IOrW9oZC6PQ8i1LoLVtezq3WbXhEUp_-smSk2ijBIb6NnuyNSALKShH8DdbOaZirmux7zwm-wTgwfo"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Vollkornbrot",
+                "textStamp": {
+                  "ts": 70,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e2_________________"
+                },
+                "checked": true,
+                "checkedStamp": {
+                  "ts": 60,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e1_________________"
+                },
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-brot_______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "here__________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Nur hier",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Nur hier________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000002": {
+                "text": "Milch",
+                "textStamp": {
+                  "ts": 71,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e3_________________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 71,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e3_________________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 1,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "r8-e7_________________": {
+                "list": "n_____________________",
+                "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+                "stamp": {
+                  "ts": 75,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e7_________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "n_____________________",
+          "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "N",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-N_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000004": {
+                "text": "Eier",
+                "textStamp": {
+                  "ts": 74,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e6_________________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 74,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r8-e6_________________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": -1,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r8-e1_________________",
+            "n": "AAAAAAAAAAAAAAAM",
+            "c": "5TYRbwmGXFpVZWKXJEUSxZclwXU8pvXp0JVyyIQr7KaRrWiZFh8XUOAMQi2K25lZWPNPPX7QHSbRZfVNcqvxCLQZQeKH5pW2Me6lwO1ilsoQS3EQkwlDnrYQ-Q7h9Ay-VyvLX06M2sw-yZgVckqr-wJHcWxMEOcAb5hGN2Zq1kFcWh0"
+          }
+        },
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r8-e2_________________",
+            "n": "AAAAAAAAAAAAAAAN",
+            "c": "r39Mk_tQv_qv5GYMAHxxxBgHDlbTJHMRkHAea89KiUBoIeUFxklmLzG2ZfwM_kIMDpzPrlb_y8Hlx9CZCdV3Gcp4iQCM9EWIFsC4K0zPjZJiAvGo5XviKDUQdLEwhvRfkAOofZJHfIx0SQMAx_PMP5yldEIkfStHAj-xnfv8dypzrZIO0zR4iRPZNQ"
+          }
+        },
+        {
+          "doc": "here__________________",
+          "env": {
+            "id": "r8-e3_________________",
+            "n": "AAAAAAAAAAAAAAAO",
+            "c": "TgVF17m-LGES7BKTvc52kWczTnl30sUtAMmUvJW4nQD76Dbm_4sMOkVnrXhhn6oj-1LckE2FD_fPvtxkdjldHqOUeM-iMparcWIp2PCsgDhPpZc7jpz1fTfNr2PNgPMzAoNUa_Up4vzB52A4KiwoZgN8IczefDGvZxBcmBYOH5saKtM"
+          }
+        },
+        {
+          "doc": "nowhere_______________",
+          "env": {
+            "id": "r8-e5_________________",
+            "n": "AAAAAAAAAAAAAAAQ",
+            "c": "M6Ef9nrwh85D4ilcsxI-kMS9gOS7k51zwifYfM_xHs6g1fQII-_oPxPdPL4Xbbz_D1_RNjP3Imvwgs6yLaiRLOmRCklOUvmVMTkDCY5T2etQgnNJNNhfJ7Ea4GZlLJsT8-8PU3fomIpXoHdPuzAXDp6c31V4DB85zhlJdNGyH8X_Ig"
+          }
+        },
+        {
+          "doc": "n_____________________",
+          "env": {
+            "id": "r8-e6_________________",
+            "n": "AAAAAAAAAAAAAAAR",
+            "c": "9xcSouV_OHODepQRGtRYdltuuEK5JsvQimQIQG16SqBNVqTGEgmSBzCpuw4N4N4KsrZ4bPJhGmtOvq5f6f_skJiLvBW5nQmYy_WN7ylTYkd6D78NrBHTFTly6uumKRUx-2zCWlxubHhLkYlqiqiKiUls6dMa9eycr_3NJjVvmxV1Cw"
+          }
+        },
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r8-e7_________________",
+            "n": "AAAAAAAAAAAAAAAS",
+            "c": "PMpBhrhOenMogP7da_rTa3IfzMvRqTOnmOMnm_coqA7-z7V1mLVBYGh2OFAFGmmaFl8sRtcpqj57UQe0yVlBDgK3lZXZhKcwsSkfvXTZXLqgiYcABlrNtssy6f7RSpAvM_KmXMHHHZ0IIpki-CPgB2VZ0DmORW7kAaUdj625rK572LER37__DCvq6wzNG-rCvIrI4fXPhgBxvXo"
+          }
+        },
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r8-e8_________________",
+            "n": "AAAAAAAAAAAAAAAT",
+            "c": "7R6-qq3qWO9S-Z2VVweJv-77QRHpjeDwQd-V_IOrW9oZC6PQ8i1LoLVtezq3WbXhEUp_-smSk2ijBIb6NnuyNSALKShH8DdbOaZirmux7zwm-wTgwfo"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 1,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 9: labels and folders merge by id, this device's names win, a missing key is filled",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "p3____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": null
+        },
+        {
+          "id": "p2____________________",
+          "name": "Familie",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+        },
+        {
+          "id": "p3____________________",
+          "name": "Alt",
+          "key": null
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Work",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+        },
+        {
+          "id": "p2____________________",
+          "name": "Family",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU"
+        },
+        {
+          "id": "p3____________________",
+          "name": "Old",
+          "key": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY"
+        },
+        {
+          "id": "p4____________________",
+          "name": "Neu",
+          "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Home"
+        },
+        {
+          "id": "f2",
+          "name": "Garten"
+        }
+      ],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "p3____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+        },
+        {
+          "id": "p2____________________",
+          "name": "Familie",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+        },
+        {
+          "id": "p3____________________",
+          "name": "Alt",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        },
+        {
+          "id": "p4____________________",
+          "name": "Neu",
+          "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        },
+        {
+          "id": "f2",
+          "name": "Garten"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 10: a label shared in the file wins over the private one here",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Geburtstag",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Geburtstag______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________", "p2____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU"
+        },
+        {
+          "id": "p2____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Sippe",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "b_____________________",
+                "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Geburtstag",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Geburtstag______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p2____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Sippe",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "b_____________________",
+                "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p2____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [
+        {
+          "list": "Wochenende",
+          "label": "Familie"
+        }
+      ],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 10: a label shared here wins over the private one in the file",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Sippe",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "a_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0
+        },
+        {
+          "id": "n_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Geburtstag",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Geburtstag______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Sippe",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "a_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "n_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Geburtstag",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Geburtstag______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": -1,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [
+        {
+          "list": "Geburtstag",
+          "label": "Familie"
+        }
+      ],
+      "added": 1,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 10: a loading record from a link means the label is shared",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [
+        {
+          "list": "Wochenende",
+          "label": "Familie"
+        }
+      ],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 10: an interrupted share, an own label record without content, changes nothing",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        },
+        {
+          "id": "n_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Geburtstag",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Geburtstag______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "n_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Geburtstag",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Geburtstag______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": -1,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 1,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 10: shared in the file over an interrupted share here: a list the label holds is not reported",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Urlaub",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Urlaub__________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Sippe",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "a_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Urlaub",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Urlaub__________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [
+        {
+          "list": "Urlaub",
+          "label": "Familie"
+        }
+      ],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 10: an unsent op that rule 8 applies can be what makes the label shared",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [
+        {
+          "doc": "p1____________________",
+          "env": {
+            "id": "r10-init______________",
+            "n": "AAAAAAAAAAAAAAAU",
+            "c": "aTK6KknYFICMV-wZ5Rb6nIFSuT70nX7Dh_IuRZV3lzLWIS3GA1Z74z3x_D-L3QwFwaYULp995k6CQV2icyhGuy8jUvuq_5x_ke9ktSRLn84Bx7OCUzY"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "p1____________________",
+          "env": {
+            "id": "r10-init______________",
+            "n": "AAAAAAAAAAAAAAAU",
+            "c": "aTK6KknYFICMV-wZ5Rb6nIFSuT70nX7Dh_IuRZV3lzLWIS3GA1Z74z3x_D-L3QwFwaYULp995k6CQV2icyhGuy8jUvuq_5x_ke9ktSRLn84Bx7OCUzY"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [
+        {
+          "list": "Wochenende",
+          "label": "Familie"
+        }
+      ],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 10: a link record here still counts when the file's own record moves its origin up",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 3,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": false,
+            "name": "",
+            "nameStamp": null,
+            "owner": "",
+            "ownerStamp": null,
+            "links": {},
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [
+        {
+          "list": "Wochenende",
+          "label": "Familie"
+        }
+      ],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 11: during onboarding the three settings are taken over",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": false,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7,
+        "onboarded": false
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 11: after onboarding only an empty name is filled",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 12: the clock moves past stamps of the file, also of content it does not take, not past the far future",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 5000,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r12-known_____________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 5000,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r12-known_____________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        },
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "a_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 1800086400001,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "a_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 1800086400001,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 5000
+    }
+  },
+  {
+    "name": "rule 12: a stamp exactly one day ahead still counts",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "a_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 1800086400000,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "a_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 1800086400000,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1800086400000
+    }
+  },
+  {
+    "name": "rule 12: the clock moves past applied ops",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r12-item______________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r12-item______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r12-item______________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r12-item______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": true
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r12-del_______________",
+            "n": "AAAAAAAAAAAAAAAV",
+            "c": "z8DyOEoG5yJgz6TnCKUe1JL-kHy0qv67coS1fSVbUxA6RNMRfl1Dm7AQmqxZmFWpK1s2UTSo0Q7gvPDL3f3X2uZQ-_X_ceP2aEpUHvl3fQaAoiUp--4gEno7eNOipijDLvY344GArKLI2ZDjMu9y2AaWOA0t4A"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r12-item______________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 40,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "r12-item______________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": true
+              }
+            }
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "r12-del_______________",
+            "n": "AAAAAAAAAAAAAAAV",
+            "c": "z8DyOEoG5yJgz6TnCKUe1JL-kHy0qv67coS1fSVbUxA6RNMRfl1Dm7AQmqxZmFWpK1s2UTSo0Q7gvPDL3f3X2uZQ-_X_ceP2aEpUHvl3fQaAoiUp--4gEno7eNOipijDLvY344GArKLI2ZDjMu9y2AaWOA0t4A"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 7000
+    }
+  },
+  {
+    "name": "restoring the same file a second time changes nothing",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 90,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "tw-add________________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 90,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "tw-add________________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": ["p1____________________"],
+          "folder": "f1",
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "tw-add________________",
+            "n": "AAAAAAAAAAAAAAAW",
+            "c": "78SWhclqLI461NpmBoMo7IMAPW29dRmMzytvWUtFDkSyq-_uI98qIeYbdV7guXYfQed0EZoCz0wpyxLw7LwiKclrv1Enaj0hBu6QT2FWaKKO93bYbCiRvySiacZrrgczLWbsUJBbf3sHJMl6m7PB-2I3YTD8mZpoa4A9DCp5KIUOTg"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "y_____________________",
+          "kind": "forgotten"
+        }
+      ],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 90,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "tw-add________________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 90,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "tw-add________________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": ["p1____________________"],
+          "folder": "f1",
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "tw-add________________",
+            "n": "AAAAAAAAAAAAAAAW",
+            "c": "78SWhclqLI461NpmBoMo7IMAPW29dRmMzytvWUtFDkSyq-_uI98qIeYbdV7guXYfQed0EZoCz0wpyxLw7LwiKclrv1Enaj0hBu6QT2FWaKKO93bYbCiRvySiacZrrgczLWbsUJBbf3sHJMl6m7PB-2I3YTD8mZpoa4A9DCp5KIUOTg"
+          }
+        },
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "tw-drop_______________",
+            "n": "AAAAAAAAAAAAAAAX",
+            "c": "L72NPgy-YADl0jCeDmQn5UMpfEfo9w0ewP-LB5ImQpTZ2nutSI6liOi5EMxcfpfd9oAtjZgYy36dk5J9gpYynAlzjZXRvGc"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "x_____________________",
+          "kind": "dropped"
+        },
+        {
+          "id": "y_____________________",
+          "kind": "forgotten"
+        }
+      ],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "A",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-A_______________"
+            },
+            "dropped": false,
+            "items": {
+              "00000000-0000-4000-8000-000000000001": {
+                "text": "Brot",
+                "textStamp": {
+                  "ts": 90,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "tw-add________________"
+                },
+                "checked": false,
+                "checkedStamp": null,
+                "created": {
+                  "ts": 90,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "tw-add________________"
+                },
+                "pos": null,
+                "posStamp": null,
+                "deleted": false
+              }
+            }
+          },
+          "labels": ["p1____________________"],
+          "folder": "f1",
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "a_____________________",
+          "env": {
+            "id": "tw-add________________",
+            "n": "AAAAAAAAAAAAAAAW",
+            "c": "78SWhclqLI461NpmBoMo7IMAPW29dRmMzytvWUtFDkSyq-_uI98qIeYbdV7guXYfQed0EZoCz0wpyxLw7LwiKclrv1Enaj0hBu6QT2FWaKKO93bYbCiRvySiacZrrgczLWbsUJBbf3sHJMl6m7PB-2I3YTD8mZpoa4A9DCp5KIUOTg"
+          }
+        }
+      ],
+      "tombstones": [
+        {
+          "id": "y_____________________",
+          "kind": "forgotten"
+        }
+      ],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [
+        {
+          "id": "f1",
+          "name": "Haus"
+        }
+      ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  }
+]
