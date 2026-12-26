@@ -43,11 +43,11 @@
       // Before reading: a picked video must not be loaded into memory.
       if (file.size > MAX_BACKUP_BYTES) throw new BackupError("too_large");
       result = await tomu.restoreBackup(await openBackup(await file.text(), password));
-      // Closed while it ran: the result (and any lost label) still has to be seen.
-      open = true;
     } catch (err) {
       error = err instanceof BackupError ? err.reason : "failed";
     } finally {
+      // Closed while it ran (X or Escape): the result or the failure still has to be seen.
+      open = true;
       busy = false;
     }
   }
@@ -88,7 +88,9 @@
       {#if busy}<p class="note" role="status">{m.backup_working()}</p>{/if}
       {#if error}<p class="note" role="alert">{messages[error]()}</p>{/if}
       <div class="actions">
-        <button type="button" class="ghost" onclick={() => (open = false)}>{m.confirm_cancel()}</button>
+        <button type="button" class="ghost" disabled={busy} onclick={() => (open = false)}
+          >{m.confirm_cancel()}</button
+        >
         <button type="submit" disabled={!file || busy}>{m.backup_restore()}</button>
       </div>
     </form>

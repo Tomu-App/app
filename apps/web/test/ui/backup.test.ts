@@ -248,3 +248,24 @@ test("a second tap while restoring starts nothing", async () => {
   await within(dialog).findByText(m.backup_restored({ count: 1 }));
   expect(run).toHaveBeenCalledOnce();
 });
+
+test("cancel is disabled while restoring", async () => {
+  const file = await backupFile();
+  const t = await start();
+  renderWithTomu(Page, {}, t);
+  const dialog = await restore(file, PASSWORD);
+  const cancel = within(dialog).getByRole("button", { name: m.confirm_cancel() }) as HTMLButtonElement;
+  await waitFor(() => expect(cancel.disabled).toBe(true));
+  await within(dialog).findByText(m.backup_restored({ count: 1 }));
+});
+
+test("a restore that fails after the dialog was closed comes back with the message", async () => {
+  const file = await backupFile();
+  const t = await start();
+  renderWithTomu(Page, {}, t);
+  const dialog = await restore(file, "falsch-123");
+  await press(m.dialog_close(), dialog);
+  expect(dialog.hasAttribute("open")).toBe(false);
+  expect(await screen.findByText(m.backup_wrong_password())).toBeTruthy();
+  expect(dialog.hasAttribute("open")).toBe(true);
+});
