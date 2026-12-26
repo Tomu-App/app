@@ -396,7 +396,7 @@ private fun RestoreDialog(ui: Ui, largeView: Boolean, onClose: () -> Unit) {
         DialogActions {
             GhostButton(stringResource(R.string.confirm_cancel), onClose, enabled = !flow.busy)
             SolidButton(
-                stringResource(R.string.backup_restore),
+                stringResource(R.string.backup_restore_button),
                 ::restore,
                 enabled = flow.file != null && !flow.busy,
             )

@@ -252,7 +252,7 @@ class OnboardingTest {
         rule.runOnUiThread { pickers.answer(docs.uri("in.tomu")) }
         rule.waitForIdle()
         rule.onNode(hasSetTextAction()).performTextReplacement("correct horse")
-        rule.onNode(hasText(string(R.string.backup_restore)) and hasClickAction() and hasAnyAncestor(isDialog()))
+        rule.onNode(hasText(string(R.string.backup_restore_button)) and hasClickAction() and hasAnyAncestor(isDialog()))
             .performClick()
         await { exists(string(R.string.backup_restored, 1)) }
         assertStep(1)

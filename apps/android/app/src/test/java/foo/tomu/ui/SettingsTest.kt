@@ -20,6 +20,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -79,6 +80,13 @@ class SettingsTest {
 
     private fun tap(id: Int) {
         button(id).performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    // The first one: the backup section below has a save button with the same word.
+    private fun saveName() {
+        rule.onAllNodes(hasText(string(R.string.item_save)) and hasClickAction()).onFirst()
+            .performScrollTo().performClick()
         rule.waitForIdle()
     }
 
@@ -203,7 +211,7 @@ class SettingsTest {
         show()
 
         type(R.string.settings_name_field, "  ")
-        tap(R.string.item_save)
+        saveName()
 
         rule.onNodeWithText(string(R.string.settings_name_empty)).assertExists()
         settle()
@@ -215,7 +223,7 @@ class SettingsTest {
         show()
 
         type(R.string.settings_name_field, " Sam ")
-        tap(R.string.item_save)
+        saveName()
         harness.await { tomu.state.value.displayName == "Sam" }
         rule.waitForIdle()
 

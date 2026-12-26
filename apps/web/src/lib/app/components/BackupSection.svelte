@@ -73,16 +73,18 @@
     </label>
     {#if error}<p class="note" role="alert">{messages[error]()}</p>{/if}
     {#if busy}<p class="note" role="status">{m.backup_working()}</p>{/if}
-    <button type="submit" disabled={busy}>{m.backup_save()}</button>
+    <div class="actions">
+      <button type="submit" disabled={busy}>{m.backup_save()}</button>
+      <button type="button" class="ghost" onclick={() => (restoreOpen = true)}>
+        {m.backup_restore_button()}
+      </button>
+    </div>
   </form>
   {#if tomu.lastBackup > 0}
     <p class="note">
       {m.backup_last({ date: new Date(tomu.lastBackup).toLocaleDateString(getLocale()) })}
     </p>
   {/if}
-  <button type="button" class="ghost restore" onclick={() => (restoreOpen = true)}>
-    {m.backup_restore()}
-  </button>
 </section>
 
 <RestoreDialog bind:open={restoreOpen} {onrestored} />
@@ -141,8 +143,9 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
-  .restore {
-    display: block;
-    margin-top: 1rem;
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
   }
 </style>

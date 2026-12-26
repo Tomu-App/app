@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -117,7 +118,9 @@ class BackupTest {
 
     private fun awaitText(id: Int, vararg args: Any) = await { exists(string(id, *args)) }
 
-    private fun button(id: Int) = rule.onNode(hasText(string(id)) and hasClickAction() and !hasAnyAncestor(isDialog()))
+    // The last one: the display name above has a save button with the same word.
+    private fun button(id: Int) =
+        rule.onAllNodes(hasText(string(id)) and hasClickAction() and !hasAnyAncestor(isDialog())).onLast()
 
     private fun dialogButton(id: Int) =
         rule.onNode(hasText(string(id)) and hasClickAction() and hasAnyAncestor(isDialog()))
@@ -160,7 +163,7 @@ class BackupTest {
     /** Picks a file of these bytes to restore. */
     private fun pick(bytes: ByteArray = "{}".toByteArray()) {
         docs.file("in.tomu").writeBytes(bytes)
-        tap(R.string.backup_restore)
+        tap(R.string.backup_restore_button)
         await { pickers.asked.isNotEmpty() }
         answer("in.tomu")
     }
@@ -177,6 +180,18 @@ class BackupTest {
         open = { _, _ -> EMPTY },
         restoreInto = { result },
     )
+
+    @Test
+    @Config(qualifiers = "de-w360dp")
+    fun `save and restore share a row`() {
+        show()
+
+        val save = button(R.string.backup_save).performScrollTo().fetchSemanticsNode().boundsInRoot
+        val restore = button(R.string.backup_restore_button).fetchSemanticsNode().boundsInRoot
+
+        assertEquals(save.top, restore.top)
+        assertTrue(restore.left > save.right)
+    }
 
     @Test
     fun `the activity can make the flow`() {
@@ -338,7 +353,7 @@ class BackupTest {
     fun `saving starts nothing while the open picker is up`() {
         var calls = 0
         show(flow = BackupFlow(export = { calls++; ByteArray(1) }))
-        tap(R.string.backup_restore)
+        tap(R.string.backup_restore_button)
         await { pickers.asked.isNotEmpty() }
 
         rule.runOnUiThread { harness.ui.backup.save(tomu, PASSWORD, PASSWORD) }
@@ -409,7 +424,7 @@ class BackupTest {
 
         button(R.string.backup_save).assertIsNotEnabled()
         // Two pickers would be on their way otherwise.
-        button(R.string.backup_restore).assertIsNotEnabled()
+        button(R.string.backup_restore_button).assertIsNotEnabled()
         rule.runOnUiThread { harness.ui.backup.chooseFile() }
         rule.waitForIdle()
         assertTrue(pickers.asked.isEmpty())
@@ -426,10 +441,10 @@ class BackupTest {
         assertArrayEquals(arrayOf("*/*"), pickers.asked.single() as Array<*>)
         type(R.string.backup_password, "nope")
 
-        tapDialog(R.string.backup_restore)
+        tapDialog(R.string.backup_restore_button)
 
         awaitText(R.string.backup_wrong_password)
-        dialogButton(R.string.backup_restore).assertIsEnabled()
+        dialogButton(R.string.backup_restore_button).assertIsEnabled()
     }
 
     @Test
@@ -444,7 +459,7 @@ class BackupTest {
             BackupError.TOO_LARGE to R.string.backup_not_backup,
         )) {
             reason = next
-            tapDialog(R.string.backup_restore)
+            tapDialog(R.string.backup_restore_button)
             awaitText(message)
         }
     }
@@ -454,7 +469,7 @@ class BackupTest {
         show(flow = BackupFlow(open = { _, _ -> throw OutOfMemoryError() }))
         pick()
 
-        tapDialog(R.string.backup_restore)
+        tapDialog(R.string.backup_restore_button)
 
         awaitText(R.string.backup_not_backup)
     }
@@ -464,7 +479,7 @@ class BackupTest {
         show(flow = BackupFlow(open = { _, _ -> EMPTY }, restoreInto = { error("disk") }))
         pick()
 
-        tapDialog(R.string.backup_restore)
+        tapDialog(R.string.backup_restore_button)
 
         awaitText(R.string.save_failed)
     }
@@ -475,7 +490,7 @@ class BackupTest {
         pick("a video".toByteArray())
         type(R.string.backup_password, PASSWORD)
 
-        tapDialog(R.string.backup_restore)
+        tapDialog(R.string.backup_restore_button)
 
         awaitText(R.string.backup_not_backup)
     }
@@ -484,14 +499,14 @@ class BackupTest {
     fun `a file over 64 MiB is not a backup, without asking for the password`() {
         show()
         RandomAccessFile(docs.file("big.tomu"), "rw").use { it.setLength(MAX_BACKUP_BYTES + 1L) }
-        tap(R.string.backup_restore)
+        tap(R.string.backup_restore_button)
         await { pickers.asked.isNotEmpty() }
 
         answer("big.tomu")
 
         awaitText(R.string.backup_not_backup)
         field(R.string.backup_password).assertDoesNotExist()
-        dialogButton(R.string.backup_restore).assertIsNotEnabled()
+        dialogButton(R.string.backup_restore_button).assertIsNotEnabled()
     }
 
     @Test
@@ -503,7 +518,7 @@ class BackupTest {
         awaitText(R.string.save_failed)
         button(R.string.backup_save).assertIsEnabled()
 
-        tap(R.string.backup_restore)
+        tap(R.string.backup_restore_button)
 
         await { !noDialog() }
         rule.onNode(hasText(string(R.string.save_failed)) and hasAnyAncestor(isDialog())).assertExists()
@@ -512,7 +527,7 @@ class BackupTest {
     @Test
     fun `a cancelled open picker shows nothing`() {
         show()
-        tap(R.string.backup_restore)
+        tap(R.string.backup_restore_button)
         await { pickers.asked.isNotEmpty() }
 
         answer(null)
@@ -527,12 +542,12 @@ class BackupTest {
         show(flow = BackupFlow(open = { _, _ -> EMPTY }, restoreInto = { calls++; restored.await() }))
         pick()
 
-        tapDialog(R.string.backup_restore)
+        tapDialog(R.string.backup_restore_button)
         await { calls == 1 }
         rule.waitForIdle()
 
         rule.onNodeWithText(string(R.string.backup_working)).assertExists()
-        dialogButton(R.string.backup_restore).assertIsNotEnabled()
+        dialogButton(R.string.backup_restore_button).assertIsNotEnabled()
         dialogButton(R.string.confirm_cancel).assertIsNotEnabled()
         rule.onNodeWithContentDescription(string(R.string.dialog_close)).assertIsNotEnabled()
         rule.runOnUiThread { harness.ui.backup.restore(tomu, PASSWORD) }
@@ -545,7 +560,7 @@ class BackupTest {
         show(flow = fakeRestore(RestoreResult(2, listOf(Unassigned("Weekend", "Family")))))
         pick()
 
-        tapDialog(R.string.backup_restore)
+        tapDialog(R.string.backup_restore_button)
 
         awaitText(R.string.backup_restored, 2)
         rule.onNodeWithText(string(R.string.backup_unassigned)).assertExists()
@@ -571,7 +586,7 @@ class BackupTest {
         tester.emulateSavedInstanceStateRestore()
 
         assertFalse(exists("•".repeat(PASSWORD.length)))
-        tapDialog(R.string.backup_restore)
+        tapDialog(R.string.backup_restore_button)
         awaitText(R.string.backup_damaged)
         assertEquals("{\"a\":1}", seen!!.decodeToString())
     }

@@ -148,8 +148,9 @@
     <string name="bin_remove_now">Jetzt entfernen</string>
     <string name="bin_remove_named">%1$s jetzt entfernen</string>
     <string name="backup_heading">Sicherung</string>
-    <string name="backup_save">Sicherung speichern</string>
+    <string name="backup_save">Speichern</string>
     <string name="backup_restore">Sicherung wiederherstellen</string>
+    <string name="backup_restore_button">Wiederherstellen</string>
     <string name="backup_warning">Ohne das Passwort ist die Datei wertlos, niemand kann es zurücksetzen. Wer Datei und Passwort hat, kann alle deine Listen lesen und ändern.</string>
     <string name="backup_password">Passwort</string>
     <string name="backup_password_repeat">Passwort wiederholen</string>

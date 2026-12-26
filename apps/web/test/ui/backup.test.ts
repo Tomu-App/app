@@ -50,8 +50,11 @@ const catchDownload = () => {
 const fill = async (password: string, repeat: string) => {
   await type(m.backup_password(), password);
   await type(m.backup_password_repeat(), repeat);
-  await press(m.backup_save());
+  await press(m.backup_save(), section());
 };
+
+// Scoped: the display name has a save button with the same word.
+const section = () => screen.getByRole("heading", { name: m.backup_heading() }).closest("section")!;
 
 test("short and differing passwords block saving", async () => {
   const t = await start();
@@ -75,7 +78,7 @@ test("saving downloads the dated file and shows the date", async () => {
   renderWithTomu(Page, {}, t);
   await type(m.backup_password(), PASSWORD);
   await type(m.backup_password_repeat(), PASSWORD);
-  const button = screen.getByRole("button", { name: m.backup_save() }) as HTMLButtonElement;
+  const button = within(section()).getByRole("button", { name: m.backup_save() }) as HTMLButtonElement;
   void fireEvent.click(button);
   await waitFor(() => expect(button.disabled).toBe(true));
   expect(screen.getByText(m.backup_working())).toBeTruthy();
@@ -117,11 +120,16 @@ const backupFile = async (): Promise<File> => {
 
 /** Opens the restore dialog, picks `file` and submits `password`. */
 const restore = async (file: File, password: string): Promise<HTMLElement> => {
-  await press(m.backup_restore());
+  // Settings has the short button, onboarding the long one.
+  await press(
+    screen.queryByRole("button", { name: m.backup_restore() })
+      ? m.backup_restore()
+      : m.backup_restore_button(),
+  );
   const dialog = screen.getByRole("dialog");
   await fireEvent.change(dialog.querySelector('input[type="file"]')!, { target: { files: [file] } });
   await type(m.backup_password(), password, dialog);
-  await press(m.backup_restore(), dialog);
+  await press(m.backup_restore_button(), dialog);
   return dialog;
 };
 
@@ -241,7 +249,7 @@ test("a second tap while restoring starts nothing", async () => {
   const run = vi.spyOn(t, "restoreBackup");
   renderWithTomu(Page, {}, t);
   const dialog = await restore(file, PASSWORD);
-  const button = within(dialog).getByRole("button", { name: m.backup_restore() }) as HTMLButtonElement;
+  const button = within(dialog).getByRole("button", { name: m.backup_restore_button() }) as HTMLButtonElement;
   await waitFor(() => expect(button.disabled).toBe(true));
   expect(within(dialog).getByText(m.backup_working())).toBeTruthy();
   await fireEvent.submit(dialog.querySelector("form")!);
@@ -320,4 +328,15 @@ test.each([
   await press(name(), dialog);
   unmount();
   expect(t.unassigned).toHaveLength(0);
+});
+
+test("the section's short save and restore buttons share a row", async () => {
+  const t = await start();
+  renderWithTomu(Page, {}, t);
+  const save = within(section()).getByRole("button", { name: m.backup_save() });
+  const restoreButton = within(section()).getByRole("button", { name: m.backup_restore_button() });
+  expect(restoreButton.parentElement).toBe(save.parentElement);
+  await fireEvent.click(restoreButton);
+  // The dialog's title keeps the full text.
+  expect(screen.getByRole("dialog", { name: m.backup_restore() })).toBeTruthy();
 });

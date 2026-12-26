@@ -102,7 +102,7 @@
         <button type="button" class="ghost" disabled={busy} onclick={() => (open = false)}
           >{m.confirm_cancel()}</button
         >
-        <button type="submit" disabled={!file || busy}>{m.backup_restore()}</button>
+        <button type="submit" disabled={!file || busy}>{m.backup_restore_button()}</button>
       </div>
     </form>
   {/if}

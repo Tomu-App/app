@@ -148,8 +148,9 @@
     <string name="bin_remove_now">Remove now</string>
     <string name="bin_remove_named">Remove %1$s now</string>
     <string name="backup_heading">Backup</string>
-    <string name="backup_save">Save backup</string>
+    <string name="backup_save">Save</string>
     <string name="backup_restore">Restore backup</string>
+    <string name="backup_restore_button">Restore</string>
     <string name="backup_warning">Without the password the file is worthless, nobody can reset it. Whoever has the file and the password can read and change all your lists.</string>
     <string name="backup_password">Password</string>
     <string name="backup_password_repeat">Repeat password</string>

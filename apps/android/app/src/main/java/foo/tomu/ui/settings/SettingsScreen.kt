@@ -167,6 +167,7 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
             R.string.backup_password,
             R.string.backup_save,
             R.string.backup_restore,
+            R.string.backup_restore_button,
         ) { BackupSection(state, ui) }
         Filtered(
             R.string.settings_about_heading,
