@@ -280,6 +280,8 @@ test("restored ops are sent once online, a link only after its list exists", asy
     return new Response(null, { status: 201 });
   }) as typeof globalThis.fetch;
   const t = await start(offlineOpts({ connect: sock.connect, fetch }));
+  // Docs are created one after another, by rank then random id: put the label first, or the hanging list blocks it.
+  payload.docs.find((d) => d.id === from.label)!.rank = -1;
   await t.restoreBackup(payload);
   const sent = () => sock.last().sent.flatMap((m) => (m.type === "op" ? [m.op.id] : []));
   sock.last().open();
