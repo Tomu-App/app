@@ -321,8 +321,6 @@
       </form>
     </section>
 
-    <BackupSection onrestored={showRestoredName} />
-
     <section>
       <h2>{m.settings_language_heading()}</h2>
       <div class="langs" role="radiogroup" aria-label={m.settings_language_heading()}>
@@ -348,6 +346,8 @@
         </label>
       </div>
     </section>
+
+    <BackupSection onrestored={showRestoredName} />
 
     <section>
       <h2>{m.settings_about_heading()}</h2>

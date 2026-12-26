@@ -269,3 +269,55 @@ test("a restore that fails after the dialog was closed comes back with the messa
   expect(await screen.findByText(m.backup_wrong_password())).toBeTruthy();
   expect(dialog.hasAttribute("open")).toBe(true);
 });
+
+const LOST = [{ list: "Einkauf", label: "Familie" }];
+
+/** A restore that ends when the test says so. */
+const heldRestore = (t: Tomu) => {
+  let finish!: () => void;
+  const run = vi
+    .spyOn(t, "restoreBackup")
+    .mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({ added: 1, unassigned: LOST }))));
+  return { run, finish: () => finish() };
+};
+
+test("leaving while a restore runs hands the lost labels to the app", async () => {
+  const file = await backupFile();
+  const t = await start();
+  const { run, finish } = heldRestore(t);
+  const { unmount } = renderWithTomu(Page, {}, t);
+  await restore(file, PASSWORD);
+  await waitFor(() => expect(run).toHaveBeenCalled());
+  unmount();
+  expect(t.unassigned).toHaveLength(0);
+  finish();
+  await waitFor(() => expect(t.unassigned).toEqual(LOST));
+});
+
+test("leaving with the result on screen hands the lost labels to the app", async () => {
+  const file = await backupFile();
+  const t = await start();
+  const { finish } = heldRestore(t);
+  const { unmount } = renderWithTomu(Page, {}, t);
+  const dialog = await restore(file, PASSWORD);
+  finish();
+  await within(dialog).findByText(m.backup_restored({ count: 1 }));
+  unmount();
+  expect(t.unassigned).toEqual(LOST);
+});
+
+test.each([
+  ["close button", () => m.backup_close()],
+  ["dismiss", () => m.dialog_close()],
+])("a result closed with the %s does not show again", async (_, name) => {
+  const file = await backupFile();
+  const t = await start();
+  const { finish } = heldRestore(t);
+  const { unmount } = renderWithTomu(Page, {}, t);
+  const dialog = await restore(file, PASSWORD);
+  finish();
+  await within(dialog).findByText(m.backup_restored({ count: 1 }));
+  await press(name(), dialog);
+  unmount();
+  expect(t.unassigned).toHaveLength(0);
+});

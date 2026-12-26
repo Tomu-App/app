@@ -293,6 +293,11 @@ export class Tomu {
     return this.#unassigned;
   }
 
+  /** Adds lists that lost a label and have not been shown yet, for the app-wide notice. */
+  reportUnassigned(lost: { list: string; label: string }[]): void {
+    this.#unassigned = [...this.#unassigned, ...lost];
+  }
+
   dismissUnassigned(): void {
     this.#unassigned = [];
   }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { BackupError, MAX_BACKUP_BYTES, openBackup } from "@tomu/shared";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { getTomu } from "#lib/app/context.ts";
   import { m } from "#lib/paraglide/messages.js";
   import type { Tomu } from "#lib/tomu/index.js";
@@ -34,6 +34,15 @@
     failed: () => m.save_failed(),
   };
 
+  // The screen may go away (settings left, onboarding closed) before the lost labels were read: the app's notice
+  // shows them then.
+  let gone = false;
+  onDestroy(() => {
+    gone = true;
+    // A closed result counts as read, even if the effect below has not cleared it yet.
+    if (open && result) tomu.reportUnassigned(result.unassigned);
+  });
+
   async function restore(e: SubmitEvent): Promise<void> {
     e.preventDefault();
     if (!file || busy) return;
@@ -42,7 +51,9 @@
     try {
       // Before reading: a picked video must not be loaded into memory.
       if (file.size > MAX_BACKUP_BYTES) throw new BackupError("too_large");
-      result = await tomu.restoreBackup(await openBackup(await file.text(), password));
+      const restored = await tomu.restoreBackup(await openBackup(await file.text(), password));
+      if (gone) tomu.reportUnassigned(restored.unassigned);
+      else result = restored;
     } catch (err) {
       error = err instanceof BackupError ? err.reason : "failed";
     } finally {
