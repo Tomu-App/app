@@ -1,6 +1,6 @@
 # Tomu for Android
 
-Native Kotlin app (Jetpack Compose). Lists are stored on the device and synced with the server, end-to-end encrypted. The screens cover what the web app does: onboarding, the overview, the list, labels, sharing a list or a label (link and QR code), opening a share link, settings, the wastebin and the licences. Backup and restore are not there yet.
+Native Kotlin app (Jetpack Compose). Lists are stored on the device and synced with the server, end-to-end encrypted. The screens cover what the web app does: onboarding, the overview, the list, labels, sharing a list or a label (link and QR code), opening a share link, settings, the wastebin, the licences, and backup and restore.
 
 The app runs on Android 10 (API 29) and newer.
 
@@ -54,6 +54,12 @@ adb reverse tcp:3000 tcp:3000
 
 On an emulator below Android 17, `-Ptomu.apiUrl=http://10.0.2.2:3000` works without `adb reverse`. Use it to test airplane mode: a connection through `adb reverse` stays up in airplane mode.
 
+## Backup
+
+Settings has "Save backup" and "Restore backup", and the first step of onboarding can restore. The file is the same as the web app's, so it moves both ways. Format and test vectors: [`protocol/README.md`](../../protocol/README.md). The restore rules are in `core` (`core/src/main`), the file pickers and dialogs in `app` (`ui/BackupFlow.kt`).
+
+A file holds the lists with their keys, labels, folders, unsent changes and the name, large view and wastebin settings. It does not hold the delete-button setting. After a restore in onboarding, the app continues at the delete-button step.
+
 ## Share links
 
 Android opens `https://app.tomu.foo/share/...` in the app by itself after it has verified the app link against `https://app.tomu.foo/.well-known/assetlinks.json`. The file is [`apps/web/static/.well-known/assetlinks.json`](../web/static/.well-known/assetlinks.json) and is served from `app.tomu.foo` once the web app is deployed. It names the package `foo.tomu` and the release key, so verification works only for APKs signed with that key. To open a link in a debug build, hand it to the app directly:
@@ -94,6 +100,8 @@ adb logcat -d -s ActivityTaskManager   # the last "Fully drawn" line
 | 2026-12-25 | Emulator, 1 list with 200 entries, all screens, offline         | 415 ms | 392 ms | 409 ms |
 
 Scrolling that list of 200 entries in `perf` on the same emulator: no janky frame in three rounds of swiping down and up (`adb shell dumpsys gfxinfo foo.tomu.perf`, 1,378 frames). With all screens and 200 entries again: no janky frame in 2,351 (12 rounds). One run on a computer short of memory had 13 to 42 % janky frames, so close other programs before you measure.
+
+Sealing a backup (`perf`, 2026-12-26, emulator API 29 x86_64, 5 lists with a few entries, offline) took 2.06 s, 2.09 s and 2.09 s from the tap on "Save backup" to the system's save picker, read from `adb logcat -v epoch`. Most of it is the key derivation. A phone will probably be slower; this is not measured yet.
 
 The runs on a phone are still open. An emulator on a computer is much faster than a mid-range phone, so these numbers do not show that the target is met.
 
