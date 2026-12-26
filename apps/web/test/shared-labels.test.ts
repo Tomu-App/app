@@ -17,6 +17,7 @@ import {
   offlineOpts,
   op,
   outboxOf,
+  TEST_KEY,
 } from "./helpers.ts";
 
 async function stored(dbName: string): Promise<Snapshot> {
@@ -99,7 +100,7 @@ test("isSharedLabel: an initialised label doc, or a record that is not own", () 
   expect(isSharedLabel(newDocRecord(id, key, "label", "label"))).toBe(true);
 });
 
-test("opening the link of a private label removes it, writes no ops and reports its lists", async () => {
+test("opening the link of a private label removes it and writes no ops; nothing is reported yet", async () => {
   const opts = offlineOpts();
   const t = await startTomu(opts);
   const id = await t.createLabel("Familie");
@@ -113,11 +114,7 @@ test("opening the link of a private label removes it, writes no ops and reports 
   expect(t.labels.map((l) => l.id)).toEqual([other]);
   expect(t.listInfo(a)!.labelIds).toEqual([other]);
   expect(t.listInfo(b)!.labelIds).toEqual([]);
-  expect(t.unassigned).toEqual([
-    { list: "Wochenende", label: "Familie" },
-    { list: "Geburtstag", label: "Familie" },
-  ]);
-  t.dismissUnassigned();
+  // Who is in the label is unknown until it arrives.
   expect(t.unassigned).toEqual([]);
   await t.stop();
 
@@ -125,6 +122,57 @@ test("opening the link of a private label removes it, writes no ops and reports 
   const snap = await stored(opts.dbName!);
   expect(snap.labels.map((l) => l.id)).toEqual([other]);
   expect(snap.docs.filter((d) => d.labels.includes(id))).toEqual([]);
+});
+
+test("the label's ops arrive after its link was opened: only lists outside it are reported, once caught up", async () => {
+  const sock = fakeSocket();
+  const opts = offlineOpts({ connect: sock.connect, fetch: fakeFetch().fetch });
+  const id = newDocId();
+  const key = newDocKey();
+  const inside = id22("inside");
+  const outside = id22("outside");
+  await seed(
+    opts.dbName!,
+    [titled(inside, "Drin", [id]), titled(outside, "Draussen", [id])],
+    [{ id, name: "Familie", key }],
+  );
+  const t = await startTomu(opts);
+  sock.last().open();
+  await t.openLink(buildLink(id, key));
+  expect(t.labels).toEqual([]);
+  expect(t.listInfo(inside)!.labelIds).toEqual([]);
+  expect(t.unassigned).toEqual([]);
+  await vi.waitFor(() =>
+    expect(sock.last().sent).toContainEqual({ type: "subscribe", docs: [{ doc: id, since: 0 }] }),
+  );
+  const ops = await encrypted(id, key, [
+    [id22("init"), op({ t: "init", kind: "label" })],
+    [id22("meta"), op({ t: "meta", name: "Sippe", owner: "Max" }, 2)],
+    [id22("link"), op({ t: "link", list: inside, key: TEST_KEY }, 3)],
+  ]);
+
+  // The first page holds the init, not yet the links.
+  sock.last().receive({ type: "ops", doc: id, ops: ops.slice(0, 2), head: 3 });
+  await vi.waitFor(() => expect(t.labels.map((l) => l.name)).toEqual(["Sippe"]));
+  expect(t.unassigned).toEqual([]);
+  // Losing the connection in the middle is not catching up.
+  sock.last().close();
+  await t.createFolder("Neu");
+  expect(t.unassigned).toEqual([]);
+
+  const sockets = sock.sockets.length;
+  window.dispatchEvent(new Event("online"));
+  await vi.waitFor(() => expect(sock.sockets.length).toBeGreaterThan(sockets));
+  sock.last().open();
+  sock.last().receive({ type: "ops", doc: id, ops: ops.slice(2), head: 3 });
+  await vi.waitFor(() => expect(t.unassigned).toEqual([{ list: "Draussen", label: "Familie" }]));
+  expect(t.listInfo(inside)!.labelIds).toEqual([id]);
+  // Reported once: later changes of the label add nothing.
+  await t.createList("Spaeter", [id]);
+  expect(t.unassigned).toEqual([{ list: "Draussen", label: "Familie" }]);
+  t.dismissUnassigned();
+  expect(t.unassigned).toEqual([]);
+  await t.stop();
 });
 
 test("at start an initialised label doc removes the private label; lists in the label are not reported", async () => {
@@ -223,13 +271,13 @@ test("a failing settle keeps the label gone, without a retry loop, and settles a
   expect(tries).toBe(1);
   expect(t.labels).toEqual([]);
   expect(t.listInfo(list)!.labelIds).toEqual([]);
-  expect(t.unassigned).toEqual([{ list: "Liste", label: "Familie" }]);
+  expect(t.unassigned).toEqual([]);
   await t.stop();
   spy.mockRestore();
 
   const again = await startTomu(opts);
   expect(again.labels).toEqual([]);
-  expect(again.unassigned).toEqual([{ list: "Liste", label: "Familie" }]);
+  expect(again.unassigned).toEqual([]);
   await again.stop();
   expect((await stored(opts.dbName!)).labels).toEqual([]);
 });
@@ -298,7 +346,6 @@ test("a failing share keeps the label shared when another device shared it meanw
 
   expect(t.labels.map((l) => [l.id, l.shared])).toEqual([[id, true]]);
   expect(t.listInfo(list)!.labelIds).toEqual([]);
-  expect(t.unassigned).toEqual([{ list: "Liste", label: "Familie" }]);
   // Its name lost against ours, which are gone: everything is fetched again.
   await vi.waitFor(() =>
     expect(sock.last().sent.slice(sent)).toContainEqual({
@@ -308,6 +355,8 @@ test("a failing share keeps the label shared when another device shared it meanw
   );
   sock.last().receive({ type: "ops", doc: id, ops, head: 2 });
   await vi.waitFor(() => expect(t.labels).toEqual([{ id, name: "Sippe", shared: true, owner: null }]));
+  // Only now is it known who is in the label.
+  expect(t.unassigned).toEqual([{ list: "Liste", label: "Familie" }]);
   await t.stop();
 
   const again = await startTomu(opts);

@@ -981,7 +981,7 @@ class TomuTest {
     }
 
     @Test
-    fun `opening the link of a private label removes it, writes no ops and reports its lists`() = tomuTest {
+    fun `opening the link of a private label removes it and writes no ops, nothing is reported yet`() = tomuTest {
         val store = MemoryStore()
         val t = startTomu(store)
         val id = t.createLabel("Familie")
@@ -995,12 +995,7 @@ class TomuTest {
         assertEquals(listOf(other), t.labels.map { it.id })
         assertEquals(listOf(other), t.info(a)!!.labelIds)
         assertEquals(emptyList<String>(), t.info(b)!!.labelIds)
-        assertEquals(
-            setOf(Unassigned("Wochenende", "Familie"), Unassigned("Geburtstag", "Familie")),
-            t.state.value.unassigned.toSet(),
-        )
-        assertEquals(2, t.state.value.unassigned.size)
-        t.dismissUnassigned()
+        // Who is in the label is unknown until it arrives.
         assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
         t.stop()
 
@@ -1009,6 +1004,62 @@ class TomuTest {
         assertEquals(before, again.outbox())
         assertEquals(listOf(other), again.load().labels.map { it.id })
         assertTrue(again.load().docs.none { id in it.labels })
+    }
+
+    @Test
+    fun `lists are reported only once the opened label has caught up, without those in it`() = tomuTest {
+        val store = MemoryStore()
+        val transport = FakeTransport()
+        val id = newDocId()
+        val key = newDocKey()
+        val inside = id22("inside")
+        val outside = id22("outside")
+        store.seed(
+            listOf(titledList(inside, "Drin", id), titledList(outside, "Draussen", id)),
+            LocalLabel(id, "Familie", key),
+        )
+        val t = startTomu(store, transport)
+        t.foreground()
+        transport.last().open()
+        runCurrent()
+        t.openLink(buildLink(id, key))
+        runCurrent()
+        assertEquals(emptyList<LabelInfo>(), t.labels)
+        assertEquals(emptyList<String>(), t.info(inside)!!.labelIds)
+        assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
+        val theirs = encrypted(
+            id,
+            key,
+            listOf(
+                id22("init") to op("init", "kind" to "label"),
+                id22("meta") to op("meta", "name" to "Sippe", "owner" to "Max", ts = 2),
+                id22("link") to op("link", "list" to inside, "key" to TEST_KEY, ts = 3),
+            ),
+        )
+
+        // The first page holds the init, not yet the links.
+        transport.last().receive(ops(id, theirs.take(2), 3))
+        runCurrent()
+        assertEquals(listOf("Sippe"), t.labels.map { it.name })
+        assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
+        // Losing the connection in the middle is not catching up.
+        t.background()
+        t.createFolder("Neu")
+        assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
+
+        t.foreground()
+        runCurrent()
+        transport.last().open()
+        runCurrent()
+        transport.last().receive(ops(id, theirs.drop(2), 3))
+        runCurrent()
+        assertEquals(listOf(Unassigned("Draussen", "Familie")), t.state.value.unassigned)
+        assertEquals(listOf(id), t.info(inside)!!.labelIds)
+        // Reported once: later changes of the label add nothing.
+        t.createList("Spaeter", listOf(id))
+        assertEquals(listOf(Unassigned("Draussen", "Familie")), t.state.value.unassigned)
+        t.dismissUnassigned()
+        assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
     }
 
     @Test
@@ -1106,7 +1157,8 @@ class TomuTest {
                 error("commit failed")
             }
         }
-        val gone = listOf(Unassigned("Liste", "Familie"))
+        // The label never arrives, so there is nothing to report.
+        val none = emptyList<Unassigned>()
         val warnings = warningsOf {
             val t = startTomu(store)
             t.openLink(buildLink(id, newDocKey()))
@@ -1114,14 +1166,14 @@ class TomuTest {
             assertEquals(1, tries)
             assertEquals(emptyList<LabelInfo>(), t.labels)
             assertEquals(emptyList<String>(), t.info(list)!!.labelIds)
-            assertEquals(gone, t.state.value.unassigned)
+            assertEquals(none, t.state.value.unassigned)
             t.stop()
         }
         assertEquals(listOf("could not save the removal of a shared label"), warnings)
 
         val again = startTomu(memory.reopen())
         assertEquals(emptyList<LabelInfo>(), again.labels)
-        assertEquals(gone, again.state.value.unassigned)
+        assertEquals(none, again.state.value.unassigned)
         again.stop()
         assertTrue(memory.reopen().load().labels.isEmpty())
     }
@@ -1204,13 +1256,14 @@ class TomuTest {
         assertEquals("commit failed", failure?.message)
         assertEquals(listOf(s.id to true), t.labels.map { it.id to it.shared })
         assertEquals(emptyList<String>(), t.info(s.list)!!.labelIds)
-        assertEquals(listOf(Unassigned("Liste", "Familie")), t.state.value.unassigned)
         // Its name lost against ours, which are gone: everything is fetched again.
         assertTrue(ClientMessage.Subscribe(listOf(s.id to 0L)) in s.socket.sent.drop(sent))
         s.socket.receive(ops(s.id, theirs, 2))
         runCurrent()
         val shared = listOf(LabelInfo(s.id, "Sippe", true, null))
         assertEquals(shared, t.labels)
+        // Only now is it known who is in the label.
+        assertEquals(listOf(Unassigned("Liste", "Familie")), t.state.value.unassigned)
         t.stop()
 
         val again = startTomu(s.memory.reopen())

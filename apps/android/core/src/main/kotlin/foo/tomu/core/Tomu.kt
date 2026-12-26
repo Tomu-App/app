@@ -125,6 +125,12 @@ class Tomu private constructor(
     private var settings = snapshot.settings
     private var privateLabels: List<LocalLabel> = snapshot.labels
     private var unassigned = emptyList<Unassigned>()
+
+    /**
+     * Lists that lost a private label (by its id) whose label doc is not complete yet: who is in it is unknown. Kept in
+     * memory only.
+     */
+    private val awaiting = LinkedHashMap<String, Awaiting>()
     private var allFolders: List<Folder> = snapshot.folders
 
     /** Changes that are running; a restore or export waits for them. */
@@ -891,18 +897,18 @@ class Tomu private constructor(
 
     /**
      * Removes the private labels that turned out to be shared, from the device and from their lists, and remembers
-     * which lists lose one without being in the shared label. Writes no ops: a list that was only privately under the
-     * label must not reach everyone who has the link.
+     * which lists lose one, for [reportLost]. Writes no ops: a list that was only privately under the label must not
+     * reach everyone who has the link.
      */
     private fun settleLabels() {
         val gone = privateLabels.filter { engine.docs[it.id]?.isSharedLabel == true }
         if (gone.isEmpty()) return
         val ids = gone.mapTo(HashSet()) { it.id }
         val affected = engine.docs.values.filter { rec -> rec.labels.any { it in ids } }
-        unassigned = unassigned + gone.flatMap { label ->
-            val members = engine.docs[label.id]?.labelState?.members().orEmpty()
-            affected.filter { label.id in it.labels && it.id !in members }
-                .mapNotNull { rec -> rec.listState?.let { Unassigned(it.title, label.name) } }
+        for (label in gone) {
+            val lists = LinkedHashSet(awaiting[label.id]?.lists.orEmpty())
+            for (rec in affected) if (rec.kind == DocKind.LIST && label.id in rec.labels) lists += rec.id
+            if (lists.isNotEmpty()) awaiting[label.id] = Awaiting(label.name, lists)
         }
         privateLabels = privateLabels.filter { it.id !in ids }
         val without = affected.map { rec -> rec.toStored().copy(labels = rec.labels.filter { it !in ids }) }
@@ -920,11 +926,31 @@ class Tomu private constructor(
     }
 
     /**
+     * Reports the lists that lost a private label and are not in the shared one, once its doc is initialised and
+     * caught up: the `init` op can arrive pages before the `link` ops.
+     */
+    private fun reportLost() {
+        val waiting = awaiting.entries.iterator()
+        while (waiting.hasNext()) {
+            val (id, lost) = waiting.next()
+            val label = engine.docs[id]?.labelState
+            if (label == null || !label.initialized || !engine.isCaughtUp(id)) continue
+            waiting.remove()
+            val members = label.members()
+            unassigned = unassigned + lost.lists.filter { it !in members }
+                .mapNotNull { list -> engine.docs[list]?.listState?.let { Unassigned(it.title, lost.name) } }
+        }
+    }
+
+    /**
      * Rebuilds [state]. Views are made anew for the lists in `changed` and for new ones only. `settle`: here, because
      * every change of a label doc ends up here, and the start too.
      */
     private fun publish(changed: Set<String> = emptySet(), settle: Boolean = true) {
-        if (settle) settleLabels()
+        if (settle) {
+            settleLabels()
+            reportLost()
+        }
         val privateIds = privateIds()
         val labelsOfList = HashMap<String, MutableList<String>>()
         val shared = mutableListOf<LabelInfo>()
@@ -1012,6 +1038,8 @@ class Tomu private constructor(
         }
     }
 }
+
+private class Awaiting(val name: String, val lists: Set<String>)
 
 /** A copy with `item` at `index`, or at the end of a list that has become shorter. */
 private fun <T> List<T>.inserted(index: Int, item: T): List<T> =

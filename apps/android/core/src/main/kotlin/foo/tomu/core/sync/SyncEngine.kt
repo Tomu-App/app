@@ -150,6 +150,9 @@ class SyncEngine(
     /** Docs whose first catch-up on the current socket is not finished. Cleared on every (re)connect. */
     private val catchingUp = LinkedHashSet<String>()
 
+    /** Docs subscribed and not yet read to the head. Unlike [catchingUp] it is kept when the socket drops. */
+    private val behind = HashSet<String>()
+
     /** Docs with a changed state + lastSeq pair that is not written yet. */
     private val pending = LinkedHashSet<String>()
     private var flushJob: Job? = null
@@ -429,6 +432,9 @@ class SyncEngine(
         while (hasUnsent) (sentSignal ?: CompletableDeferred<Unit>().also { sentSignal = it }).await()
     }
 
+    /** False while a catch-up of the doc is under way or was cut off. */
+    fun isCaughtUp(id: String): Boolean = id !in behind
+
     // ---- local changes ----
 
     /**
@@ -629,7 +635,10 @@ class SyncEngine(
 
     /** Subscribes docs from their lastSeq and marks them as catching up. */
     private fun subscribeDocs(recs: List<DocRecord>) {
-        for (r in recs) catchingUp += r.id
+        for (r in recs) {
+            catchingUp += r.id
+            behind += r.id
+        }
         for (part in recs.chunked(MAX_SUBSCRIBE)) {
             conn.send(ClientMessage.Subscribe(part.map { it.id to it.lastSeq }))
         }
@@ -699,6 +708,7 @@ class SyncEngine(
             // The answer to the subscribe is this error, so the doc is done catching up
             // (it must not block the label gate).
             catchingUp.remove(doc)
+            behind.remove(doc)
             if (rec == null) {
                 dropOutbox(doc)
                 store.commit(Change(clearOutbox = listOf(doc)))
@@ -754,6 +764,8 @@ class SyncEngine(
             val last = ops.lastOrNull()
             if (last == null || last.seq >= head) {
                 if (catchingUp.remove(docId) && label) reconcileDue = true
+                // Also without new ops: whoever waits for this label to be complete has to hear of it.
+                if (behind.remove(docId) && label) changed += docId
             }
         }
         if (label && changed.isNotEmpty()) reconcileDue = true
@@ -776,6 +788,7 @@ class SyncEngine(
             val rec = newDocRecord(a.docId, a.key, Origin.LABEL, null, topRank())
             records[a.docId] = rec
             catchingUp += a.docId
+            behind += a.docId
             putDocs += rec.toStored()
             changed += a.docId
         }
@@ -809,6 +822,7 @@ class SyncEngine(
         keys.remove(id)
         pending.remove(id)
         catchingUp.remove(id)
+        behind.remove(id)
         if (tombstone != null) graves[id] = tombstone
         changed += id
         // An own doc the server never had: nothing to tell it, so its queued ops go too.

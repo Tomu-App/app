@@ -137,6 +137,8 @@ export class SyncEngine {
   private readonly keys = new Map<string, Promise<CryptoKey | null>>();
   /** Docs whose first catch-up on the current socket is not finished. Cleared on every (re)connect. */
   private readonly catchingUp = new Set<string>();
+  /** Docs subscribed and not yet read to the head. Unlike `catchingUp` it is kept when the socket drops. */
+  private readonly behind = new Set<string>();
   /** Docs with a changed state + lastSeq pair that is not written yet. */
   private readonly pending = new Set<string>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -368,6 +370,11 @@ export class SyncEngine {
     return "loading";
   }
 
+  /** False while a catch-up of the doc is under way or was cut off. */
+  isCaughtUp(id: string): boolean {
+    return !this.behind.has(id);
+  }
+
   // ---- local changes ----
 
   /** Stores a new or opened doc. Own docs are created on the server first (POST), others are subscribed. */
@@ -573,7 +580,10 @@ export class SyncEngine {
 
   /** Subscribes docs from their lastSeq and marks them as catching up. */
   private subscribeDocs(recs: DocRecord[]): void {
-    for (const r of recs) this.catchingUp.add(r.id);
+    for (const r of recs) {
+      this.catchingUp.add(r.id);
+      this.behind.add(r.id);
+    }
     for (const part of chunks(recs)) {
       this.conn.send({ type: "subscribe", docs: part.map((r) => ({ doc: r.id, since: r.lastSeq })) });
     }
@@ -662,6 +672,7 @@ export class SyncEngine {
     } else if (code === "not_found") {
       // The answer to the subscribe is this error, so the doc is done catching up (it must not block the label gate).
       this.catchingUp.delete(doc);
+      this.behind.delete(doc);
       if (!rec) {
         this.dropOutbox(doc);
         await this.opts.store.commit({ clearOutbox: [doc] });
@@ -719,6 +730,8 @@ export class SyncEngine {
       const last = ops.at(-1);
       if (!last || last.seq >= head) {
         if (this.catchingUp.delete(docId) && label) this.reconcileDue = true;
+        // Also without new ops: whoever waits for this label to be complete has to hear of it.
+        if (this.behind.delete(docId) && label) changed.add(docId);
       }
     }
     if (label && changed.size > 0) this.reconcileDue = true;
@@ -740,6 +753,7 @@ export class SyncEngine {
       const rec = newDocRecord(a.id, a.key, "label", null, this.topRank());
       this.docs.set(a.id, rec);
       this.catchingUp.add(a.id);
+      this.behind.add(a.id);
       putDocs.push(structuredClone(rec));
       changed.add(a.id);
     }
@@ -773,6 +787,7 @@ export class SyncEngine {
     this.keys.delete(id);
     this.pending.delete(id);
     this.catchingUp.delete(id);
+    this.behind.delete(id);
     if (tombstone) this.tombstones.set(id, tombstone);
     changed.add(id);
     const change: Change = { deleteDocs: [id] };

@@ -170,6 +170,11 @@ export class Tomu {
   #folders = $state.raw<Folder[]>([]);
   #unassigned = $state.raw<{ list: string; label: string }[]>([]);
   #views = $state.raw<Map<string, ListView>>(new Map());
+  /**
+   * Lists that lost a private label (by its id) whose label doc is not complete yet: who is in it is unknown. Kept in
+   * memory only.
+   */
+  readonly #awaiting = new Map<string, { name: string; lists: Set<string> }>();
   /** Bumped on every rebuild, so `docStatus` reads are tracked. */
   #rev = $state.raw(0);
 
@@ -1089,8 +1094,8 @@ export class Tomu {
 
   /**
    * Removes the private labels that turned out to be shared, from the device and from their lists, and remembers
-   * which lists lose one without being in the shared label. Writes no ops: a list that was only privately under the
-   * label must not reach everyone who has the link.
+   * which lists lose one, for `#reportLost`. Writes no ops: a list that was only privately under the label must not
+   * reach everyone who has the link.
    */
   #settle(): void {
     const eng = this.#engine!;
@@ -1098,17 +1103,12 @@ export class Tomu {
     if (gone.length === 0) return;
     const ids = new Set(gone.map((l) => l.id));
     const affected = [...eng.docs.values()].filter((r) => r.labels.some((l) => ids.has(l)));
-    const lost = gone.flatMap((label) => {
-      const doc = eng.docs.get(label.id);
-      const members = doc?.kind === "label" ? labelMembers(doc.state) : null;
-      return affected.flatMap((r) =>
-        r.kind === "list" && r.labels.includes(label.id) && !members?.has(r.id)
-          ? [{ list: r.state.title, label: label.name }]
-          : [],
-      );
-    });
+    for (const label of gone) {
+      const lists = new Set(this.#awaiting.get(label.id)?.lists);
+      for (const r of affected) if (r.kind === "list" && r.labels.includes(label.id)) lists.add(r.id);
+      if (lists.size > 0) this.#awaiting.set(label.id, { name: label.name, lists });
+    }
     this.#privLabels = this.#privLabels.filter((l) => !ids.has(l.id));
-    this.#unassigned = [...this.#unassigned, ...lost];
     // A failed commit is not taken back here: the label stays shared whatever the disk says, and bringing it back
     // would settle it again at once, forever. What is still stored is settled at the next start.
     void eng
@@ -1119,12 +1119,32 @@ export class Tomu {
       .catch(() => console.warn("could not save the removal of a shared label"));
   }
 
+  /**
+   * Reports the lists that lost a private label and are not in the shared one, once its doc is initialised and caught
+   * up: the `init` op can arrive pages before the `link` ops.
+   */
+  #reportLost(): void {
+    const eng = this.#engine!;
+    for (const [id, { name, lists }] of this.#awaiting) {
+      const doc = eng.docs.get(id);
+      if (doc?.kind !== "label" || !doc.state.initialized || !eng.isCaughtUp(id)) continue;
+      this.#awaiting.delete(id);
+      const members = labelMembers(doc.state);
+      const lost = [...lists].flatMap((list) => {
+        const r = eng.docs.get(list);
+        return r?.kind === "list" && !members.has(list) ? [{ list: r.state.title, label: name }] : [];
+      });
+      if (lost.length > 0) this.reportUnassigned(lost);
+    }
+  }
+
   /** Rebuilds lists, labels and the views of `changed` lists as new objects (null: all views). */
   #rebuild(changed: ReadonlySet<string> | null): void {
     const eng = this.#engine;
     if (!eng) return;
     // Here, because every change of a label doc ends up here, and the start too: no label is ever shown twice.
     this.#settle();
+    this.#reportLost();
     const privIds = new Set(this.#privLabels.map((l) => l.id));
     const labelsOfList = new Map<string, string[]>();
     const shared: LabelInfo[] = [];
