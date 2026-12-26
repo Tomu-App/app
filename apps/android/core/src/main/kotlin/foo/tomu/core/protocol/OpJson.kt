@@ -64,10 +64,10 @@ internal fun JsonObject.integer(name: String): Long? {
     return value.toLong()
 }
 
-private fun JsonObject.boolean(name: String): Boolean? =
+internal fun JsonObject.boolean(name: String): Boolean? =
     (this[name] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull()
 
-private fun JsonObject.strings(name: String): List<String>? {
+internal fun JsonObject.strings(name: String): List<String>? {
     val array = this[name] as? JsonArray ?: return null
     return array.map { it.asString() ?: return null }
 }

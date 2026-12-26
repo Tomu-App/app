@@ -92,7 +92,7 @@ fun Op.isValid(): Boolean = isId22(c) && ts in 0..MAX_SAFE_INTEGER && when (this
     is Unlink -> isId22(list) && seen.size <= MAX_SEEN && seen.all(::isId22)
 }
 
-private fun isUuid(s: String): Boolean = UUID.matches(s)
+internal fun isUuid(s: String): Boolean = UUID.matches(s)
 
 // No control characters: JSON escapes them to 6 bytes each. Entry text may contain "\n" (`multiline`),
 // which costs 2 bytes in JSON, so 900 characters still fit into 4 KB.
