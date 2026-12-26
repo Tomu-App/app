@@ -240,34 +240,107 @@ class BackupTest {
         assertTrue(docs.deleted.isEmpty())
     }
 
+    /** A save that ends on an older backup the user chose to overwrite, or on the new empty file. */
+    private fun saveInto(content: String, prepare: () -> Unit = {}) {
+        show()
+        toPicker()
+        docs.file("out.tomu").writeText(content)
+        prepare()
+        answer("out.tomu")
+        awaitText(R.string.save_failed)
+        assertEquals(0L, tomu.state.value.lastBackup)
+    }
+
+    private fun assertKept() {
+        assertTrue(docs.deleted.isEmpty())
+        assertEquals("older backup", docs.file("out.tomu").readText())
+    }
+
     @Test
-    fun `a failing write deletes the document and says so`() {
+    fun `an empty file that cannot be written is deleted`() {
+        saveInto("") { docs.fail = true }
+
+        assertEquals(listOf(docs.uri("out.tomu")), docs.deleted)
+    }
+
+    @Test
+    fun `an older backup survives a file that cannot be opened for writing`() {
+        saveInto("older backup") { docs.fail = true }
+
+        assertKept()
+    }
+
+    @Test
+    fun `a write that fails half way deletes the document`() {
+        saveInto("older backup") { docs.failMidWrite = true }
+
+        assertEquals(listOf(docs.uri("out.tomu")), docs.deleted)
+    }
+
+    @Test
+    fun `a file that cannot be read is kept`() {
         show()
         toPicker()
         docs.fail = true
 
+        // Not there, so neither writing nor reading works.
         answer("out.tomu")
 
         awaitText(R.string.save_failed)
-        assertEquals(listOf(docs.uri("out.tomu")), docs.deleted)
-        assertEquals(0L, tomu.state.value.lastBackup)
+        assertTrue(docs.deleted.isEmpty())
     }
 
     @Test
-    fun `a picker result after the process died deletes the empty file and says so`() {
+    fun `a second tap before the picker answers opens one picker`() {
+        show()
+        toPicker()
+
+        rule.runOnUiThread { harness.ui.backup.save(tomu, PASSWORD, PASSWORD) }
+        rule.waitForIdle()
+
+        assertEquals(1, pickers.asked.size)
+    }
+
+    @Test
+    fun `saving starts nothing while the open picker is up`() {
+        var calls = 0
+        show(flow = BackupFlow(export = { calls++; ByteArray(1) }))
+        tap(R.string.backup_restore)
+        await { pickers.asked.isNotEmpty() }
+
+        rule.runOnUiThread { harness.ui.backup.save(tomu, PASSWORD, PASSWORD) }
+        rule.waitForIdle()
+
+        assertEquals(0, calls)
+    }
+
+    private fun dieBehindThePicker(content: String) {
         show()
         toPicker()
         // A new process: the saved state is back, the bytes are not.
         val old = harness.ui
         rule.runOnUiThread { ui = Ui(old.tomu, old.nav, old.pending, old.binUndo, harness.scope, BackupFlow()) }
         tester.emulateSavedInstanceStateRestore()
-        docs.file("out.tomu").createNewFile()
+        docs.file("out.tomu").writeText(content)
 
         answer("out.tomu")
 
         awaitText(R.string.save_failed)
-        assertEquals(listOf(docs.uri("out.tomu")), docs.deleted)
         assertEquals(0L, tomu.state.value.lastBackup)
+    }
+
+    @Test
+    fun `a picker result after the process died deletes the empty file and says so`() {
+        dieBehindThePicker("")
+
+        assertEquals(listOf(docs.uri("out.tomu")), docs.deleted)
+    }
+
+    @Test
+    fun `an older backup survives a picker result after the process died`() {
+        dieBehindThePicker("older backup")
+
+        assertKept()
     }
 
     @Test

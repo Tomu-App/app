@@ -47,7 +47,11 @@ class Pickers : ActivityResultRegistry(), ActivityResultRegistryOwner {
 
 /** The app behind the pickers, with files in the cache directory. */
 class FakeDocs : ContentProvider() {
+    /** Opening for writing fails; reading still works. */
     var fail = false
+
+    /** The file is emptied, and then the writing fails. */
+    var failMidWrite = false
     val modes = mutableListOf<String>()
     val deleted = mutableListOf<Uri>()
 
@@ -57,7 +61,13 @@ class FakeDocs : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         modes += mode
-        if (fail) throw FileNotFoundException("full")
+        if (mode != "r") {
+            if (fail) throw FileNotFoundException("full")
+            if (failMidWrite) {
+                file(uri.lastPathSegment!!).writeBytes(ByteArray(0))
+                return ParcelFileDescriptor.open(file(uri.lastPathSegment!!), ParcelFileDescriptor.MODE_READ_ONLY)
+            }
+        }
         return ParcelFileDescriptor.open(file(uri.lastPathSegment!!), ParcelFileDescriptor.parseMode(mode))
     }
 

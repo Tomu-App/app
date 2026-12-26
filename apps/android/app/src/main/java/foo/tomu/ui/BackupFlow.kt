@@ -119,7 +119,7 @@ class BackupFlow(
     private var read: Job? = null
 
     fun save(tomu: Tomu, password: String, repeat: String) {
-        if (saving) return
+        if (saving || picking) return
         val normal = Normalizer.normalize(password, Normalizer.Form.NFC)
         saveError = when {
             normal.length < MIN_PASSWORD -> SaveError.SHORT
@@ -168,7 +168,7 @@ class BackupFlow(
 
     /**
      * The save picker has answered, with null when it was left. Without the bytes the process has died behind the
-     * picker: the empty file it made goes again.
+     * picker: nothing can be written then.
      */
     fun written(uri: Uri?, tomu: Tomu, resolver: ContentResolver) {
         picking = false
@@ -195,24 +195,34 @@ class BackupFlow(
         }
     }
 
+    // The URI may be an older backup that was chosen to be overwritten, maybe the only one. So it is deleted only
+    // when nothing can be lost: this code has emptied it, or there is nothing in it.
     // Deletes in here and not after it: a cancelled scope would not get that far, and half a file would stay.
     private fun write(resolver: ContentResolver, uri: Uri, bytes: ByteArray?): Boolean {
+        var truncated = false
         try {
             if (bytes != null) {
                 // "wt": plain "w" keeps the tail of a longer file that is overwritten, on some providers.
-                resolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+                resolver.openOutputStream(uri, "wt")!!.use {
+                    truncated = true
+                    it.write(bytes)
+                }
                 return true
             }
         } catch (e: Exception) {
             log(e)
         }
         try {
-            DocumentsContract.deleteDocument(resolver, uri)
+            if (truncated || isEmpty(resolver, uri)) DocumentsContract.deleteDocument(resolver, uri)
         } catch (e: Exception) {
             log(e)
         }
         return false
     }
+
+    // Reads, because a provider's size may be unknown or wrong. Throws when it cannot tell, and the file stays.
+    private fun isEmpty(resolver: ContentResolver, uri: Uri): Boolean =
+        resolver.openInputStream(uri)!!.use { it.read() } == -1
 
     /** The open picker has answered, with null when it was left. */
     fun opened(uri: Uri?, resolver: ContentResolver) {
