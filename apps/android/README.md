@@ -56,7 +56,7 @@ On an emulator below Android 17, `-Ptomu.apiUrl=http://10.0.2.2:3000` works with
 
 ## Backup
 
-Settings has "Save backup" and "Restore backup", and the first step of onboarding can restore. The file is the same as the web app's, so it moves both ways. Format and test vectors: [`protocol/README.md`](../../protocol/README.md). The restore rules are in `core/src/main/kotlin/foo/tomu/core/backup/Restore.kt`, the file pickers and dialogs in `app` (`ui/BackupFlow.kt`).
+Settings has "Save" and "Restore" under the Backup heading, and the first step of onboarding can restore. The file is the same as the web app's, so it moves both ways. Format and test vectors: [`protocol/README.md`](../../protocol/README.md). The restore rules are in `core/src/main/kotlin/foo/tomu/core/backup/Restore.kt`, the file pickers and dialogs in `app` (`ui/BackupFlow.kt`).
 
 A file holds the lists with their keys, labels, folders, unsent changes and the name, large view and wastebin settings. It does not hold the delete-button setting. After a restore in onboarding, the app continues at the delete-button step.
 
@@ -101,7 +101,7 @@ adb logcat -d -s ActivityTaskManager   # the last "Fully drawn" line
 
 Scrolling that list of 200 entries in `perf` on the same emulator: no janky frame in three rounds of swiping down and up (`adb shell dumpsys gfxinfo foo.tomu.perf`, 1,378 frames). With all screens and 200 entries again: no janky frame in 2,351 (12 rounds). One run on a computer short of memory had 13 to 42 % janky frames, so close other programs before you measure.
 
-Sealing a backup (`perf`, 2026-12-26, emulator API 29 x86_64, 5 lists with a few entries, offline) took 2.06 s, 2.09 s and 2.09 s from the tap on "Save backup" to the system's save picker, read from `adb logcat -v epoch`. Most of it is the key derivation. A phone will probably be slower; this is not measured yet.
+Sealing a backup (`perf`, 2026-12-26, emulator API 29 x86_64, 5 lists with a few entries, offline) took 2.06 s, 2.09 s and 2.09 s from the tap on "Save" under Backup to the system's save picker, read from `adb logcat -v epoch`. Most of it is the key derivation. A phone will probably be slower; this is not measured yet.
 
 The runs on a phone are still open. An emulator on a computer is much faster than a mid-range phone, so these numbers do not show that the target is met.
 

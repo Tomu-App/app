@@ -4,7 +4,7 @@ Thanks for considering a contribution to **Tomu App**.
 
 ## Scope
 
-This repo holds the protocol core, the web app at `app.tomu.foo`, the sync server that stores and numbers encrypted ops, and the Android app (sync layer only so far, no screens). It does not hold the specification (repo `Tomu-App/docs`) or the marketing site. The server never sees plaintext; a change that would give it plaintext is out of scope.
+This repo holds the protocol core, the web app at `app.tomu.foo`, the sync server that stores and numbers encrypted ops, and the Android app (not released yet). It does not hold the specification (repo `Tomu-App/docs`) or the marketing site. The server never sees plaintext; a change that would give it plaintext is out of scope.
 
 ## Layout
 

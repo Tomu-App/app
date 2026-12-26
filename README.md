@@ -30,7 +30,7 @@ pnpm changeset   # describe a user-facing change, see CONTRIBUTING.md
 - `apps/android`: Kotlin app with the features of the web app, not released yet. See [`apps/android/README.md`](apps/android/README.md).
 - `apps/ios`: planned, only a [README](apps/ios/README.md).
 
-`protocol/vectors` holds test vectors that every client's tests read: encryption, ops, ordering keys, share links, merging and entry text. Formats and rules: [`protocol/README.md`](protocol/README.md).
+`protocol/vectors` holds test vectors that every client's tests read: encryption, ops, ordering keys, share links, merging, entry text, backup files and restoring. Formats and rules: [`protocol/README.md`](protocol/README.md).
 
 ## Usage
 
