@@ -93,7 +93,7 @@ test("privacy link points to the policy for the locale", async () => {
   show(t);
   await toStep3(t);
   const link = screen.getByRole("link", { name: m.settings_privacy() }) as HTMLAnchorElement;
-  expect(link.href).toBe(legalLinks("de").privacy);
+  expect(link.getAttribute("href")).toBe(legalLinks("de").privacy);
 });
 
 test("privacy link opens in a new tab so the unsaved step stays", async () => {
