@@ -142,6 +142,8 @@ export class SyncEngine {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private inbox: Promise<void> = Promise.resolve();
   private reconcileDue = false;
+  /** Set by a restore: reconcile removes nothing until it has run on an open socket, with the labels caught up. */
+  private removalsHeld = false;
   private started = false;
   /** Set by `stop()` once running local ops are done: the database closes next, so nothing may write any more. */
   private stopped = false;
@@ -310,6 +312,8 @@ export class SyncEngine {
     plan: Parameters<SyncEngine["restore"]>[0],
     host: Parameters<SyncEngine["restore"]>[1],
   ): Promise<RestorePlan> {
+    // Before anything queued runs: a restored label may be behind the file's, or half caught up.
+    this.removalsHeld = true;
     this.disconnect();
     this.emitStatus();
     let result: RestorePlan;
@@ -327,7 +331,7 @@ export class SyncEngine {
         this.scheduleMissing();
       }
     }
-    // The restored labels may name lists without a record, or leave label-only lists in no label.
+    // The restored labels may name lists without a record: those are added now. Removing waits for the server.
     this.reconcileDue = true;
     this.run(async () => {
       const changed = new Set<string>();
@@ -726,7 +730,10 @@ export class SyncEngine {
   private async maybeReconcile(changed: Set<string>): Promise<void> {
     if (!this.reconcileDue) return;
     for (const id of this.catchingUp) if (this.docs.get(id)?.kind === "label") return;
-    this.reconcileDue = false;
+    // Offline after a restore the labels pass the gate above without having caught up.
+    if (this.ready) this.removalsHeld = false;
+    // Still due while removals are held, so a later run does them.
+    this.reconcileDue = this.removalsHeld;
     const { add, remove } = reconcile(this.docs.values(), this.tombstones);
     const putDocs: DocRecord[] = [];
     for (const a of add) {
@@ -742,7 +749,7 @@ export class SyncEngine {
         this.conn.send({ type: "subscribe", docs: part.map((a) => ({ doc: a.id, since: 0 })) });
       }
     }
-    for (const id of remove) {
+    for (const id of this.removalsHeld ? [] : remove) {
       const rec = this.docs.get(id);
       // The list disappears locally (spec), but unsent edits stay in the outbox: pump sends entries of docs
       // without a record, so e.g. an offline edit still reaches the other members. Acks remove them.

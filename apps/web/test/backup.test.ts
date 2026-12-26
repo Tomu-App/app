@@ -2,7 +2,7 @@
 import { buildLink, newDocId, newDocKey, openBackup, parseLink, type BackupPayload } from "@tomu/shared";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { LocalStore } from "../src/lib/tomu/db.ts";
-import { newDocRecord } from "../src/lib/tomu/docs.ts";
+import { applyToDoc, newDocRecord } from "../src/lib/tomu/docs.ts";
 import { STATE_FLUSH_MS } from "../src/lib/tomu/sync.ts";
 import { startTomu, type Tomu, type TomuOptions } from "../src/lib/tomu/tomu.svelte.ts";
 import type { DocRecord } from "../src/lib/tomu/types.ts";
@@ -12,6 +12,7 @@ import {
   fakeClock,
   fakeSocket,
   id22,
+  labelDoc,
   listDoc,
   offlineOpts,
   op,
@@ -266,15 +267,16 @@ test("a message applied before the flush is not overwritten", async () => {
 
 test("restored ops are sent once online, a link only after its list exists", async () => {
   const from = await filled();
-  await from.t.setDisplayName("Ada");
   await from.t.shareLabel(from.label);
   const payload = await backupOf(from.t);
+  const link = (await outboxOf(from.opts.dbName!, {})).find((e) => e.op.t === "link")!.opId;
 
   const sock = fakeSocket();
   let answer!: () => void;
-  const created = new Promise<void>((r) => (answer = r));
-  const fetch = (async () => {
-    await created;
+  const listCreated = new Promise<void>((r) => (answer = r));
+  // Only the list's `POST` hangs; the label doc is created at once.
+  const fetch = (async (url: string) => {
+    if (url.endsWith(from.list)) await listCreated;
     return new Response(null, { status: 201 });
   }) as typeof globalThis.fetch;
   const t = await start(offlineOpts({ connect: sock.connect, fetch }));
@@ -282,9 +284,46 @@ test("restored ops are sent once online, a link only after its list exists", asy
   const sent = () => sock.last().sent.flatMap((m) => (m.type === "op" ? [m.op.id] : []));
   sock.last().open();
   expect(sent()).toEqual([]);
+  // The label's own ops go out, the one that names the list does not.
+  const labelOps = payload.outbox.filter((e) => e.doc === from.label && e.env.id !== link);
+  await vi.waitFor(() => expect(sent()).toEqual(labelOps.map((e) => e.env.id)));
   answer();
   const ids = payload.outbox.map((e) => e.env.id).sort();
   await vi.waitFor(() => expect(sent().sort()).toEqual(ids));
+});
+
+test("a restore does not remove a list because this device's label is behind the file's", async () => {
+  const label = newDocId();
+  const list = newDocId();
+  const key = newDocKey();
+  const listed = listDoc(list, "label", key);
+  applyToDoc(listed, id22("init"), op({ t: "init", kind: "list" }));
+  const theirs = offlineOpts();
+  await seed(theirs.dbName!, labelDoc(label, [[list, key]]), listed);
+  const payload = await backupOf(await start(theirs));
+
+  const sock = fakeSocket();
+  const opts = offlineOpts({ connect: sock.connect });
+  await seed(opts.dbName!, labelDoc(label, []));
+  const t = await start(opts);
+  await t.restoreBackup(payload);
+  expect(t.docStatus(list)).toBe("list");
+  // A local label change checks the labels again, still without the server.
+  await t.setDisplayName("Ada");
+  await t.renameLabel(label, "Neu");
+  await t.stop();
+  expect((await dump(opts.dbName!)).docs.map((d) => d.id)).toContain(list);
+
+  // Once the label has caught up and still does not name it, the list goes.
+  const online = fakeSocket();
+  const again = await start({ ...opts, connect: online.connect });
+  online.last().open();
+  await again.restoreBackup(payload);
+  online.last().open();
+  await vi.waitFor(() => expect(online.last().sent.some((m) => m.type === "subscribe")).toBe(true));
+  expect(again.docStatus(list)).toBe("list");
+  online.last().receive({ type: "ops", doc: label, ops: [], head: 0 });
+  await vi.waitFor(() => expect(again.docStatus(list)).toBe("missing"));
 });
 
 test("a restore that was connected connects again", async () => {
