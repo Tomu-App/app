@@ -6251,5 +6251,284 @@
       "added": 0,
       "clockLast": 1000
     }
+  },
+  {
+    "name": "rule 10: a record still loading loses the private label too, and is not reported",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Geburtstag",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Geburtstag______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p1____________________", "p2____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "d_____________________",
+          "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": ["p1____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p1____________________",
+          "name": "Familie",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU"
+        },
+        {
+          "id": "p2____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Sippe",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "b_____________________",
+                "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "a_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Wochenende",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Wochenende______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "b_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Geburtstag",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Geburtstag______"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": ["p2____________________"],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "d_____________________",
+          "key": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "p1____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "link",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Sippe",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Sippe____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "b_____________________",
+                "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+                "stamp": {
+                  "ts": 30,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [
+        {
+          "id": "p2____________________",
+          "name": "Arbeit",
+          "key": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+        }
+      ],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [
+        {
+          "list": "Wochenende",
+          "label": "Familie"
+        }
+      ],
+      "added": 0,
+      "clockLast": 1000
+    }
   }
 ]

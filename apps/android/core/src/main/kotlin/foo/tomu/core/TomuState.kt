@@ -29,6 +29,9 @@ data class Unassigned(val list: String, val label: String) {
     override fun toString() = "Unassigned"
 }
 
+/** What [Tomu.restoreBackup] did: `added` counts the lists that are new on this device. */
+data class RestoreResult(val added: Int, val unassigned: List<Unassigned>)
+
 /** One snapshot: a change makes a new one, an old one keeps its content. */
 data class TomuState(
     val status: SyncStatus,
@@ -50,6 +53,8 @@ data class TomuState(
     val docStatus: Map<String, DocStatus>,
     /** Until [Tomu.dismissUnassigned]; in memory only. */
     val unassigned: List<Unassigned> = emptyList(),
+    /** When the last backup was saved (ms); 0: never. */
+    val lastBackup: Long = 0,
 ) {
     override fun toString() = "TomuState(status=$status)"
 }

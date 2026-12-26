@@ -1,6 +1,18 @@
 // The public client API; port of apps/web/src/lib/tomu/tomu.svelte.ts.
 package foo.tomu.core
 
+import foo.tomu.core.backup.BackupDoc
+import foo.tomu.core.backup.BackupLabel
+import foo.tomu.core.backup.BackupPayload
+import foo.tomu.core.backup.BackupSettings
+import foo.tomu.core.backup.DeviceState
+import foo.tomu.core.backup.MIN_PASSWORD
+import foo.tomu.core.backup.RestorePlan
+import foo.tomu.core.backup.copied
+import foo.tomu.core.backup.openOutbox
+import foo.tomu.core.backup.planRestore
+import foo.tomu.core.backup.sealBackup
+import foo.tomu.core.merge.LabelState
 import foo.tomu.core.merge.ListState
 import foo.tomu.core.merge.ListView
 import foo.tomu.core.merge.itemOrder
@@ -52,6 +64,7 @@ import foo.tomu.core.sync.isSharedLabel
 import foo.tomu.core.sync.labelKey
 import foo.tomu.core.sync.newDocRecord
 import foo.tomu.core.sync.toStored
+import java.text.Normalizer
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -114,6 +127,12 @@ class Tomu private constructor(
     private var unassigned = emptyList<Unassigned>()
     private var allFolders: List<Folder> = snapshot.folders
 
+    /** Changes that are running; a restore or export waits for them. */
+    private val running = LinkedHashSet<Job>()
+
+    /** Set while a restore or export runs; new changes wait for it. */
+    private var barrier: Job? = null
+
     /** The one run of [stop]; later calls wait for it too. */
     private var stopping: Deferred<Unit>? = null
     private val stopped get() = stopping != null
@@ -135,6 +154,7 @@ class Tomu private constructor(
             status, settings.displayName, settings.largeView, settings.deleteText, settings.binDays,
             settings.onboarded,
             emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(),
+            lastBackup = settings.lastBackup,
         ),
     )
     val state: StateFlow<TomuState> = flow.asStateFlow()
@@ -592,6 +612,79 @@ class Tomu private constructor(
         publish()
     }
 
+    // ---- backup ----
+
+    /**
+     * A backup file, encrypted with `password`; [IllegalArgumentException] for one shorter than [MIN_PASSWORD].
+     * Private labels without a key get one first. Saving the file is the caller's part, then [markBackupSaved].
+     */
+    suspend fun exportBackup(password: String): ByteArray {
+        // `sealBackup` takes any password, the empty one too, and no reader opens that file.
+        require(Normalizer.normalize(password, Normalizer.Form.NFC).length >= MIN_PASSWORD) { "password too short" }
+        val payload = alone { snapshotForBackup() }
+        return withContext(Dispatchers.Default) { sealBackup(payload, password) }
+    }
+
+    suspend fun markBackupSaved() = change {
+        val time = now()
+        engine.commitLocal(Change(settings = SettingsPatch(lastBackup = time)))
+        settings = settings.copy(lastBackup = time)
+        publish()
+    }
+
+    /**
+     * Adds what an opened backup holds to this device; nothing is replaced or deleted. The lists that lose a private
+     * label are in the result, not in [TomuState.unassigned].
+     */
+    suspend fun restoreBackup(payload: BackupPayload): RestoreResult = alone {
+        val plan = engine.restore(
+            local = ::deviceState,
+            plan = { device -> planRestore(device, payload, openOutbox(payload, device.docs), now()) },
+            applied = ::adopt,
+        )
+        RestoreResult(plan.added, plan.unassigned)
+    }
+
+    private fun deviceState(): DeviceState = engine.deviceState(privateLabels, allFolders, settings)
+
+    private suspend fun snapshotForBackup(): BackupPayload {
+        val keyless = privateLabels.filter { it.key.isNullOrEmpty() }
+        if (keyless.isNotEmpty()) {
+            val keyed = keyless.map { it.copy(key = labelKey(it, engine.docs[it.id])) }.associateBy { it.id }
+            engine.commitLocal(Change(putLabels = keyed.values.toList()))
+            privateLabels = privateLabels.map { keyed[it.id] ?: it }
+        }
+        val device = deviceState()
+        return BackupPayload(
+            // States are copies: changes go on while the file is encrypted.
+            docs = device.docs.map { rec ->
+                BackupDoc(
+                    rec.id, rec.key, rec.origin, rec.created, rec.labels, rec.folder, rec.rank,
+                    rec.listState?.let { copied(ListState.serializer(), it) },
+                    rec.labelState?.let { copied(LabelState.serializer(), it) },
+                )
+            },
+            outbox = device.outbox,
+            tombstones = device.tombstones,
+            labels = device.labels.map { BackupLabel(it.id, it.name, it.key!!) },
+            folders = device.folders,
+            settings = BackupSettings(settings.displayName, settings.largeView, settings.binDays),
+        )
+    }
+
+    /** Takes over what a restore committed besides the docs, then rebuilds the state. */
+    private fun adopt(plan: RestorePlan) {
+        val change = plan.change
+        val put = change.putLabels.associateBy { it.id }
+        val gone = change.deleteLabels.toSet()
+        val known = privateIds()
+        privateLabels = privateLabels.filter { it.id !in gone }.map { put[it.id] ?: it } +
+            change.putLabels.filter { it.id !in known }
+        allFolders = allFolders + change.putFolders
+        change.settings?.let { settings = settings.patched(it) }
+        publish(change.putDocs.mapTo(HashSet()) { it.id })
+    }
+
     // ---- app lifecycle ----
 
     /** The app is in front: connects, and purges due lists now and every hour. No effect once stopped. */
@@ -646,6 +739,8 @@ class Tomu private constructor(
         returns++
         grace?.cancel()
         purgeTimer?.cancel()
+        // A restore that is under way would connect again when it is done.
+        if (barrier != null) engine.disconnect()
         val changes = changeScope.coroutineContext.job
         while (changes.children.any()) changes.children.toList().joinAll()
         try {
@@ -665,8 +760,34 @@ class Tomu private constructor(
 
     /** Like [onDispatcher], for what reads or writes documents: refused once stopped, and [stop] waits for it. */
     private suspend fun <T> change(block: suspend () -> T): T = changeScope.async {
+        // Not while a restore or export runs. Waiting ones go on in the order they came.
+        while (barrier != null) barrier?.join()
         check(!stopped) { "Tomu is stopped" }
-        block()
+        val job = currentCoroutineContext().job
+        running += job
+        try {
+            block()
+        } finally {
+            running -= job
+        }
+    }.awaitOrLog()
+
+    /**
+     * Like [change], but while no change runs: waits for the running ones and holds new ones back. What runs in here
+     * must not call [change], which would wait for this.
+     */
+    private suspend fun <T> alone(block: suspend () -> T): T = changeScope.async {
+        while (barrier != null) barrier?.join()
+        check(!stopped) { "Tomu is stopped" }
+        val gate = Job()
+        barrier = gate
+        try {
+            while (running.isNotEmpty()) running.toList().joinAll()
+            block()
+        } finally {
+            barrier = null
+            gate.complete()
+        }
     }.awaitOrLog()
 
     /** Like [Deferred.await], but the failure of a call is not lost with a cancelled caller: then it is logged. */
@@ -852,6 +973,7 @@ class Tomu private constructor(
             views = views,
             docStatus = docStatus,
             unassigned = unassigned,
+            lastBackup = settings.lastBackup,
         )
     }
 

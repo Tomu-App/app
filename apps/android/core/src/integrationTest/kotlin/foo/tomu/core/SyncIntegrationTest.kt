@@ -2,6 +2,7 @@
 // the transport itself. Every test has its own server, so the share label tests do not build on each other.
 package foo.tomu.core
 
+import foo.tomu.core.backup.openBackup
 import foo.tomu.core.merge.ListItem
 import foo.tomu.core.protocol.LINK_ORIGIN
 import foo.tomu.core.protocol.newDocId
@@ -299,6 +300,42 @@ class SyncIntegrationTest {
                 for (secret in listOf("Familie", "Lisa", "Wochenende", "Milch")) assertFalse(secret in body)
             }
         }
+    }
+
+    // ---- backup ----
+
+    @Test
+    fun `a restore resends ops the server already has, and no entry appears twice`() = runBlocking {
+        val net = SwitchableTransport()
+        val from = client(net)
+        val id = from.createList("Einkauf")
+        waitFor(3_000) { from.status == SyncStatus.SYNCED }
+        net.offline()
+        waitFor { from.status == SyncStatus.OFFLINE }
+        from.addAll(id, "Milch", "Brot", "Eier")
+        // The backup still holds the three ops as unsent.
+        val payload = openBackup(from.exportBackup("correct horse"), "correct horse")
+        assertEquals(3, payload.outbox.size)
+        net.online()
+        waitFor(3_000) { from.status == SyncStatus.SYNCED }
+
+        val store = MemoryStore()
+        val other = client(store = store)
+        assertEquals(1, other.restoreBackup(payload).added)
+
+        // Synced: nothing is unsent, the server has answered for every op.
+        waitFor(3_000) { other.status == SyncStatus.SYNCED }
+        assertEquals(emptyList<Any>(), store.load().outbox)
+        assertEquals("Milch,Brot,Eier", other.texts(id))
+        assertEquals("Milch,Brot,Eier", from.texts(id))
+        // The server holds each op once: init, title and three entries.
+        val third = MemoryStore()
+        val reader = client(store = third)
+        reader.openLink(from.shareList(id))
+        waitFor(3_000) { reader.status == SyncStatus.SYNCED && reader.title(id) == "Einkauf" }
+        assertEquals("Milch,Brot,Eier", reader.texts(id))
+        reader.stop()
+        assertEquals(5L, third.reopen().load().docs.single().lastSeq)
     }
 
     // ---- the transport ----

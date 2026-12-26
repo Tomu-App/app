@@ -72,6 +72,8 @@ data class Settings(
     val onboarded: Boolean = false,
     /** Version of the derived list state, see [STATE_VERSION]. */
     val stateVersion: Int = STATE_VERSION,
+    /** When the last backup was saved (ms); 0: never. */
+    val lastBackup: Long = 0,
 ) {
     override fun toString() = "Settings"
 
@@ -83,6 +85,7 @@ data class Settings(
         binDays = patch.binDays ?: binDays,
         clockLast = patch.clockLast ?: clockLast,
         onboarded = patch.onboarded ?: onboarded,
+        lastBackup = patch.lastBackup ?: lastBackup,
     )
 }
 
@@ -94,6 +97,7 @@ data class SettingsPatch(
     val binDays: Int? = null,
     val clockLast: Long? = null,
     val onboarded: Boolean? = null,
+    val lastBackup: Long? = null,
 ) {
     override fun toString() = "SettingsPatch"
 }
@@ -151,6 +155,7 @@ private fun merge(a: SettingsPatch?, b: SettingsPatch?): SettingsPatch? {
         binDays = b.binDays ?: a.binDays,
         clockLast = b.clockLast ?: a.clockLast,
         onboarded = b.onboarded ?: a.onboarded,
+        lastBackup = b.lastBackup ?: a.lastBackup,
     )
 }
 

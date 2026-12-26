@@ -59,12 +59,15 @@ class FakeTransport(private val silentClose: Boolean = false) : Transport {
     /** While set, the next post hangs until it gets its answer from here (an HTTP status, or null as above). */
     var heldPost: CompletableDeferred<Int?>? = null
 
+    /** While a doc id is in here, the post that creates it hangs until it gets its answer, as with [heldPost]. */
+    val heldDocs = mutableMapOf<String, CompletableDeferred<Int?>>()
+
     override fun connect(url: String, listener: SocketListener): Socket =
         FakeSocket(listener, silentClose).also { sockets += it }
 
     override suspend fun post(url: String): Int {
         posts += url
-        val held = heldPost.also { heldPost = null }
+        val held = heldDocs.remove(url.substringAfterLast('/')) ?: heldPost.also { heldPost = null }
         val status = if (held != null) held.await() else postStatus
         return status ?: throw IOException("network error")
     }

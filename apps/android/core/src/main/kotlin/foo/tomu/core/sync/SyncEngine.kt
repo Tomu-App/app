@@ -1,6 +1,8 @@
 // Port of apps/web/src/lib/tomu/sync.ts.
 package foo.tomu.core.sync
 
+import foo.tomu.core.backup.DeviceState
+import foo.tomu.core.backup.RestorePlan
 import foo.tomu.core.log
 import foo.tomu.core.merge.Clock
 import foo.tomu.core.protocol.ClientMessage
@@ -16,10 +18,13 @@ import foo.tomu.core.protocol.ServerMessage
 import foo.tomu.core.protocol.decryptOp
 import foo.tomu.core.protocol.encryptOp
 import foo.tomu.core.store.Change
+import foo.tomu.core.store.Folder
+import foo.tomu.core.store.LocalLabel
 import foo.tomu.core.store.LocalStore
 import foo.tomu.core.store.OpRef
 import foo.tomu.core.store.Origin
 import foo.tomu.core.store.PendingOp
+import foo.tomu.core.store.Settings
 import foo.tomu.core.store.SettingsPatch
 import foo.tomu.core.store.Snapshot
 import foo.tomu.core.store.StoredDoc
@@ -99,6 +104,7 @@ private fun DocRecord.takeBack(before: LocalFields, after: LocalFields) {
  * - Doc records are mutated in place. State and lastSeq of a record always change without suspending in between,
  *   so a snapshot taken at any later point is a consistent pair. They are written by `flush()`.
  * - Deletions and tombstones are committed immediately (`removeDoc`).
+ * - A restore ([restore]) takes the connection down, commits once and then brings memory up to it.
  *
  * There are no locks: `scope` must run one coroutine at a time and queue what is launched into it in FIFO order (so
  * never `Dispatchers.Unconfined` or `Dispatchers.Main.immediate`), and every function here is called from inside it.
@@ -151,6 +157,12 @@ class SyncEngine(
     /** Open, close, stop and messages share one serial queue, so `catchingUp` changes in arrival order. */
     private val inbox = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private var reconcileDue = false
+
+    /** Set by a restore: reconcile removes nothing until it has run on an open socket, with the labels caught up. */
+    private var removalsHeld = false
+
+    /** The running restore. `stop()` waits for it, and no connection is made meanwhile. */
+    private var restoring: Job? = null
 
     /** STARTED once [start] has applied the stored outbox; STOPPED as soon as [stop] is called. */
     private enum class Phase { NEW, STARTING, STARTED, STOPPED }
@@ -224,6 +236,11 @@ class SyncEngine(
     fun goOnline() {
         if (phase != Phase.STARTED || online) return
         online = true
+        // A running restore connects when it is done.
+        if (restoring == null) connect()
+    }
+
+    private fun connect() {
         scheduleMissing()
         conn.start()
     }
@@ -262,14 +279,21 @@ class SyncEngine(
     suspend fun stop() {
         phase = Phase.STOPPED
         disconnect()
+        restoring?.join()
         while (localRuns.isNotEmpty()) localRuns.toList().joinAll()
         stopped = true
         flush()
         emitStatus()
     }
 
-    private fun disconnect() {
+    /** Takes the connection down until the next [goOnline]; unlike [goOffline] it writes nothing. */
+    fun disconnect() {
         online = false
+        dropConnection()
+    }
+
+    /** Drops the socket and every timer that would talk to the server. Whether a connection is wanted stays. */
+    private fun dropConnection() {
         gen++
         ready = false
         resetSending()
@@ -286,9 +310,7 @@ class SyncEngine(
     suspend fun flush() {
         // Socket callbacks already launched into the scope get into the queue first.
         yield()
-        val reached = CompletableDeferred<Unit>()
-        enqueue { reached.complete(Unit) }
-        reached.await()
+        drainInbox()
         flushJob?.cancel()
         flushJob = null
         if (pending.isEmpty()) return
@@ -304,6 +326,86 @@ class SyncEngine(
             log.warning("state flush failed")
             scheduleFlush()
         }
+    }
+
+    /** Returns once everything queued up to now has run. */
+    private suspend fun drainInbox() {
+        val reached = CompletableDeferred<Unit>()
+        enqueue { reached.complete(Unit) }
+        reached.await()
+    }
+
+    /** What a backup holds and a restore is planned against: the live records, to be read and not kept. */
+    fun deviceState(labels: List<LocalLabel>, folders: List<Folder>, settings: Settings) = DeviceState(
+        docs = records.values.toList(),
+        outbox = outbox.map { PendingOp(it.doc, it.env) },
+        tombstones = graves.toMap(),
+        labels = labels,
+        folders = folders,
+        settings = settings.copy(clockLast = clock.last),
+    )
+
+    /**
+     * Applies a restore while nothing else changes: disconnects, waits for running ops and writes pending state, then
+     * commits the change of `plan` in one go and takes it over in memory. When the commit fails, nothing changed.
+     * The caller keeps new local changes away until this returns. `local` is [deviceState] with the caller's labels,
+     * folders and settings. `applied` runs right with the memory update, without suspending in between, so that nobody
+     * sees the docs without the labels, folders and settings.
+     */
+    suspend fun restore(
+        local: () -> DeviceState,
+        plan: (DeviceState) -> RestorePlan,
+        applied: (RestorePlan) -> Unit,
+    ): RestorePlan {
+        check(phase == Phase.STARTED && restoring == null) { "sync engine cannot restore now" }
+        val run = Job()
+        restoring = run
+        // Before anything queued runs: a restored label may be behind the file's, or half caught up.
+        removalsHeld = true
+        val result: RestorePlan
+        try {
+            dropConnection()
+            emitStatus()
+            while (localRuns.isNotEmpty()) localRuns.toList().joinAll()
+            flush()
+            result = plan(local())
+            store.commit(result.change)
+            adopt(result)
+            applied(result)
+        } finally {
+            restoring = null
+            run.complete()
+            // Not wanted when `stop()` or `goOffline()` came meanwhile.
+            if (online && phase == Phase.STARTED) connect()
+        }
+        // The restored labels may name lists without a record: those are added now. Removing waits for the server.
+        reconcileDue = true
+        enqueue {
+            val changed = LinkedHashSet<String>()
+            maybeReconcile(changed)
+            if (changed.isNotEmpty()) onChange(changed)
+        }
+        drainInbox()
+        emitStatus()
+        return result
+    }
+
+    /** Brings memory up to the committed change of a restore. */
+    private fun adopt(plan: RestorePlan) {
+        val change = plan.change
+        // Whole records: the key may be another one than before.
+        for (stored in change.putDocs) {
+            records[stored.id] = stored.toRecord()
+            keys.remove(stored.id)
+        }
+        graves.putAll(change.addTombstones)
+        for (id in change.deleteTombstones) graves.remove(id)
+        for (e in change.addOutbox) {
+            outbox += Pending(e.doc, e.env, stored = true, link = plan.links[OpRef(e.doc, e.env.id)])
+        }
+        for (ts in plan.stamps) clock.observe(ts)
+        // A `POST` or flush still in flight may write its old record over the restored one: write them once more.
+        for (stored in change.putDocs) markDirty(stored.id)
     }
 
     fun docStatus(id: String): DocStatus {
@@ -664,7 +766,10 @@ class SyncEngine(
     private suspend fun maybeReconcile(changed: MutableSet<String>) {
         if (!reconcileDue) return
         if (catchingUp.any { records[it]?.kind == DocKind.LABEL }) return
-        reconcileDue = false
+        // Offline after a restore the labels pass the gate above without having caught up.
+        if (ready) removalsHeld = false
+        // Still due while removals are held, so a later run does them.
+        reconcileDue = removalsHeld
         val (add, remove) = reconcile(records.values) { it in graves }
         val putDocs = mutableListOf<StoredDoc>()
         for (a in add) {
@@ -680,7 +785,7 @@ class SyncEngine(
                 conn.send(ClientMessage.Subscribe(part.map { it.docId to 0L }))
             }
         }
-        for (id in remove) {
+        for (id in if (removalsHeld) emptyList() else remove) {
             // The list disappears locally (spec), but unsent edits stay in the outbox: pump sends entries of docs
             // without a record, so e.g. an offline edit still reaches the other members. Acks remove them.
             // A binned list that leaves its last label is forgotten (tombstone kind FORGOTTEN): it leaves the bin too.

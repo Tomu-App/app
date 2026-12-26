@@ -112,12 +112,14 @@ fun isSharedLabel(origin: Origin, label: LabelState?): Boolean = origin != Origi
 val DocRecord.isSharedLabel: Boolean get() = isSharedLabel(origin, labelState)
 
 /**
- * The key a private label has, or gets when it has none: that of an interrupted share of it (`rec` is the record with
- * the label's id), because the server may know that record already, else a new one.
+ * The key of an interrupted share (`rec` is the record with a private label's id), which a keyless label must take:
+ * the server may know that record already.
  */
-fun labelKey(label: LocalLabel, rec: DocRecord?): String = label.key?.ifEmpty { null }
-    ?: rec?.takeIf { it.kind == DocKind.LABEL && !it.isSharedLabel }?.key
-    ?: newDocKey()
+fun interruptedShareKey(rec: DocRecord?): String? = rec?.takeIf { it.kind == DocKind.LABEL && !it.isSharedLabel }?.key
+
+/** The key a private label has, or gets when it has none: that of an interrupted share, else a new one. */
+fun labelKey(label: LocalLabel, rec: DocRecord?): String =
+    label.key?.ifEmpty { null } ?: interruptedShareKey(rec) ?: newDocKey()
 
 /** What [takeBack] restores; the links of a label are removed one by one. */
 internal fun LabelState.unchanged() =
