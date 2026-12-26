@@ -4,6 +4,10 @@ package foo.tomu.core
 
 import foo.tomu.core.merge.ListItem
 import foo.tomu.core.protocol.LINK_ORIGIN
+import foo.tomu.core.protocol.newDocId
+import foo.tomu.core.protocol.newDocKey
+import foo.tomu.core.store.Change
+import foo.tomu.core.store.LocalLabel
 import foo.tomu.core.store.Origin
 import foo.tomu.core.sync.Backoff
 import foo.tomu.core.sync.DocStatus
@@ -252,6 +256,34 @@ class SyncIntegrationTest {
         waitFor(3_000) { f.mike.status == SyncStatus.SYNCED }
         assertFalse(f.mike.lists.any { it.id == ausflug })
         assertEquals(DocStatus.REMOVED, f.mike.docStatus(ausflug))
+    }
+
+    @Test
+    fun `two devices holding the same label and key both share it and see each other's lists`() = runBlocking {
+        // One private label on two devices, as after a restore.
+        val private = LocalLabel(newDocId(), "Verein", newDocKey())
+        suspend fun device(name: String): Tomu {
+            val store = MemoryStore()
+            store.commit(Change(putLabels = listOf(private)))
+            return client(store = store).also { it.setDisplayName(name) }
+        }
+        val anna = device("Anna")
+        val ben = device("Ben")
+        anna.createList("Training", listOf(private.id))
+        ben.createList("Kasse", listOf(private.id))
+
+        val first = anna.shareLabel(private.id)
+        waitFor(3_000) { anna.status == SyncStatus.SYNCED }
+        val second = ben.shareLabel(private.id)
+        // Not assertEquals: a failure would print the link with its key.
+        assertTrue(first == second)
+
+        for (t in listOf(anna, ben)) {
+            waitFor(3_000) { t.titles() == listOf("Kasse", "Training") }
+            assertEquals(listOf(listOf(private.id), listOf(private.id)), t.lists.map { it.labelIds })
+            assertEquals(1, t.labels.count { it.id == private.id })
+            assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
+        }
     }
 
     @Test

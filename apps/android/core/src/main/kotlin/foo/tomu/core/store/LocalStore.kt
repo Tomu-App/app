@@ -16,8 +16,11 @@ enum class Origin { OWN, LINK, LABEL }
 /** DROPPED: deleted for everyone; FORGOTTEN: removed on this device only (a link may bring it back). */
 enum class TombstoneKind { DROPPED, FORGOTTEN }
 
-/** Private label; id from newDocId(). */
-data class LocalLabel(val id: String, val name: String) {
+/**
+ * Private label; id from newDocId(). [key] is the document key that sharing uses, so that one label shared from two
+ * devices is one label. Never shown; null on labels made before labels had one.
+ */
+data class LocalLabel(val id: String, val name: String, val key: String? = null) {
     override fun toString() = "LocalLabel(id=$id)"
 }
 

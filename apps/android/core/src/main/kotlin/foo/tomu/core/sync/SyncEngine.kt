@@ -410,7 +410,8 @@ class SyncEngine(
             } else {
                 // Not sent yet: `stored` is still false.
                 outbox.removeAll(rows.toSet())
-                rec.labelState?.takeBack(before, rows.mapTo(HashSet()) { it.env.id })
+                val own = outbox.filter { it.doc == docId }.mapTo(HashSet()) { it.env.id }
+                if (rec.labelState?.takeBack(before, rows.mapTo(HashSet()) { it.env.id }, own) == true) refetch(rec)
                 // The state may have been written meanwhile, with these ops.
                 markDirty(docId)
                 emitStatus()
@@ -428,6 +429,14 @@ class SyncEngine(
                 if (changed.isNotEmpty()) onChange(changed)
             }
         }
+    }
+
+    /** Fetches every op of the doc again. Queued, so that a message being processed cannot move lastSeq up after it. */
+    private fun refetch(rec: DocRecord) = enqueue {
+        if (records[rec.id] !== rec) return@enqueue
+        rec.lastSeq = 0
+        markDirty(rec.id)
+        if (ready) subscribeDocs(listOf(rec))
     }
 
     /**

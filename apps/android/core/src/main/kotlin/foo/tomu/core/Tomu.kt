@@ -48,12 +48,15 @@ import foo.tomu.core.sync.DocStatus
 import foo.tomu.core.sync.SyncEngine
 import foo.tomu.core.sync.SyncStatus
 import foo.tomu.core.sync.Transport
+import foo.tomu.core.sync.isSharedLabel
+import foo.tomu.core.sync.labelKey
 import foo.tomu.core.sync.newDocRecord
 import foo.tomu.core.sync.toStored
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -108,6 +111,7 @@ class Tomu private constructor(
     private var status = SyncStatus.OFFLINE
     private var settings = snapshot.settings
     private var privateLabels: List<LocalLabel> = snapshot.labels
+    private var unassigned = emptyList<Unassigned>()
     private var allFolders: List<Folder> = snapshot.folders
 
     /** The one run of [stop]; later calls wait for it too. */
@@ -146,7 +150,8 @@ class Tomu private constructor(
         onChange = { publish(it) },
         onStatus = {
             status = it
-            publish()
+            // No label doc changed. A link's record may still be on its way into the store: nothing to settle yet.
+            publish(settle = false)
         },
     )
 
@@ -292,7 +297,7 @@ class Tomu private constructor(
     // ---- labels ----
 
     suspend fun createLabel(name: String): String = change {
-        val label = LocalLabel(newDocId(), bounded(name, MAX_LABEL_NAME, "label name"))
+        val label = LocalLabel(newDocId(), bounded(name, MAX_LABEL_NAME, "label name"), newDocKey())
         engine.commitLocal(Change(putLabels = listOf(label)))
         privateLabels = privateLabels + label
         publish()
@@ -301,8 +306,9 @@ class Tomu private constructor(
 
     suspend fun renameLabel(id: String, name: String) = change {
         val text = bounded(name, MAX_LABEL_NAME, "label name")
-        if (privateLabels.any { it.id == id }) {
-            val next = LocalLabel(id, text)
+        val private = privateLabels.find { it.id == id }
+        if (private != null) {
+            val next = private.copy(name = text)
             engine.commitLocal(Change(putLabels = listOf(next)))
             privateLabels = privateLabels.map { if (it.id == id) next else it }
             publish()
@@ -345,7 +351,8 @@ class Tomu private constructor(
         }
         val labelOps = mutableListOf<Pair<String, Op>>()
         for (rec in engine.docs.values) {
-            val label = rec.labelState ?: continue
+            // A label that is still private here has a doc only from an interrupted share: nothing is linked into it.
+            val label = rec.labelState?.takeIf { rec.id !in privateIds } ?: continue
             val member = listId in label.members()
             val wanted = rec.id in desired
             check(!rec.full || wanted == member) { "label ${rec.id} is full" }
@@ -362,6 +369,12 @@ class Tomu private constructor(
         val private = desired.filter { it in privateIds }
         if (private != list.labels) engine.updateDocs(listOf(list.toStored().copy(labels = private)))
         for ((label, labelOp) in labelOps) engine.localOps(label, listOf(labelOp))
+    }
+
+    /** Forgets [TomuState.unassigned]. */
+    suspend fun dismissUnassigned() = onDispatcher {
+        unassigned = emptyList()
+        publish()
     }
 
     // ---- sharing ----
@@ -383,14 +396,15 @@ class Tomu private constructor(
     private suspend fun share(labelId: String): String {
         val existing = engine.docs[labelId]
         val private = privateLabels.find { it.id == labelId }
-        // Done already: the private label is gone or the label doc has its ops. Otherwise (first call, or a share
+        // Done already, here or on another device, or the private label is gone. Otherwise (first call, or a share
         // that was interrupted after the doc was stored) the ops are written now.
-        val label = existing?.labelState
-        if (label != null && (private == null || label.initialized)) return buildLink(labelId, existing.key)
+        if (existing != null && (existing.isSharedLabel || (private == null && existing.kind == DocKind.LABEL))) {
+            return buildLink(labelId, existing.key)
+        }
         requireNotNull(private) { "unknown label $labelId" }
         val owner = settings.displayName
         if (owner.isEmpty()) throw DisplayNameRequiredException()
-        val rec = existing ?: newDocRecord(labelId, newDocKey(), Origin.OWN, DocKind.LABEL)
+        val rec = existing ?: newDocRecord(labelId, labelKey(private, existing), Origin.OWN, DocKind.LABEL)
         if (existing == null) engine.addDoc(rec)
         // Read only now: the label may have been renamed, and others created, while the doc was stored.
         val at = privateLabels.indexOfFirst { it.id == labelId }
@@ -754,14 +768,49 @@ class Tomu private constructor(
         }
     }
 
-    /** Rebuilds [state]. Views are made anew for the lists in `changed` and for new ones only. */
-    private fun publish(changed: Set<String> = emptySet()) {
+    /**
+     * Removes the private labels that turned out to be shared, from the device and from their lists, and remembers
+     * which lists lose one without being in the shared label. Writes no ops: a list that was only privately under the
+     * label must not reach everyone who has the link.
+     */
+    private fun settleLabels() {
+        val gone = privateLabels.filter { engine.docs[it.id]?.isSharedLabel == true }
+        if (gone.isEmpty()) return
+        val ids = gone.mapTo(HashSet()) { it.id }
+        val affected = engine.docs.values.filter { rec -> rec.labels.any { it in ids } }
+        unassigned = unassigned + gone.flatMap { label ->
+            val members = engine.docs[label.id]?.labelState?.members().orEmpty()
+            affected.filter { label.id in it.labels && it.id !in members }
+                .mapNotNull { rec -> rec.listState?.let { Unassigned(it.title, label.name) } }
+        }
+        privateLabels = privateLabels.filter { it.id !in ids }
+        val without = affected.map { rec -> rec.toStored().copy(labels = rec.labels.filter { it !in ids }) }
+        // Undispatched: the records must change now, before another change reads or writes them.
+        changeScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            // A failed commit is not taken back here: the label stays shared whatever the disk says, and bringing it
+            // back would settle it again at once, forever. What is still stored is settled at the next start.
+            try {
+                engine.updateDocs(without, Change(deleteLabels = ids.toList()))
+            } catch (_: Exception) {
+                ensureActive()
+                log.warning("could not save the removal of a shared label")
+            }
+        }
+    }
+
+    /**
+     * Rebuilds [state]. Views are made anew for the lists in `changed` and for new ones only. `settle`: here, because
+     * every change of a label doc ends up here, and the start too.
+     */
+    private fun publish(changed: Set<String> = emptySet(), settle: Boolean = true) {
+        if (settle) settleLabels()
         val privateIds = privateIds()
         val labelsOfList = HashMap<String, MutableList<String>>()
         val shared = mutableListOf<LabelInfo>()
         for (rec in engine.docs.values) {
             val label = rec.labelState ?: continue
-            if (!label.initialized) continue
+            // Both only until the next settle: no label is ever shown twice.
+            if (!label.initialized || rec.id in privateIds) continue
             val owner = if (rec.origin == Origin.OWN) null else label.owner
             shared += LabelInfo(rec.id, label.name, true, owner)
             for (list in label.members().keys) labelsOfList.getOrPut(list) { mutableListOf() } += rec.id
@@ -802,6 +851,7 @@ class Tomu private constructor(
             folders = allFolders,
             views = views,
             docStatus = docStatus,
+            unassigned = unassigned,
         )
     }
 
@@ -825,8 +875,9 @@ class Tomu private constructor(
                 return withContext(dispatcher) {
                     val tomu = Tomu(store, store.load(), transport, apiUrl, dispatcher, now, backoff)
                     created = tomu
-                    tomu.publish()
                     tomu.engine.start()
+                    // Only now: the stored outbox may hold the links that put a list into a shared label.
+                    tomu.publish()
                     tomu
                 }
             } catch (e: Throwable) {

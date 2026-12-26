@@ -37,7 +37,10 @@ import foo.tomu.core.sync.STATE_FLUSH_MS
 import foo.tomu.core.sync.SyncStatus
 import foo.tomu.core.sync.ack
 import foo.tomu.core.sync.apply
+import foo.tomu.core.sync.isSharedLabel
+import foo.tomu.core.sync.labelKey
 import foo.tomu.core.sync.newDocRecord
+import foo.tomu.core.sync.ops
 import foo.tomu.core.sync.toStored
 import java.util.UUID
 import java.util.logging.Handler
@@ -912,6 +915,325 @@ class TomuTest {
         assertTrue("full" in failure.message!!)
         assertEquals(listOf(a), t.lists[0].labelIds)
         t.stop()
+    }
+
+    // ---- label keys and "shared wins" (port of apps/web/test/shared-labels.test.ts) ----
+
+    private suspend fun MemoryStore.labelKeyOf(id: String): String? = load().labels.first { it.id == id }.key
+
+    /** An initialised list under the private labels `labels`. */
+    private fun titledList(id: String, title: String, vararg labels: String) =
+        seeded(id, title = title).also { it.labels = labels.toList() }
+
+    private suspend fun MemoryStore.seed(docs: List<DocRecord>, vararg labels: LocalLabel) =
+        commit(Change(putDocs = docs.map { it.toStored() }, putLabels = labels.toList()))
+
+    @Test
+    fun `a new label has a key, renaming keeps it and sharing uses it`() = tomuTest {
+        val store = MemoryStore()
+        val t = startTomu(store)
+        t.setDisplayName("Lisa")
+        val id = t.createLabel("Familie")
+        val key = store.labelKeyOf(id)
+        assertTrue(key != null && DocKey.import(key) != null)
+        t.renameLabel(id, "Verwandte")
+        // Not assertEquals: a failure would print the key.
+        assertTrue(store.labelKeyOf(id) == key)
+        assertTrue(parseLink(t.shareLabel(id))!!.key == key)
+        assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
+    }
+
+    @Test
+    fun `a label from before labels had keys keeps none when renamed, and can be shared`() = tomuTest {
+        val store = MemoryStore()
+        val id = newDocId()
+        store.seed(emptyList(), LocalLabel(id, "Alt"))
+        val t = startTomu(store)
+        t.setDisplayName("Lisa")
+        t.renameLabel(id, "Neu")
+        assertEquals(listOf(LocalLabel(id, "Neu")), store.load().labels)
+        assertNotNull(DocKey.import(parseLink(t.shareLabel(id))!!.key))
+    }
+
+    @Test
+    fun `labelKey is the label's own key, else that of an interrupted share, else a new one`() {
+        val id = newDocId()
+        val key = newDocKey()
+        val own = newDocRecord(id, newDocKey(), Origin.OWN, DocKind.LABEL)
+        assertTrue(labelKey(LocalLabel(id, "A", key), own) == key)
+        assertTrue(labelKey(LocalLabel(id, "A"), own) == own.key)
+        val fresh = labelKey(LocalLabel(id, "A"), null)
+        assertNotNull(DocKey.import(fresh))
+        assertFalse(fresh == own.key)
+        // Shared records are not an interrupted share: their key is not the private label's to take.
+        assertFalse(labelKey(LocalLabel(id, "A"), labelDoc(id, emptyList(), Origin.OWN, own.key)) == own.key)
+        assertFalse(labelKey(LocalLabel(id, "A"), newDocRecord(id, own.key, Origin.LINK, null)) == own.key)
+    }
+
+    @Test
+    fun `a label is shared with an initialised label doc, or a record that is not own`() {
+        val id = newDocId()
+        assertFalse(newDocRecord(id, TEST_KEY, Origin.OWN, DocKind.LABEL).isSharedLabel)
+        assertFalse(newDocRecord(id, TEST_KEY, Origin.OWN, null).isSharedLabel)
+        assertTrue(labelDoc(id, emptyList(), Origin.OWN).isSharedLabel)
+        assertTrue(newDocRecord(id, TEST_KEY, Origin.LINK, null).isSharedLabel)
+        assertTrue(newDocRecord(id, TEST_KEY, Origin.LABEL, DocKind.LABEL).isSharedLabel)
+    }
+
+    @Test
+    fun `opening the link of a private label removes it, writes no ops and reports its lists`() = tomuTest {
+        val store = MemoryStore()
+        val t = startTomu(store)
+        val id = t.createLabel("Familie")
+        val other = t.createLabel("Arbeit")
+        val a = t.createList("Wochenende", listOf(id, other))
+        val b = t.createList("Geburtstag", listOf(id))
+        t.createList("Privat")
+        val before = store.outbox()
+
+        t.openLink(buildLink(id, newDocKey()))
+        assertEquals(listOf(other), t.labels.map { it.id })
+        assertEquals(listOf(other), t.info(a)!!.labelIds)
+        assertEquals(emptyList<String>(), t.info(b)!!.labelIds)
+        assertEquals(
+            setOf(Unassigned("Wochenende", "Familie"), Unassigned("Geburtstag", "Familie")),
+            t.state.value.unassigned.toSet(),
+        )
+        assertEquals(2, t.state.value.unassigned.size)
+        t.dismissUnassigned()
+        assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
+        t.stop()
+
+        val again = store.reopen()
+        // Without the entries of the link's record, which has no key to read them with: there are none.
+        assertEquals(before, again.outbox())
+        assertEquals(listOf(other), again.load().labels.map { it.id })
+        assertTrue(again.load().docs.none { id in it.labels })
+    }
+
+    @Test
+    fun `at start an initialised label doc removes the private label, lists in the label are not reported`() =
+        tomuTest {
+            val store = MemoryStore()
+            val id = newDocId()
+            val inside = id22("inside")
+            val outside = id22("outside")
+            store.seed(
+                listOf(
+                    labelDoc(id, listOf(inside to newDocKey()), Origin.OWN),
+                    titledList(inside, "Drin", id),
+                    titledList(outside, "Draussen", id),
+                ),
+                LocalLabel(id, "Familie", newDocKey()),
+            )
+            val t = startTomu(store)
+            assertEquals(listOf(id to true), t.labels.map { it.id to it.shared })
+            assertEquals(listOf(id), t.info(inside)!!.labelIds)
+            assertEquals(emptyList<String>(), t.info(outside)!!.labelIds)
+            assertEquals(listOf(Unassigned("Draussen", "Familie")), t.state.value.unassigned)
+            t.stop()
+            val snap = store.reopen().load()
+            assertTrue(snap.labels.isEmpty())
+            assertTrue(snap.docs.all { it.labels.isEmpty() })
+            assertTrue(snap.outbox.isEmpty())
+        }
+
+    @Test
+    fun `ops of another device that shared the label remove the private label`() = tomuTest {
+        val store = MemoryStore()
+        val transport = FakeTransport()
+        val id = newDocId()
+        val key = newDocKey()
+        val list = id22("list")
+        // An interrupted share: the record is here and on the server, without content.
+        val rec = newDocRecord(id, key, Origin.OWN, DocKind.LABEL).also { it.created = true }
+        store.seed(listOf(rec, titledList(list, "Liste", id)), LocalLabel(id, "Familie", key))
+        val t = startTomu(store, transport)
+        assertEquals(listOf(LabelInfo(id, "Familie", false, null)), t.labels)
+        t.foreground()
+        transport.last().open()
+        runCurrent()
+        val theirs = encrypted(
+            id,
+            key,
+            listOf(
+                id22("init") to op("init", "kind" to "label"),
+                id22("meta") to op("meta", "name" to "Sippe", "owner" to "Max", ts = 2),
+            ),
+        )
+        transport.last().receive(ops(id, theirs, 2))
+        runCurrent()
+        assertEquals(listOf(Unassigned("Liste", "Familie")), t.state.value.unassigned)
+        assertEquals(listOf(LabelInfo(id, "Sippe", true, null)), t.labels)
+        assertEquals(emptyList<String>(), t.info(list)!!.labelIds)
+        t.stop()
+        val snap = store.reopen().load()
+        assertTrue(snap.labels.isEmpty())
+        assertTrue(snap.outbox.isEmpty())
+    }
+
+    @Test
+    fun `an own record without content keeps the private label, and nothing is linked into it`() = tomuTest {
+        val store = MemoryStore()
+        val id = newDocId()
+        val key = newDocKey()
+        val list = id22("list")
+        store.seed(
+            listOf(newDocRecord(id, key, Origin.OWN, DocKind.LABEL), titledList(list, "Liste")),
+            LocalLabel(id, "Familie", key),
+        )
+        val t = startTomu(store)
+        assertEquals(listOf(LabelInfo(id, "Familie", false, null)), t.labels)
+        t.setListLabels(list, listOf(id))
+        assertEquals(listOf(id), t.info(list)!!.labelIds)
+        val other = t.createList("Neu", listOf(id))
+        assertEquals(listOf(id), t.info(other)!!.labelIds)
+        assertTrue(store.outbox().none { it.doc == id })
+        assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
+    }
+
+    @Test
+    fun `a failing settle keeps the label gone, without a retry loop, and settles at the next start`() = tomuTest {
+        val memory = MemoryStore()
+        val id = newDocId()
+        val list = id22("list")
+        memory.seed(listOf(titledList(list, "Liste", id)), LocalLabel(id, "Familie", newDocKey()))
+        var tries = 0
+        val store = object : LocalStore by memory {
+            override suspend fun commit(change: Change) {
+                if (change.deleteLabels.isEmpty()) return memory.commit(change)
+                tries++
+                error("commit failed")
+            }
+        }
+        val gone = listOf(Unassigned("Liste", "Familie"))
+        val warnings = warningsOf {
+            val t = startTomu(store)
+            t.openLink(buildLink(id, newDocKey()))
+            advance(1_000)
+            assertEquals(1, tries)
+            assertEquals(emptyList<LabelInfo>(), t.labels)
+            assertEquals(emptyList<String>(), t.info(list)!!.labelIds)
+            assertEquals(gone, t.state.value.unassigned)
+            t.stop()
+        }
+        assertEquals(listOf("could not save the removal of a shared label"), warnings)
+
+        val again = startTomu(memory.reopen())
+        assertEquals(emptyList<LabelInfo>(), again.labels)
+        assertEquals(gone, again.state.value.unassigned)
+        again.stop()
+        assertTrue(memory.reopen().load().labels.isEmpty())
+    }
+
+    @Test
+    fun `shareLabel writes nothing into a doc that came from a link`() = tomuTest {
+        val store = MemoryStore()
+        val t = startTomu(store)
+        t.setDisplayName("Lisa")
+        val id = t.createLabel("Familie")
+        val key = newDocKey()
+        // Shared while the link's record is still being stored.
+        val gate = CompletableDeferred<Unit>()
+        store.gate = gate
+        val opening = launch { t.openLink(buildLink(id, key)) }
+        runCurrent()
+        var link = ""
+        val sharing = launch { link = t.shareLabel(id) }
+        runCurrent()
+        gate.complete(Unit)
+        opening.join()
+        sharing.join()
+        assertTrue(parseLink(link)!!.key == key)
+        assertTrue(store.load().outbox.isEmpty())
+        assertEquals(emptyList<LabelInfo>(), t.labels)
+    }
+
+    private class Sharing(
+        val tomu: Tomu,
+        val memory: MemoryStore,
+        val store: FailingStore,
+        val socket: FakeSocket,
+        val id: String,
+        val key: String,
+        val list: String,
+    )
+
+    /** A client with the private label "Familie" over one list, ready to share it, on an open fake socket. */
+    private suspend fun TestScope.sharing(): Sharing {
+        val memory = MemoryStore()
+        val id = newDocId()
+        val key = newDocKey()
+        val list = id22("list")
+        memory.seed(listOf(titledList(list, "Liste", id)), LocalLabel(id, "Familie", key))
+        // The commit that removes the private label (the one of the share) hangs, then fails.
+        val store = FailingStore(memory) { it.deleteLabels.isNotEmpty() }
+        val transport = FakeTransport()
+        val t = startTomu(store, transport)
+        t.setDisplayName("Lisa")
+        t.foreground()
+        transport.last().open()
+        runCurrent()
+        return Sharing(t, memory, store, transport.last(), id, key, list)
+    }
+
+    @Test
+    fun `a failing share keeps the label shared when another device shared it meanwhile`() = tomuTest {
+        val s = sharing()
+        val t = s.tomu
+        var failure: Throwable? = null
+        val failing = launch { failure = runCatching { t.shareLabel(s.id) }.exceptionOrNull() }
+        runCurrent()
+        // The other device's ops are older than ours, so ours win over its name while they last.
+        val theirs = encrypted(
+            s.id,
+            s.key,
+            listOf(
+                id22("init") to op("init", "kind" to "label"),
+                id22("meta") to op("meta", "name" to "Sippe", "owner" to "Max"),
+            ),
+        )
+        s.socket.receive(ops(s.id, theirs, 2))
+        // Long enough for the state timer to write the doc with lastSeq past those ops.
+        advance(STATE_FLUSH_MS)
+        val sent = s.socket.sent.size
+        s.store.gate.complete(Unit)
+        failing.join()
+        runCurrent()
+
+        assertEquals("commit failed", failure?.message)
+        assertEquals(listOf(s.id to true), t.labels.map { it.id to it.shared })
+        assertEquals(emptyList<String>(), t.info(s.list)!!.labelIds)
+        assertEquals(listOf(Unassigned("Liste", "Familie")), t.state.value.unassigned)
+        // Its name lost against ours, which are gone: everything is fetched again.
+        assertTrue(ClientMessage.Subscribe(listOf(s.id to 0L)) in s.socket.sent.drop(sent))
+        s.socket.receive(ops(s.id, theirs, 2))
+        runCurrent()
+        val shared = listOf(LabelInfo(s.id, "Sippe", true, null))
+        assertEquals(shared, t.labels)
+        t.stop()
+
+        val again = startTomu(s.memory.reopen())
+        assertEquals(shared, again.labels)
+        again.stop()
+        assertTrue(s.memory.reopen().load().labels.isEmpty())
+    }
+
+    @Test
+    fun `an own op written during a failing share does not count as another device's`() = tomuTest {
+        val s = sharing()
+        val t = s.tomu
+        var failure: Throwable? = null
+        val failing = launch { failure = runCatching { t.shareLabel(s.id) }.exceptionOrNull() }
+        runCurrent()
+        val renaming = launch { t.renameLabel(s.id, "Neu") }
+        runCurrent()
+        s.store.gate.complete(Unit)
+        failing.join()
+        renaming.join()
+        assertEquals("commit failed", failure?.message)
+        assertEquals(listOf(LabelInfo(s.id, "Familie", false, null)), t.labels)
+        assertEquals(emptyList<Unassigned>(), t.state.value.unassigned)
     }
 
     // ---- entry order ----

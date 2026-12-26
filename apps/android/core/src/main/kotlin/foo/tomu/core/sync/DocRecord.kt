@@ -14,6 +14,8 @@ import foo.tomu.core.protocol.Meta
 import foo.tomu.core.protocol.Op
 import foo.tomu.core.protocol.Unlink
 import foo.tomu.core.protocol.isValid
+import foo.tomu.core.protocol.newDocKey
+import foo.tomu.core.store.LocalLabel
 import foo.tomu.core.store.Origin
 import foo.tomu.core.store.StoredDoc
 import kotlinx.serialization.KSerializer
@@ -99,18 +101,41 @@ fun DocRecord.apply(opId: String, op: Op) {
     }
 }
 
-/** What [takeBack] restores; the links of a label are removed one by one. */
-internal fun LabelState.unchanged() = LabelState(initialized, name, nameStamp, owner, ownerStamp)
+/**
+ * Whether the document with a private label's id says that the label is shared: an initialised label document, or a
+ * record that is not own (it came from a link). An own record without content is an interrupted share and changes
+ * nothing. [label] is the record's label state, if it has one. A label is private on a device or shared through a
+ * label document with the same id; shared always wins.
+ */
+fun isSharedLabel(origin: Origin, label: LabelState?): Boolean = origin != Origin.OWN || label?.initialized == true
+
+val DocRecord.isSharedLabel: Boolean get() = isSharedLabel(origin, labelState)
 
 /**
- * Removes the label ops `ids` again; `before` is the state without them. What other ops brought stays.
- * Only for ops without `unlink`.
+ * The key a private label has, or gets when it has none: that of an interrupted share of it (`rec` is the record with
+ * the label's id), because the server may know that record already, else a new one.
  */
-internal fun LabelState.takeBack(before: LabelState, ids: Set<String>) {
+fun labelKey(label: LocalLabel, rec: DocRecord?): String = label.key?.ifEmpty { null }
+    ?: rec?.takeIf { it.kind == DocKind.LABEL && !it.isSharedLabel }?.key
+    ?: newDocKey()
+
+/** What [takeBack] restores; the links of a label are removed one by one. */
+internal fun LabelState.unchanged() =
+    LabelState(initialized, name, nameStamp, owner, ownerStamp, seen = seen.toMutableSet())
+
+/**
+ * Removes the label ops `ids` again; `before` is the state without them, `own` the ids of this device's other unsent
+ * ops for the doc. What other ops brought stays. Only for ops without `unlink`.
+ * True when ops of another device arrived meanwhile (one key per label, so it can share the same one). What they said
+ * may have lost against the ops taken back, so they no longer count as seen and have to be fetched again.
+ */
+internal fun LabelState.takeBack(before: LabelState, ids: Set<String>, own: Set<String>): Boolean {
     seen.removeAll(ids)
     for (id in ids) links.remove(id)
-    // Only the first ops of a label hold an `init`, so no other one can have set this meanwhile.
-    initialized = before.initialized
+    val theirs = seen.filter { it !in before.seen && it !in own }.toSet()
+    // Another device writes label ops only into an initialised doc: theirs mean that the label is shared, whatever
+    // became of ours.
+    initialized = before.initialized || theirs.isNotEmpty()
     if (nameStamp?.id in ids) {
         name = before.name
         nameStamp = before.nameStamp
@@ -119,6 +144,8 @@ internal fun LabelState.takeBack(before: LabelState, ids: Set<String>) {
         owner = before.owner
         ownerStamp = before.ownerStamp
     }
+    seen.removeAll(theirs)
+    return theirs.isNotEmpty()
 }
 
 fun DocRecord.isDropped(): Boolean = listState?.dropped == true

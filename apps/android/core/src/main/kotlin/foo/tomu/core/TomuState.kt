@@ -24,6 +24,11 @@ data class ListInfo(
     override fun toString() = "ListInfo(id=$id)"
 }
 
+/** A list (title) that lost a private label (name) because the label is shared. */
+data class Unassigned(val list: String, val label: String) {
+    override fun toString() = "Unassigned"
+}
+
 /** One snapshot: a change makes a new one, an old one keeps its content. */
 data class TomuState(
     val status: SyncStatus,
@@ -43,6 +48,8 @@ data class TomuState(
     val views: Map<String, ListView>,
     /** An id that is absent is MISSING. GONE: deleted for everyone. REMOVED: this device forgot a list of others. */
     val docStatus: Map<String, DocStatus>,
+    /** Until [Tomu.dismissUnassigned]; in memory only. */
+    val unassigned: List<Unassigned> = emptyList(),
 ) {
     override fun toString() = "TomuState(status=$status)"
 }
