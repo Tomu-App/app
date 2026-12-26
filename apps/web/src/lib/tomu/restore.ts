@@ -54,11 +54,19 @@ function recordOf(doc: BackupDoc, rank: number): DocRecord {
   return { id, key, origin, created, labels: [...labels], folder, rank, ...local, ...contentOf(doc) };
 }
 
+const isDroppedList = (doc: BackupDoc) => doc.kind === "list" && doc.state.dropped;
+
+/** No content: still loading, or a label whose share was interrupted. */
+const isHollow = (doc: BackupDoc) => doc.kind === null || (doc.kind === "label" && !doc.state.initialized);
+
 /** Rules 5 and 6: a record this device already has takes from the file only what it lacks. */
 function fillGaps(rec: DocRecord, doc: BackupDoc): void {
   // Still loading: nothing here to keep.
   if (rec.kind === null) Object.assign(rec, contentOf(doc), { key: doc.key, lastSeq: 0, missing: false });
-  if (STRENGTH[doc.origin] > STRENGTH[rec.origin]) rec.origin = doc.origin;
+  // An own record without content says nothing. Raising a link record to own on its word would erase the only proof
+  // that the label is shared, and the next restore would bring the private one back.
+  const silent = doc.origin === "own" && isHollow(doc);
+  if (!silent && STRENGTH[doc.origin] > STRENGTH[rec.origin]) rec.origin = doc.origin;
   rec.labels = [...new Set([...rec.labels, ...doc.labels])];
   rec.folder ??= doc.folder;
   delete rec.binUntil;
@@ -96,7 +104,11 @@ export function planRestore(
   const deletedHere = (id: string) => tombstones.get(id) === "dropped";
 
   // Rule 2: a deletion the file's device had not sent out yet. A file never deletes, so none of it happens.
-  const fileDropped = new Set(payload.tombstones.filter((t) => t.kind === "dropped").map((t) => t.id));
+  // A list still marked as dropped is one whose device died before it wrote the tombstone.
+  const fileDropped = new Set([
+    ...payload.tombstones.filter((t) => t.kind === "dropped").map((t) => t.id),
+    ...payload.docs.filter(isDroppedList).map((d) => d.id),
+  ]);
   const unsent = new Set<string>();
   for (const { doc, env } of payload.outbox) {
     if (fileDropped.has(doc)) unsent.add(doc);
@@ -119,7 +131,7 @@ export function planRestore(
   const docs = new Map(device.docs.map((d) => [d.id, structuredClone(d)]));
   const fresh: BackupDoc[] = [];
   for (const doc of fileDocs) {
-    if (deletedHere(doc.id) || (doc.kind === "list" && doc.state.dropped)) continue;
+    if (deletedHere(doc.id) || isDroppedList(doc)) continue;
     const rec = docs.get(doc.id);
     if (rec) fillGaps(rec, doc);
     else fresh.push(doc);
@@ -170,9 +182,8 @@ export function planRestore(
 
   // Rule 10.
   const filed = new Map(fileDocs.map((d) => [d.id, d]));
-  const shared = [...labels.values()].filter((l) =>
-    [before.get(l.id), filed.get(l.id), docs.get(l.id)].some(isSharedLabel),
-  );
+  // `docs` stands for this device's side too: its record only loses a `link` origin to a file doc that is shared.
+  const shared = [...labels.values()].filter((l) => [filed.get(l.id), docs.get(l.id)].some(isSharedLabel));
   const unassigned: RestorePlan["unassigned"] = [];
   for (const label of shared) {
     const theirs = filed.get(label.id);
@@ -191,11 +202,13 @@ export function planRestore(
   // Rule 11.
   const settings: Partial<Settings> = {};
   const { displayName, largeView, binDays } = payload.settings;
-  if (!device.settings.onboarded) {
-    if (displayName !== device.settings.displayName) settings.displayName = displayName;
-    if (largeView !== device.settings.largeView) settings.largeView = largeView;
-    if (binDays !== device.settings.binDays) settings.binDays = binDays;
-  } else if (!device.settings.displayName && displayName) settings.displayName = displayName;
+  const onboarding = !device.settings.onboarded;
+  // An empty name in the file never takes one away.
+  if (displayName && displayName !== device.settings.displayName) {
+    if (onboarding || !device.settings.displayName) settings.displayName = displayName;
+  }
+  if (onboarding && largeView !== device.settings.largeView) settings.largeView = largeView;
+  if (onboarding && binDays !== device.settings.binDays) settings.binDays = binDays;
 
   // Rule 12.
   const clock = new Clock("", () => now, device.settings.clockLast);

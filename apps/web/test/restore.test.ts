@@ -136,9 +136,7 @@ test.each(vectors)("$name", async (v) => {
   expect(backupPayloadSchema.parse(v.backup)).toStrictEqual(v.backup);
   const first = await restore(deviceOf(v), v);
   check(first, v.expected);
-  // The same file again: nothing is left to do. One rare case is not so lucky: once the record counts as own, nothing
-  // here says that the label is shared until its ops have been fetched.
-  if (v.name.includes("still counts when the file's own record")) return;
+  // The same file again: nothing is left to do.
   const second = await restore(first.state, v);
   expect(second.plan.change).toStrictEqual({});
   expect(second.plan.added).toBe(0);

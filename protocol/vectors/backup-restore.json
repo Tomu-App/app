@@ -1034,7 +1034,7 @@
     }
   },
   {
-    "name": "rule 3: a list the file holds as dropped is skipped, and its drop is not sent",
+    "name": "rule 3: a list the file holds as dropped is skipped, and nothing of an unsent deletion is sent",
     "now": 1800000000000,
     "device": {
       "docs": [
@@ -1181,16 +1181,7 @@
           "binUntil": 1800086400000
         }
       ],
-      "outbox": [
-        {
-          "doc": "x_____________________",
-          "env": {
-            "id": "r3-add________________",
-            "n": "AAAAAAAAAAAAAAAJ",
-            "c": "QQN0na1ujTsai_7D32uJDOLpS7HNmQJYMpQSqFOviR0vhTiDE2xZM1NZMqnpzDxqiiRuGwYmut5PH1NCil4kViIHyrF6nhHEyyf2SJFW76186FU4AWworV9yw5pgftu6TY-sHoFL14_0-6JsceGFiK-xbP0KV50MfT5UbW_5Sq9luA"
-          }
-        }
-      ],
+      "outbox": [],
       "tombstones": [],
       "labels": [],
       "folders": [
@@ -4747,7 +4738,7 @@
     }
   },
   {
-    "name": "rule 10: a link record here still counts when the file's own record moves its origin up",
+    "name": "rule 10: an own record without content in the file does not hide that the label came from a link",
     "now": 1800000000000,
     "device": {
       "docs": [
@@ -4853,7 +4844,7 @@
         {
           "id": "p1____________________",
           "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
-          "origin": "own",
+          "origin": "link",
           "created": true,
           "kind": "label",
           "state": {
@@ -5802,6 +5793,454 @@
           "name": "Haus"
         }
       ],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 6: a loading own record in the file does not raise the origin, a loading link record does",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "y_____________________",
+          "key": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 3,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "z_____________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "label",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "y_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "own",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        },
+        {
+          "id": "z_____________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "y_____________________",
+          "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        },
+        {
+          "id": "z_____________________",
+          "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM",
+          "origin": "link",
+          "created": true,
+          "kind": null,
+          "state": null,
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 2: a list the file marks as dropped counts as deleted: its unsent unlink is not sent either",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Weg",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Weg_____________"
+            },
+            "dropped": true,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        },
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": ["l1____________________"]
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0
+        }
+      ],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r2-crash-drop_________",
+            "n": "AAAAAAAAAAAAAAAY",
+            "c": "j2679ziZJFLwIh5L5kQ0vCYQWSnI67NVzeM7RoXYcuONd7o5tEs_Vzihpo43_aik7Cuuip0yhXPgRvIxYPMg6nSZZmdB_gul"
+          }
+        },
+        {
+          "doc": "s_____________________",
+          "env": {
+            "id": "r2-crash-unlink_______",
+            "n": "AAAAAAAAAAAAAAAZ",
+            "c": "oi6uP5fV1U8vU_h-xZpzaH7gJKwMQnxdAQdTKQ8gSpo9l_o7I5pu3Y9DGxdNwCnHz7abO5VQhWVeCUidng_SAzmsPtRAfSCMgB5mhH24Ozii6dqDpJyrEjNwqLwXwleBE9QAB4s-HOEDrlacggC04pxyJSIEg1lJ2oMTF1NTU9AnfMkeLGL4Gdy0tFQ"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "s_____________________",
+          "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU",
+          "origin": "own",
+          "created": true,
+          "kind": "label",
+          "state": {
+            "initialized": true,
+            "name": "Haus",
+            "nameStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "owner": "Lisa",
+            "ownerStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "meta-Haus_____________"
+            },
+            "links": {
+              "l1____________________": {
+                "list": "x_____________________",
+                "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+                "stamp": {
+                  "ts": 31,
+                  "c": "cccccccccccccccccccccc",
+                  "id": "l1____________________"
+                }
+              }
+            },
+            "removed": []
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 0,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 11: an empty name in the file does not replace one typed during onboarding",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": false,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": true,
+        "binDays": 7,
+        "onboarded": false
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 2: a drop is never applied or sent, also without any other mark of the deletion",
+    "now": 1800000000000,
+    "device": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Einkauf",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Einkauf_________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "largeView": false,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [
+        {
+          "doc": "x_____________________",
+          "env": {
+            "id": "r2-bare-drop__________",
+            "n": "AAAAAAAAAAAAAAAa",
+            "c": "2UCutxCiZ36_D48zx5T3TGAKuXK-42TiOKPCvmPANtdTWm90pcsLWO2P0g12XrIpJC56ZwGqy2IyLVo9sQUoyX-ID1s9Nusy"
+          }
+        }
+      ],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [
+        {
+          "id": "x_____________________",
+          "key": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+          "origin": "own",
+          "created": true,
+          "kind": "list",
+          "state": {
+            "initialized": true,
+            "title": "Einkauf",
+            "titleStamp": {
+              "ts": 10,
+              "c": "cccccccccccccccccccccc",
+              "id": "title-Einkauf_________"
+            },
+            "dropped": false,
+            "items": {}
+          },
+          "labels": [],
+          "folder": null,
+          "rank": 0,
+          "lastSeq": 7,
+          "missing": false,
+          "full": false,
+          "binUntil": null
+        }
+      ],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
       "settings": {
         "displayName": "Lisa",
         "largeView": false,
