@@ -4,6 +4,29 @@ All notable changes to **Tomu App** are documented here. The format follows [Kee
 
 Entries come from changesets: every user-facing change adds one in `.changeset/` (see `.changeset/README.md`), and each release collects them here by category. Unreleased changes wait in `.changeset/`. Releasing is described in `CONTRIBUTING.md`.
 
+## [0.5.0] - 2026-12-27
+
+### Added
+
+- The app has its own privacy policy in German and English, covering the app and its server.
+- Tomu for Android, as an APK to download from tomu.foo.
+- Save all your lists to a password-protected backup file in Settings, and restore it in Settings or when setting up Tomu.
+
+### Fixed
+
+- A label now keeps one key for all its lists, so sharing it again, also from a restored device, does not make a second label.
+- After the device wakes up from sleep, changes sync again within seconds.
+- A new list no longer waits a minute to sync when the connection dropped while it was being created.
+- A list you restore from the wastebin while it is being emptied is no longer deleted.
+- A label or folder created while another one is being deleted or shared no longer disappears.
+- Renaming a label while it is being shared no longer loses the new name.
+- Syncing no longer pauses for a long time after the device clock is set back.
+- A list the server refuses no longer keeps newer lists from syncing.
+- A new list in a shared label no longer takes a minute to appear on other devices.
+- Lists keep their labels and folder when deleting a label or folder fails.
+- Sharing a label twice in quick succession can no longer leave it half shared.
+- A label whose sharing failed stays private, instead of showing up twice.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added
@@ -54,6 +77,7 @@ First public release, live at `app.tomu.foo`.
 - Contributing guidelines, PR template, security policy and code of conduct.
 - Git hooks via husky: Conventional Commit check on `commit-msg`, CI checks on `pre-push` to `main`.
 
+[0.5.0]: https://github.com/Tomu-App/app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Tomu-App/app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Tomu-App/app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Tomu-App/app/compare/v0.1.0...v0.2.0
