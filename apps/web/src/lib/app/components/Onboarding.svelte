@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MAX_OWNER } from "@tomu/shared";
   import { tick } from "svelte";
+  import RestoreDialog from "#lib/app/components/RestoreDialog.svelte";
   import Sheet from "#lib/app/components/Sheet.svelte";
   import { getInstall } from "#lib/app/context.ts";
   import { legalLinks } from "#lib/app/legal.ts";
@@ -21,6 +22,7 @@
   let busy = $state(false);
   let saveFailed = $state(false);
   let heading = $state<HTMLElement>();
+  let restoreOpen = $state(false);
 
   // The browser can report install support late, so the count follows `install.visible`. Once the install
   // step is open it stays: after one prompt the event is used up and `visible` turns false.
@@ -145,6 +147,9 @@
             <span>English</span>
           </label>
         </fieldset>
+        <button type="button" class="ghost restore" onclick={() => (restoreOpen = true)}>
+          {m.backup_restore()}
+        </button>
       </section>
       {@render nav(false)}
     {:else if step === 2}
@@ -205,6 +210,9 @@
 
     <p class="later">{m.onboarding_later()}</p>
   </Sheet>
+
+  <!-- A restore brings the name and the settings along, so there is nothing left to ask. -->
+  <RestoreDialog bind:open={restoreOpen} onrestored={finish} />
 {/key}
 
 <style>
@@ -264,6 +272,9 @@
   .ghost {
     background: transparent;
     color: var(--ink);
+  }
+  .restore {
+    margin-top: 0.75rem;
   }
   .nav {
     display: flex;

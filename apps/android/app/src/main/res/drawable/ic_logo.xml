@@ -1,0 +1,31 @@
+<!-- The Tomu logo, as in apps/web/src/lib/app/components/Logo.svelte. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="42dp"
+    android:height="42dp"
+    android:viewportWidth="1932"
+    android:viewportHeight="1932">
+    <path
+        android:pathData="M212,1192C150,1155 112,1085 112,990C112,840 220,680 365,665C372,500 500,350 655,350C760,350 840,430 852,545C900,410 1040,342 1200,342C1460,342 1670,510 1606,745C1760,750 1826,900 1826,1040C1826,1300 1650,1548 1440,1548L366,1548"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="98" />
+    <path
+        android:pathData="M439,946L495,1016L625,854"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="52" />
+    <path
+        android:pathData="M442,1276a81,81 0,1 0,162 0a81,81 0,1 0,-162 0"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="62" />
+    <path
+        android:pathData="M780,963H1515M781,1286H1516"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="98" />
+</vector>

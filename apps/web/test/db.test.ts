@@ -18,6 +18,7 @@ test("first open creates settings with a client id that survives reopening", asy
     largeView: false,
     binDays: 0,
     clockLast: 0,
+    lastBackup: 0,
     onboarded: false,
     stateVersion: STATE_VERSION,
   });

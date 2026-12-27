@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Tomu" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/board</item>
+        <item name="android:windowSplashScreenBackground">@color/board</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_rows</item>
+        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+    </style>
+</resources>

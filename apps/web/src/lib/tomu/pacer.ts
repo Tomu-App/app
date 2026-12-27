@@ -22,7 +22,9 @@ export class Pacer {
 
   private refill(): void {
     const t = this.now();
-    this.tokens = Math.min(this.burst, this.tokens + ((t - this.last) * this.rate) / 1000);
+    // The wall clock may be corrected backwards: that must not take tokens away.
+    const elapsed = Math.max(0, t - this.last);
+    this.tokens = Math.min(this.burst, this.tokens + (elapsed * this.rate) / 1000);
     this.last = t;
   }
 

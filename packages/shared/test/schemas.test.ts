@@ -117,3 +117,18 @@ test("server messages and ops page parse", () => {
   expect(serverMessageSchema.safeParse({ type: "error", code: "nope", message: "" }).success).toBe(false);
   expect(opsPageSchema.safeParse({ ops: [{ ...env, seq: 3 }], head: 3 }).success).toBe(true);
 });
+
+test("length limits count UTF-16 units, not code points", () => {
+  // An emoji is two units, so each limit is reached with half as many of them.
+  for (const [op, field, max] of [
+    [addOp, "text", 900],
+    [textOp, "text", 900],
+    [titleOp, "text", 200],
+    [metaOp, "name", 100],
+    [metaOp, "owner", 50],
+  ] as const) {
+    const fits = "😀".repeat(max / 2);
+    expect(opSchema.safeParse({ ...op, [field]: fits }).success, `${op.t} ${field}`).toBe(true);
+    expect(opSchema.safeParse({ ...op, [field]: `${fits}a` }).success, `${op.t} ${field}`).toBe(false);
+  }
+});

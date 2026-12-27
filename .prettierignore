@@ -12,6 +12,7 @@ apps/web/src/lib/paraglide/
 apps/web/project.inlang/cache/
 apps/server/drizzle/
 apps/web/static/
+apps/android/app/schemas/
 
 # Local tooling
 .gradle/

@@ -5,7 +5,15 @@ on:
     branches: [main]
     paths: &paths
       - apps/android/**
+      # StringsTest compares the app's texts with these.
+      - apps/web/messages/**
       - protocol/**
+      # The integration tests run the real server.
+      - apps/server/**
+      - packages/shared/**
+      - pnpm-lock.yaml
+      - .bun-version
+      - .node-version
       - .github/workflows/android.yml
   pull_request:
     branches: [main]
@@ -32,7 +40,17 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - run: ./gradlew lint testDebugUnitTest assembleDebug
+      # Node, pnpm, the server's dependencies and Bun, for the integration tests.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          node-version-file: .node-version
+          cache: true
+          require-lockfile: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      # The release build is unsigned; checkReleasePackageNames guards the R8 keep rule it needs to start.
+      - run: ./gradlew :core:test :core:integrationTest lint testDebugUnitTest assembleDebug assembleRelease checkReleasePackageNames
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -41,4 +59,6 @@ jobs:
           path: |
             apps/android/app/build/reports
             apps/android/app/build/test-results
+            apps/android/core/build/reports
+            apps/android/core/build/test-results
           retention-days: 7

@@ -1,0 +1,1152 @@
+[
+  {
+    "name": "concurrent text and check both survive",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "list"
+        }
+      },
+      {
+        "id": "add___________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "Milch"
+        }
+      },
+      {
+        "id": "text__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 4,
+          "t": "text",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "Hafermilch"
+        }
+      },
+      {
+        "id": "check_________________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 3,
+          "t": "check",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "value": true
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3],
+      [3, 2, 1, 0],
+      [2, 1, 3, 0],
+      [3, 0, 1, 2],
+      [2, 3, 0, 1]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "Hafermilch",
+          "checked": true
+        }
+      ]
+    },
+    "itemOrder": ["11111111-1111-4111-8111-111111111111"]
+  },
+  {
+    "name": "equal ts: the larger client id wins, by code unit",
+    "ops": [
+      {
+        "id": "add___________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "Milch"
+        }
+      },
+      {
+        "id": "z-text________________",
+        "op": {
+          "v": 1,
+          "c": "ZZZZZZZZZZZZZZZZZZZZZZ",
+          "ts": 7,
+          "t": "text",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "from Z"
+        }
+      },
+      {
+        "id": "A-text________________",
+        "op": {
+          "v": 1,
+          "c": "aaaaaaaaaaaaaaaaaaaaaa",
+          "ts": 7,
+          "t": "text",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "from a"
+        }
+      },
+      {
+        "id": "z-title_______________",
+        "op": {
+          "v": 1,
+          "c": "ZZZZZZZZZZZZZZZZZZZZZZ",
+          "ts": 7,
+          "t": "title",
+          "text": "Title from Z"
+        }
+      },
+      {
+        "id": "A-title_______________",
+        "op": {
+          "v": 1,
+          "c": "aaaaaaaaaaaaaaaaaaaaaa",
+          "ts": 7,
+          "t": "title",
+          "text": "Title from a"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3, 4],
+      [4, 3, 2, 1, 0],
+      [2, 4, 0, 1, 3],
+      [4, 3, 1, 0, 2],
+      [3, 0, 4, 1, 2]
+    ],
+    "view": {
+      "title": "Title from a",
+      "dropped": false,
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "from a",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["11111111-1111-4111-8111-111111111111"]
+  },
+  {
+    "name": "equal ts and client: the larger op id wins, by code unit",
+    "ops": [
+      {
+        "id": "add___________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "Milch"
+        }
+      },
+      {
+        "id": "Z-text________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "text",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "from op Z"
+        }
+      },
+      {
+        "id": "a-text________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "text",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "from op a"
+        }
+      },
+      {
+        "id": "a-check_______________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "check",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "value": false
+        }
+      },
+      {
+        "id": "Z-check_______________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "check",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "value": true
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3, 4],
+      [4, 3, 2, 1, 0],
+      [1, 2, 3, 0, 4],
+      [4, 0, 3, 2, 1],
+      [0, 3, 1, 2, 4]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "from op a",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["11111111-1111-4111-8111-111111111111"]
+  },
+  {
+    "name": "check, move and text before add",
+    "ops": [
+      {
+        "id": "check_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "check",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "value": true
+        }
+      },
+      {
+        "id": "move__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 6,
+          "t": "move",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "pos": "1"
+        }
+      },
+      {
+        "id": "text__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 7,
+          "t": "text",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "Hafermilch"
+        }
+      },
+      {
+        "id": "add1__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "Milch"
+        }
+      },
+      {
+        "id": "add2__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "Brot",
+          "pos": "V"
+        }
+      },
+      {
+        "id": "orphan-check__________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 8,
+          "t": "check",
+          "item": "33333333-3333-4333-8333-333333333333",
+          "value": true
+        }
+      },
+      {
+        "id": "orphan-move___________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 9,
+          "t": "move",
+          "item": "33333333-3333-4333-8333-333333333333",
+          "pos": "2"
+        }
+      },
+      {
+        "id": "orphan-text___________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 10,
+          "t": "text",
+          "item": "33333333-3333-4333-8333-333333333333",
+          "text": "never added"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [7, 6, 5, 4, 3, 2, 1, 0],
+      [1, 2, 3, 0, 6, 5, 4, 7],
+      [2, 5, 4, 1, 7, 6, 0, 3],
+      [3, 2, 0, 5, 1, 6, 4, 7]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "Brot",
+          "checked": false
+        },
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "Hafermilch",
+          "checked": true
+        }
+      ]
+    },
+    "itemOrder": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"]
+  },
+  {
+    "name": "two adds for one item: the earliest one dates it, the newest text wins",
+    "ops": [
+      {
+        "id": "add-early_____________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "first"
+        }
+      },
+      {
+        "id": "add-late______________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 5,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "second"
+        }
+      },
+      {
+        "id": "add-other_____________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "between"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "second",
+          "checked": false
+        },
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "between",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"]
+  },
+  {
+    "name": "del before add",
+    "ops": [
+      {
+        "id": "del___________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "del",
+          "item": "11111111-1111-4111-8111-111111111111"
+        }
+      },
+      {
+        "id": "add___________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "Milch"
+        }
+      },
+      {
+        "id": "text__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 9,
+          "t": "text",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "back?"
+        }
+      },
+      {
+        "id": "move__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 10,
+          "t": "move",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "pos": "1"
+        }
+      },
+      {
+        "id": "other_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "Brot"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3, 4],
+      [4, 3, 2, 1, 0],
+      [2, 1, 0, 4, 3],
+      [0, 1, 2, 4, 3],
+      [0, 1, 4, 3, 2]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "Brot",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["22222222-2222-4222-8222-222222222222"]
+  },
+  {
+    "name": "a move older than the pos from add loses",
+    "ops": [
+      {
+        "id": "add1__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "a",
+          "pos": "5"
+        }
+      },
+      {
+        "id": "move__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "move",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "pos": "9"
+        }
+      },
+      {
+        "id": "add2__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 6,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "b",
+          "pos": "7"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "a",
+          "checked": false
+        },
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "b",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"]
+  },
+  {
+    "name": "entries with pos come first, entries without follow by add",
+    "ops": [
+      {
+        "id": "add1__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "old"
+        }
+      },
+      {
+        "id": "add2__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "older"
+        }
+      },
+      {
+        "id": "add3__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "add",
+          "item": "33333333-3333-4333-8333-333333333333",
+          "text": "new with pos",
+          "pos": "5"
+        }
+      },
+      {
+        "id": "add4__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 6,
+          "t": "add",
+          "item": "44444444-4444-4444-8444-444444444444",
+          "text": "newer, lower pos",
+          "pos": "2"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3],
+      [3, 2, 1, 0],
+      [0, 2, 3, 1],
+      [1, 3, 0, 2],
+      [2, 1, 3, 0]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "44444444-4444-4444-8444-444444444444",
+          "text": "newer, lower pos",
+          "checked": false
+        },
+        {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "text": "new with pos",
+          "checked": false
+        },
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "older",
+          "checked": false
+        },
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "old",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": [
+      "44444444-4444-4444-8444-444444444444",
+      "33333333-3333-4333-8333-333333333333",
+      "22222222-2222-4222-8222-222222222222",
+      "11111111-1111-4111-8111-111111111111"
+    ]
+  },
+  {
+    "name": "equal pos sorts by item id, pos compares by code unit",
+    "ops": [
+      {
+        "id": "add3__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "add",
+          "item": "33333333-3333-4333-8333-333333333333",
+          "text": "c",
+          "pos": "a"
+        }
+      },
+      {
+        "id": "add1__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "a",
+          "pos": "a"
+        }
+      },
+      {
+        "id": "add2__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "b",
+          "pos": "a"
+        }
+      },
+      {
+        "id": "add4__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 4,
+          "t": "add",
+          "item": "44444444-4444-4444-8444-444444444444",
+          "text": "upper case first",
+          "pos": "B"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3],
+      [3, 2, 1, 0],
+      [2, 0, 1, 3],
+      [0, 3, 1, 2],
+      [2, 1, 0, 3]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "44444444-4444-4444-8444-444444444444",
+          "text": "upper case first",
+          "checked": false
+        },
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "a",
+          "checked": false
+        },
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "b",
+          "checked": false
+        },
+        {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "text": "c",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": [
+      "44444444-4444-4444-8444-444444444444",
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+      "33333333-3333-4333-8333-333333333333"
+    ]
+  },
+  {
+    "name": "ticked entries go below open ones and keep their pos",
+    "ops": [
+      {
+        "id": "add1__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "a",
+          "pos": "1"
+        }
+      },
+      {
+        "id": "add2__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "b",
+          "pos": "2"
+        }
+      },
+      {
+        "id": "add3__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "add",
+          "item": "33333333-3333-4333-8333-333333333333",
+          "text": "c",
+          "pos": "3"
+        }
+      },
+      {
+        "id": "add4__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 4,
+          "t": "add",
+          "item": "44444444-4444-4444-8444-444444444444",
+          "text": "d",
+          "pos": "4"
+        }
+      },
+      {
+        "id": "tick3_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "check",
+          "item": "33333333-3333-4333-8333-333333333333",
+          "value": true
+        }
+      },
+      {
+        "id": "tick1_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 6,
+          "t": "check",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "value": true
+        }
+      },
+      {
+        "id": "tick2_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 7,
+          "t": "check",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "value": true
+        }
+      },
+      {
+        "id": "untick2_______________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 8,
+          "t": "check",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "value": false
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [7, 6, 5, 4, 3, 2, 1, 0],
+      [6, 1, 2, 0, 4, 3, 7, 5],
+      [0, 7, 5, 3, 6, 2, 1, 4],
+      [2, 0, 1, 4, 7, 3, 6, 5]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "b",
+          "checked": false
+        },
+        {
+          "id": "44444444-4444-4444-8444-444444444444",
+          "text": "d",
+          "checked": false
+        },
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "a",
+          "checked": true
+        },
+        {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "text": "c",
+          "checked": true
+        }
+      ]
+    },
+    "itemOrder": [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+      "33333333-3333-4333-8333-333333333333",
+      "44444444-4444-4444-8444-444444444444"
+    ]
+  },
+  {
+    "name": "drop hides everything, also what arrives or happens later",
+    "ops": [
+      {
+        "id": "title_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "title",
+          "text": "Before"
+        }
+      },
+      {
+        "id": "add1__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "a"
+        }
+      },
+      {
+        "id": "drop__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "drop"
+        }
+      },
+      {
+        "id": "add2__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 9,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "b"
+        }
+      },
+      {
+        "id": "title-late____________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 10,
+          "t": "title",
+          "text": "After"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3, 4],
+      [4, 3, 2, 1, 0],
+      [1, 0, 4, 3, 2],
+      [4, 0, 3, 1, 2],
+      [2, 0, 3, 4, 1]
+    ],
+    "view": {
+      "title": "After",
+      "dropped": true,
+      "items": []
+    },
+    "itemOrder": ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"]
+  },
+  {
+    "name": "the latest move wins over the pos from add and over earlier moves",
+    "ops": [
+      {
+        "id": "add1__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "a",
+          "pos": "5"
+        }
+      },
+      {
+        "id": "add2__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 2,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "b",
+          "pos": "3"
+        }
+      },
+      {
+        "id": "add3__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 3,
+          "t": "add",
+          "item": "33333333-3333-4333-8333-333333333333",
+          "text": "c",
+          "pos": "7"
+        }
+      },
+      {
+        "id": "move-first____________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 4,
+          "t": "move",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "pos": "9"
+        }
+      },
+      {
+        "id": "move-latest___________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "move",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "pos": "2"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2, 3, 4],
+      [4, 3, 2, 1, 0],
+      [0, 1, 2, 4, 3],
+      [3, 4, 0, 1, 2],
+      [4, 0, 2, 3, 1]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "a",
+          "checked": false
+        },
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "b",
+          "checked": false
+        },
+        {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "text": "c",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222",
+      "33333333-3333-4333-8333-333333333333"
+    ]
+  },
+  {
+    "name": "entries without pos and equal add ts: the smaller client id comes first",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "list"
+        }
+      },
+      {
+        "id": "add-1_________________",
+        "op": {
+          "v": 1,
+          "c": "BBBBBBBBBBBBBBBBBBBBBB",
+          "ts": 5,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "from B"
+        }
+      },
+      {
+        "id": "add-2_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "from A"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "from A",
+          "checked": false
+        },
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "from B",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["22222222-2222-4222-8222-222222222222", "11111111-1111-4111-8111-111111111111"]
+  },
+  {
+    "name": "entries without pos and equal add ts and client: the smaller op id comes first, by code unit",
+    "ops": [
+      {
+        "id": "init__________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 1,
+          "t": "init",
+          "kind": "list"
+        }
+      },
+      {
+        "id": "a-add_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "add",
+          "item": "11111111-1111-4111-8111-111111111111",
+          "text": "from op a"
+        }
+      },
+      {
+        "id": "Z-add_________________",
+        "op": {
+          "v": 1,
+          "c": "AAAAAAAAAAAAAAAAAAAAAA",
+          "ts": 5,
+          "t": "add",
+          "item": "22222222-2222-4222-8222-222222222222",
+          "text": "from op Z"
+        }
+      }
+    ],
+    "orders": [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+      [2, 0, 1],
+      [0, 2, 1]
+    ],
+    "view": {
+      "title": "",
+      "dropped": false,
+      "items": [
+        {
+          "id": "22222222-2222-4222-8222-222222222222",
+          "text": "from op Z",
+          "checked": false
+        },
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "text": "from op a",
+          "checked": false
+        }
+      ]
+    },
+    "itemOrder": ["22222222-2222-4222-8222-222222222222", "11111111-1111-4111-8111-111111111111"]
+  }
+]

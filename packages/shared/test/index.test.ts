@@ -61,6 +61,12 @@ test("exports the documented API", () => {
     "applyLabelOp",
     "labelMembers",
     "liveLinkIds",
+    "sealBackup",
+    "openBackup",
+    "backupPayloadSchema",
+    "BackupError",
+    "MIN_PASSWORD",
+    "MAX_BACKUP_BYTES",
   ])
     expect(shared, name).toHaveProperty(name);
 });

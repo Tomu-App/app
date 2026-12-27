@@ -24,16 +24,22 @@ afterEach(async () => {
   await Promise.all(started.splice(0).map((t) => t.stop()));
 });
 
+// Scoped to its form: the backup section's save button has the same word.
+const nameSave = () =>
+  within(screen.getByLabelText(m.settings_name_field()).closest("form")!).getByRole("button", {
+    name: m.item_save(),
+  });
+
 test("display name saves trimmed and rejects empty", async () => {
   const t = await start();
   renderWithTomu(Page, {}, t);
   const field = screen.getByLabelText(m.settings_name_field()) as HTMLInputElement;
   await fireEvent.input(field, { target: { value: "   " } });
-  await fireEvent.click(screen.getByRole("button", { name: m.item_save() }));
+  await fireEvent.click(nameSave());
   expect(screen.getByText(m.settings_name_empty())).toBeTruthy();
   expect(t.displayName).toBe("");
   await fireEvent.input(field, { target: { value: "  Lena  " } });
-  await fireEvent.click(screen.getByRole("button", { name: m.item_save() }));
+  await fireEvent.click(nameSave());
   await waitFor(() => expect(t.displayName).toBe("Lena"));
   expect(screen.getByText(m.settings_name_saved())).toBeTruthy();
 });
@@ -67,10 +73,10 @@ test("a failed name save shows an error and no saved note", async () => {
   vi.spyOn(t, "setDisplayName").mockRejectedValueOnce(new Error("write failed"));
   renderWithTomu(Page, {}, t);
   await fireEvent.input(screen.getByLabelText(m.settings_name_field()), { target: { value: "Lena" } });
-  await fireEvent.click(screen.getByRole("button", { name: m.item_save() }));
+  await fireEvent.click(nameSave());
   expect(await screen.findByText(m.save_failed())).toBeTruthy();
   expect(screen.queryByText(m.settings_name_saved())).toBeNull();
-  await fireEvent.click(screen.getByRole("button", { name: m.item_save() }));
+  await fireEvent.click(nameSave());
   await waitFor(() => expect(t.displayName).toBe("Lena"));
   await waitFor(() => expect(screen.queryByText(m.save_failed())).toBeNull());
   expect(screen.getByText(m.settings_name_saved())).toBeTruthy();

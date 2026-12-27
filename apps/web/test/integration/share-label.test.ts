@@ -1,5 +1,7 @@
+import { newDocId, newDocKey } from "@tomu/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import type { Tomu } from "#lib/tomu/index.js";
+import { LocalStore } from "../../src/lib/tomu/db.ts";
 import { client, startTestServer, stopClients, TEST_ORIGIN, waitFor } from "./harness.ts";
 
 let server: Awaited<ReturnType<typeof startTestServer>>;
@@ -80,6 +82,37 @@ test("removing a shared list at Mike keeps it at Lisa and the label does not bri
   await waitFor(() => mike.status === "synced", 3000);
   expect(mike.lists.some((l) => l.id === ausflug)).toBe(false);
   expect(mike.docStatus(ausflug)).toBe("removed");
+});
+
+test("two devices holding the same label and key both share it and see each other's lists", async () => {
+  // One private label on two devices, as after a restore.
+  const priv = { id: newDocId(), name: "Verein", key: newDocKey() };
+  const device = async (name: string): Promise<Tomu> => {
+    const dbName = `${name}-${newDocId()}`;
+    const store = await LocalStore.open(dbName);
+    await store.commit({ putLabels: [priv] });
+    await store.close();
+    const t = await client(name, server, undefined, dbName);
+    await t.setDisplayName(name);
+    return t;
+  };
+  const anna = await device("Anna");
+  const ben = await device("Ben");
+  await anna.createList("Training", [priv.id]);
+  await ben.createList("Kasse", [priv.id]);
+
+  const first = await anna.shareLabel(priv.id);
+  await waitFor(() => anna.status === "synced", 3000);
+  const second = await ben.shareLabel(priv.id);
+  // Not toBe: a failure would print the link with its key.
+  expect(first === second).toBe(true);
+
+  for (const t of [anna, ben]) {
+    await waitFor(() => titles(t).join() === "Kasse,Training", 3000);
+    expect(t.lists.map((l) => l.labelIds)).toEqual([[priv.id], [priv.id]]);
+    expect(t.labels.filter((l) => l.id === priv.id)).toHaveLength(1);
+    expect(t.unassigned).toEqual([]);
+  }
 });
 
 test("the server stores only ciphertext", async () => {

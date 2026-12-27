@@ -161,17 +161,32 @@ export type FakeFetch = {
   calls: string[];
   /** Sets the answer for all following calls (default 201): an HTTP status, or "network" for a rejected fetch. */
   respond(status: number | "network"): void;
+  /** The next call hangs until the returned function answers it. */
+  hold(): (status: number | "network") => void;
 };
 
 export const fakeFetch = (): FakeFetch => {
   let mode: number | "network" = 201;
+  let held: Promise<number | "network"> | null = null;
   const calls: string[] = [];
-  const f = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const f = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     calls.push(`${init?.method ?? "GET"} ${String(input)}`);
-    if (mode === "network") return Promise.reject(new TypeError("network error"));
-    return Promise.resolve(new Response(null, { status: mode }));
+    const pending = held;
+    held = null;
+    const status = pending ? await pending : mode;
+    if (status === "network") throw new TypeError("network error");
+    return new Response(null, { status });
   };
-  return { fetch: f as typeof fetch, calls, respond: (s) => void (mode = s) };
+  return {
+    fetch: f as typeof fetch,
+    calls,
+    respond: (s) => void (mode = s),
+    hold: () => {
+      let answer!: (status: number | "network") => void;
+      held = new Promise((resolve) => (answer = resolve));
+      return answer;
+    },
+  };
 };
 
 export type StartEngineOptions = Partial<EngineOptions> & {

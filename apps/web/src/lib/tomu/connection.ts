@@ -71,11 +71,15 @@ export class Connection {
 
   /**
    * Reconnects now (browser came back online, tab focused): skips a pending backoff wait and replaces a socket that
-   * has been connecting for `NUDGE_REPLACE_AFTER_MS` (it may hang on a dead server). An open or a fresh socket is left
-   * alone.
+   * has been connecting for `NUDGE_REPLACE_AFTER_MS` (it may hang on a dead server). A fresh socket is left alone.
+   * An open one is pinged at once: after a device sleep it may be dead and still count as open.
    */
   nudge(): void {
-    if (this.stopped || this.opened) return;
+    if (this.stopped) return;
+    if (this.opened) {
+      this.ping();
+      return;
+    }
     const ws = this.ws;
     if (!ws && !this.retryTimer) return;
     if (ws && Date.now() - this.connectStartedAt < NUDGE_REPLACE_AFTER_MS) return;
@@ -161,13 +165,19 @@ export class Connection {
   private schedulePing(): void {
     this.pingTimer = setTimeout(() => {
       this.pingTimer = null;
-      if (!this.send({ type: "ping" })) return;
-      this.pongTimer = setTimeout(() => {
-        this.pongTimer = null;
-        if (this.ws) this.dropSocket(this.ws);
-      }, PONG_TIMEOUT_MS);
-      this.schedulePing();
+      if (this.ping()) this.schedulePing();
     }, PING_INTERVAL_MS);
+  }
+
+  /** Pings and drops the socket when nothing arrives in time. False when the ping could not be sent. */
+  private ping(): boolean {
+    if (!this.send({ type: "ping" })) return false;
+    // A deadline that is already running stays: an answer could not cancel a second one.
+    this.pongTimer ??= setTimeout(() => {
+      this.pongTimer = null;
+      if (this.ws) this.dropSocket(this.ws);
+    }, PONG_TIMEOUT_MS);
+    return true;
   }
 
   private clearPong(): void {
