@@ -184,6 +184,13 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: gh release upload "v$VERSION" "$RUNNER_TEMP/tomu-$VERSION.apk" --clobber
 
+      # The website reads the release while it is built, so it has to be built again.
+      - name: Deploy the website
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: gh workflow run deploy.yml --repo Tomu-App/site --ref main
+
       # A dry run: a draft, and not "Latest".
       - name: Create the draft pre-release
         if: inputs.version == ''
