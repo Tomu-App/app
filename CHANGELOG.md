@@ -4,6 +4,12 @@ All notable changes to **Tomu App** are documented here. The format follows [Kee
 
 Entries come from changesets: every user-facing change adds one in `.changeset/` (see `.changeset/README.md`), and each release collects them here by category. Unreleased changes wait in `.changeset/`. Releasing is described in `CONTRIBUTING.md`.
 
+## [0.5.1] - 2026-12-27
+
+### Fixed
+
+- Tomu for Android from Google Play no longer points to updates outside the store.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added
@@ -77,6 +83,7 @@ First public release, live at `app.tomu.foo`.
 - Contributing guidelines, PR template, security policy and code of conduct.
 - Git hooks via husky: Conventional Commit check on `commit-msg`, CI checks on `pre-push` to `main`.
 
+[0.5.1]: https://github.com/Tomu-App/app/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Tomu-App/app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Tomu-App/app/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Tomu-App/app/compare/v0.2.0...v0.3.0
