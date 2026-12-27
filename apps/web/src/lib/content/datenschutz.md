@@ -77,7 +77,7 @@ Inhalte werden auf deinem Gerät mit AES-256-GCM verschlüsselt und zusätzlich 
 - **Auf deinem Gerät** bleiben die Daten, bis du sie löschst. Alles auf einmal entfernst du, indem du die Android-App deinstallierst oder im Browser die Websitedaten von app.tomu.foo löschst. Ohne den Link kommst du danach nicht mehr an deine Listen.
 - **Löschst du eine eigene Liste**, verschwindet sie auf allen Geräten, die sie haben, sobald diese wieder online sind. Ist der Papierkorb an, passiert das erst, wenn seine Zeit abläuft.
 - **Auf dem Server** bleiben die verschlüsselten Daten auch nach dem Löschen einer Liste oder eines Eintrags zunächst liegen, weil der Server das Löschen nicht erkennen kann. Er löscht eine Liste oder ein geteiltes Label automatisch, wenn es 12 Monate lang keine Aktivität gab. Auch das Öffnen der App mit dieser Liste zählt als Aktivität.
-- **Sicherungskopien** des ganzen Servers entstehen täglich. Wir behalten die letzten drei, ältere werden automatisch gelöscht. Was auf dem Server gelöscht ist, verschwindet daher in der Regel nach etwa drei Tagen auch aus den Sicherungskopien.
+- **Sicherungskopien** des ganzen Servers entstehen täglich. Regulär werden die letzten drei vorgehalten. Was auf dem Server gelöscht ist, kann in Sicherungskopien noch eine Zeit lang enthalten sein.
 
 Sollen wir Daten früher vom Server löschen, schreib uns an [{{email}}](mailto:{{email}}) und nenne den Teil des Links **vor** dem Zeichen „#“. Schick uns nie den Teil danach, denn das ist der Schlüssel.
 

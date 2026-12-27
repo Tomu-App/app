@@ -77,7 +77,7 @@ Content is encrypted on your device with AES-256-GCM and also sent over encrypte
 - **On your device**, data stays until you delete it. To remove everything at once, uninstall the Android app or clear the site data of app.tomu.foo in your browser. Without the link you cannot get back to your lists afterwards.
 - **If you delete a list of your own**, it disappears from every device that has it as soon as that device is online again. With the wastebin on, this only happens once its time runs out.
 - **On the server**, the encrypted data stays for a while even after you delete a list or an entry, because the server cannot tell that it was deleted. It automatically deletes a list or shared label after 12 months without activity. Opening the app with that list also counts as activity.
-- **Backups** of the whole server are made daily. We keep the last three; older ones are deleted automatically. Data deleted from the server therefore usually disappears from the backups after about three days as well.
+- **Backups** of the whole server are made daily. Normally the last three are kept. Data deleted from the server may still be contained in backups for some time.
 
 If you want us to delete data from the server sooner, write to [{{email}}](mailto:{{email}}) and include the part of the link **before** the “#” sign. Never send us the part after it: that is the key.
 
