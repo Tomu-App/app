@@ -4,6 +4,22 @@ All notable changes to **Tomu App** are documented here. The format follows [Kee
 
 Entries come from changesets: every user-facing change adds one in `.changeset/` (see `.changeset/README.md`), and each release collects them here by category. Unreleased changes wait in `.changeset/`. Releasing is described in `CONTRIBUTING.md`.
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- A slider in settings sets the size of text and buttons in five steps, two of them smaller than before.
+
+### Changed
+
+- The backup section in settings is down to one sentence. "More" explains what a backup and its password are for.
+- The slider replaces the large view switch. Large view is now the largest size, and whoever had it on keeps it.
+
+### Fixed
+
+- On Android, the entries of a list no longer jump up and slide back when the keyboard opens or closes.
+- On Android, the field for new entries no longer gets the keyboard back after an entry was edited.
+
 ## [0.5.1] - 2026-12-27
 
 ### Fixed
@@ -83,6 +99,7 @@ First public release, live at `app.tomu.foo`.
 - Contributing guidelines, PR template, security policy and code of conduct.
 - Git hooks via husky: Conventional Commit check on `commit-msg`, CI checks on `pre-push` to `main`.
 
+[0.6.0]: https://github.com/Tomu-App/app/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/Tomu-App/app/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Tomu-App/app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Tomu-App/app/compare/v0.3.0...v0.4.0
