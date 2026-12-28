@@ -295,7 +295,7 @@ internal fun ViewSize(size: Int, ui: Ui) {
     // Applying each step while dragging would be the obvious way, but it resizes the slider under the finger: the same
     // spot is then another step, which resizes it back, and the two argue until somebody lets go. So the handle
     // follows the finger and the screen follows on release.
-    var dragged by remember(size) { mutableStateOf<Int?>(null) }
+    var dragged by remember { mutableStateOf<Int?>(null) }
     val step = dragged ?: VIEW_SIZES.indexOf(size)
     val label = stringResource(R.string.settings_size_label)
     val name = stringResource(sizeNames[step])
@@ -323,7 +323,7 @@ internal fun ViewSize(size: Int, ui: Ui) {
                         try {
                             setViewSize(VIEW_SIZES[chosen])
                         } finally {
-                            // After a failed save the size is the old one again.
+                            // After a failed save the size is the old one again. A newer drag goes on.
                             if (dragged == chosen) dragged = null
                         }
                     }

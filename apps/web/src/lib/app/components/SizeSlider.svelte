@@ -13,15 +13,20 @@
     m.settings_size_largest,
   ];
 
-  let step = $derived(VIEW_SIZES.indexOf(size));
+  let dragged = $state<number | null>(null);
+  const step = $derived(dragged ?? VIEW_SIZES.indexOf(size));
 
   // Applying the size on every `input` would be the obvious way, but it resizes the slider under the finger:
   // the same spot is then another step, which resizes it back, and the two argue until somebody lets go.
   // So the handle follows the finger and the page follows on release (`change`).
   async function choose(): Promise<void> {
-    await onchoose(VIEW_SIZES[step]!);
-    // After a failed save the size is the old one again.
-    step = VIEW_SIZES.indexOf(size);
+    const chosen = step;
+    try {
+      await onchoose(VIEW_SIZES[chosen]!);
+    } finally {
+      // After a failed save the size is the old one again. A newer drag goes on.
+      if (dragged === chosen) dragged = null;
+    }
   }
 </script>
 
@@ -39,7 +44,7 @@
       value={step}
       aria-label={m.settings_size_label()}
       aria-valuetext={names[step]!()}
-      oninput={(e) => (step = e.currentTarget.valueAsNumber)}
+      oninput={(e) => (dragged = e.currentTarget.valueAsNumber)}
       onchange={choose}
     />
   </span>

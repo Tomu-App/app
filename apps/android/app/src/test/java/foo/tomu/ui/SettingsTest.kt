@@ -42,6 +42,7 @@ import foo.tomu.core.protocol.newDocId
 import foo.tomu.core.store.Change
 import foo.tomu.core.sync.apply
 import foo.tomu.core.sync.toStored
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -264,6 +265,34 @@ class SettingsTest {
         rule.waitForIdle()
         assertEquals(string(R.string.settings_size_smallest), state())
         assertEquals("smaller", before * 14f / 18f, height().toFloat(), 1f)
+    }
+
+    @Test
+    fun `a drag goes on when the save before it fails`() {
+        show()
+        val slider = rule.onNodeWithContentDescription(string(R.string.settings_size_label))
+        fun state() = slider.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        val gate = CompletableDeferred<Unit>()
+        store.gate = gate
+        store.failNextCommit = true
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+        harness.await { tomu.state.value.viewSize == 24 }
+        rule.waitForIdle()
+
+        slider.performScrollTo().performTouchInput {
+            down(center)
+            moveTo(centerLeft)
+        }
+        rule.waitForIdle()
+        assertEquals(string(R.string.settings_size_smallest), state())
+        store.gate = null
+        gate.complete(Unit)
+        harness.await { tomu.state.value.viewSize == 18 }
+        rule.waitForIdle()
+        assertEquals(string(R.string.settings_size_smallest), state())
+
+        slider.performTouchInput { up() }
+        harness.await { tomu.state.value.viewSize == 14 }
     }
 
     @Test

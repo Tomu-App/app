@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -126,6 +127,8 @@ private val CubicIn = Easing { it * it * it }
 private val MIN_ENTRY_ROOM = 168.dp
 
 private typealias MoveSpec = FiniteAnimationSpec<IntOffset>
+
+private val HeaderPlace = Saver<Array<Boolean?>, Boolean>(save = { it[0] }, restore = { arrayOf(it) })
 
 /** The ticked entries on their way out. `progress` runs from 0 to 1. */
 private class Tear(val ids: Set<String>) {
@@ -303,7 +306,8 @@ private fun ColumnScope.Content(
 
     val listState = rememberLazyListState()
     // Whether the header was a row of the list when it was last composed; null before that.
-    val headerInList = remember { arrayOf<Boolean?>(null) }
+    // Saved like the place in the list, which counts the header's row: the window may have another height after a rotation.
+    val headerInList = rememberSaveable(saver = HeaderPlace) { arrayOf(null) }
     val reorder = rememberReorderableLazyListState(listState) { from, to -> held = held?.over(from.key, to.key) }
 
     // What the grip calls outlives the composition it was made in, so these read the current state.
@@ -559,16 +563,20 @@ private fun moveUnderHeader(
     headerInList: Boolean,
     headerHeight: Int,
 ): MoveSpec? {
+    val fresh = remember { booleanArrayOf(true) }
     SideEffect {
         val was = before[0]
         before[0] = headerInList
+        // On a new screen (rotated) nothing has a place on the display to keep, only one in the list.
+        val moved = if (fresh[0]) 0 else headerHeight
+        fresh[0] = false
         if (was == null || was == headerInList) return@SideEffect
         // The header is one row more or less, and the top edge of the list moves by its height.
         val first = list.firstVisibleItemIndex
         val offset = list.firstVisibleItemScrollOffset
         when {
-            headerInList -> list.requestScrollToItem(first + 1, offset - headerHeight)
-            first > 0 -> list.requestScrollToItem(first - 1, offset + headerHeight)
+            headerInList -> list.requestScrollToItem(first + 1, offset - moved)
+            first > 0 -> list.requestScrollToItem(first - 1, offset + moved)
             // The header itself was the first row: what is scrolled away of it is scrolled away below it now.
             else -> list.requestScrollToItem(0, offset)
         }

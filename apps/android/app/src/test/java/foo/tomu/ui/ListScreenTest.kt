@@ -39,6 +39,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import foo.tomu.R
@@ -564,6 +565,15 @@ class ListScreenTest {
     fun `scrolled entries stay where they are while the keyboard opens and closes`() =
         staysPut(scrollTo = "Entry 20")
 
+    /** The first entry that shows completely: there is still room for it in a shorter window. */
+    private fun firstShown(): String {
+        val listTop = rule.onNode(hasScrollToNodeAction()).fetchSemanticsNode().positionInRoot.y
+        return (0 until 30).map { "Entry $it" }.first {
+            val nodes = rule.onAllNodes(hasText(it) and isToggleable()).fetchSemanticsNodes()
+            nodes.isNotEmpty() && nodes.single().positionInRoot.y >= listTop
+        }
+    }
+
     private fun staysPut(scrollTo: String? = null) {
         val id = newList(*Array(30) { "Entry $it" })
         var height by mutableStateOf(640.dp)
@@ -571,12 +581,7 @@ class ListScreenTest {
         rule.setContent { Box(Modifier.requiredHeight(height)) { Shell(harness.ui) } }
         val list = rule.onNode(hasScrollToNodeAction())
         if (scrollTo != null) list.performScrollToNode(hasText(scrollTo))
-        // The first entry that shows completely: there is still room for it above the keyboard.
-        val listTop = list.fetchSemanticsNode().positionInRoot.y
-        val text = (0 until 30).map { "Entry $it" }.first {
-            val nodes = rule.onAllNodes(hasText(it) and isToggleable()).fetchSemanticsNodes()
-            nodes.isNotEmpty() && nodes.single().positionInRoot.y >= listTop
-        }
+        val text = firstShown()
         // Unlike the bounds, not clipped by the list.
         fun rowTop() = entry(text).fetchSemanticsNode().positionInRoot.y
         val before = rowTop()
@@ -593,6 +598,32 @@ class ListScreenTest {
         }
 
         assertTrue("$before became $seen", seen.all { abs(it - before) <= 1f })
+    }
+
+    @Test
+    fun `the list stays at its entry when a rotation leaves less room`() = staysAtEntry(640.dp, 300.dp)
+
+    @Test
+    fun `the list stays at its entry when a rotation leaves more room`() = staysAtEntry(300.dp, 640.dp)
+
+    private fun staysAtEntry(from: Dp, to: Dp) {
+        val id = newList(*Array(30) { "Entry $it" })
+        // No state: only the restored screen gets the new height.
+        var height = from
+        val tester = StateRestorationTester(rule)
+        harness.ui.nav.open(Screen.ListDetail(id))
+        tester.setContent { Box(Modifier.requiredHeight(height)) { Shell(harness.ui) } }
+        val list = rule.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Entry 20"))
+        val text = firstShown()
+        fun rowTop() = entry(text).fetchSemanticsNode().positionInRoot.y -
+            rule.onNode(hasScrollToNodeAction()).fetchSemanticsNode().positionInRoot.y
+        val before = rowTop()
+
+        height = to
+        tester.emulateSavedInstanceStateRestore()
+
+        assertEquals(before, rowTop(), 1f)
     }
 
     @Test

@@ -153,7 +153,7 @@ internal fun readPayload(o: JsonObject): BackupPayload {
     val settings = o.obj("settings")
     val binDays = settings.integer("binDays")?.takeIf { it in BIN_DAYS } ?: damaged()
     val viewSize = if ("viewSize" in settings) {
-        settings.integer("viewSize")?.toInt()?.takeIf { it in VIEW_SIZES } ?: damaged()
+        settings.integer("viewSize")?.let { size -> VIEW_SIZES.find { it.toLong() == size } } ?: damaged()
     } else {
         null
     }
