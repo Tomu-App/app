@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tells the debug app from the release app next to it. Also in values-de, whose name in main would win here. -->
+<resources>
+    <string name="app_name">Tomu Debug</string>
+</resources>
