@@ -172,7 +172,8 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
         Filtered(R.string.settings_language_heading, names = listOf("Deutsch", "English")) { Language() }
         Filtered(
             R.string.backup_heading,
-            R.string.backup_warning,
+            R.string.backup_hint,
+            R.string.backup_about_title,
             R.string.backup_password,
             R.string.backup_save,
             R.string.backup_restore,

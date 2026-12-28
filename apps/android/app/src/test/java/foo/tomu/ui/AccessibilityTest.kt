@@ -380,6 +380,14 @@ class AccessibilityTest(private val dark: Boolean) {
     }
 
     @Test
+    fun `backup explanation`() {
+        show(Screen.Settings)
+        rule.onNodeWithText(string(R.string.backup_hint), substring = true).performScrollTo().performClick()
+        rule.waitForIdle()
+        check()
+    }
+
+    @Test
     fun `restore dialog and its result`() {
         val docs = FakeDocs.create()
         docs.file("in.tomu").writeText("{}")

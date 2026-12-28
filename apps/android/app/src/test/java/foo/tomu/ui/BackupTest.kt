@@ -243,9 +243,23 @@ class BackupTest {
     }
 
     @Test
+    fun `the more button explains backups in a dialog`() {
+        show()
+        assertFalse(exists(string(R.string.backup_about_forgot)))
+
+        rule.onNodeWithText(string(R.string.backup_hint), substring = true).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(string(R.string.backup_about_title)).assertExists()
+        rule.onNodeWithText(string(R.string.backup_about_forgot_text)).assertExists()
+
+        tapDialog(R.string.backup_close)
+        assertTrue(noDialog())
+    }
+
+    @Test
     fun `saving writes the dated file, shows the date and empties the fields`() {
         show()
-        rule.onNodeWithText(string(R.string.backup_warning)).assertExists()
+        rule.onNodeWithText(string(R.string.backup_hint), substring = true).assertExists()
         toPicker()
         assertEquals("tomu-backup-${LocalDate.now()}.tomu", pickers.asked.single())
         assertEquals(0L, tomu.state.value.lastBackup)

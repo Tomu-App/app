@@ -3,6 +3,7 @@
   import { getTomu } from "#lib/app/context.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { getLocale } from "#lib/paraglide/runtime.js";
+  import Dialog from "./Dialog.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
 
   let { onrestored }: { onrestored?: () => void } = $props();
@@ -14,6 +15,15 @@
   let busy = $state(false);
   let error = $state<"short" | "differs" | "too_large" | "failed" | null>(null);
   let restoreOpen = $state(false);
+  let aboutOpen = $state(false);
+
+  const about = [
+    { question: m.backup_about_why, answer: m.backup_about_why_text },
+    { question: m.backup_about_password, answer: m.backup_about_password_text },
+    { question: m.backup_about_forgot, answer: m.backup_about_forgot_text },
+    { question: m.backup_about_keep, answer: m.backup_about_keep_text },
+    { question: m.backup_about_restore, answer: m.backup_about_restore_text },
+  ];
 
   const messages = {
     short: () => m.backup_password_short(),
@@ -61,7 +71,15 @@
 
 <section>
   <h2>{m.backup_heading()}</h2>
-  <p class="hint">{m.backup_warning()}</p>
+  <p class="hint">
+    {m.backup_hint()}
+    <button
+      type="button"
+      class="more"
+      aria-label={`${m.backup_more()}: ${m.backup_about_title()}`}
+      onclick={() => (aboutOpen = true)}>{m.backup_more()}</button
+    >
+  </p>
   <form onsubmit={save}>
     <label class="field">
       <span>{m.backup_password()}</span>
@@ -89,6 +107,16 @@
 
 <RestoreDialog bind:open={restoreOpen} {onrestored} />
 
+<Dialog bind:open={aboutOpen} title={m.backup_about_title()}>
+  {#each about as { question, answer } (question)}
+    <h3>{question()}</h3>
+    <p class="answer">{answer()}</p>
+  {/each}
+  <div class="actions end">
+    <button type="button" onclick={() => (aboutOpen = false)}>{m.backup_close()}</button>
+  </div>
+</Dialog>
+
 <style>
   section {
     padding: 1.25rem 0;
@@ -102,6 +130,14 @@
   .hint {
     margin: 0 0 0.75rem;
     color: var(--ink-soft);
+  }
+  h3 {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+    line-height: 1.2;
+  }
+  .answer {
+    margin: 0 0 1rem;
   }
   form {
     display: flex;
@@ -139,6 +175,17 @@
     background: transparent;
     color: var(--ink);
   }
+  /* Reads as part of the sentence. The padding makes it easier to hit, the margin takes it back from the line. */
+  button.more {
+    min-width: 0;
+    min-height: 0;
+    padding: 0.75rem 0.5rem;
+    margin: -0.75rem -0.5rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    text-decoration: underline;
+  }
   button:disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -147,5 +194,8 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
+  }
+  .end {
+    justify-content: flex-end;
   }
 </style>
