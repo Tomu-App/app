@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.os.Looper
 import android.os.Parcel
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -34,6 +33,7 @@ import foo.tomu.core.store.TombstoneKind
 import foo.tomu.core.sync.DocStatus
 import foo.tomu.core.sync.apply
 import foo.tomu.core.sync.toStored
+import foo.tomu.ui.awaitMain
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -45,7 +45,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
@@ -88,10 +87,7 @@ class LinkTest {
         }
 
     /** Changes run on the main thread, which Robolectric only works off when told to. */
-    private fun await(condition: () -> Boolean) = rule.waitUntil {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
+    private fun await(condition: () -> Boolean) = rule.awaitMain(condition = condition)
 
     private fun client(): Tomu {
         app.ready.complete(Unit)

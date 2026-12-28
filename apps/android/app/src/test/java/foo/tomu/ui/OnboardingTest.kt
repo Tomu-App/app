@@ -1,7 +1,6 @@
 package foo.tomu.ui
 
 import android.content.Intent
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
@@ -102,10 +101,7 @@ class OnboardingTest {
     }
 
     /** Changes run on the main thread, which Robolectric only works off when told to. */
-    private fun await(condition: () -> Boolean) = rule.waitUntil {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
+    private fun await(condition: () -> Boolean) = rule.awaitMain(condition = condition)
 
     private fun exists(text: String) = rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 

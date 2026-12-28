@@ -1,6 +1,5 @@
 package foo.tomu.ui
 
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
@@ -8,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -62,7 +60,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 private const val PASSWORD = "correct horse"
@@ -112,10 +109,7 @@ class BackupTest {
 
     private fun exists(text: String) = rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
-    private fun await(condition: () -> Boolean) = rule.waitUntil(20_000) {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
+    private fun await(condition: () -> Boolean) = rule.awaitMain(20_000, condition)
 
     private fun awaitText(id: Int, vararg args: Any) = await { exists(string(id, *args)) }
 
@@ -173,13 +167,7 @@ class BackupTest {
     private fun toPicker() {
         passwords()
         tap(R.string.backup_save)
-        // Seen once on CI: no picker after 20 s and no clue why. This makes the next time talk.
-        try {
-            await { pickers.asked.isNotEmpty() }
-        } catch (e: ComposeTimeoutException) {
-            val flow = harness.ui.backup
-            throw AssertionError("no save picker: saving=${flow.saving} error=${flow.saveError} picker=${flow.picker}", e)
-        }
+        await { pickers.asked.isNotEmpty() }
     }
 
     /** Opens without the slow key derivation and restores what `result` says. */

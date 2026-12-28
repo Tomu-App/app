@@ -1,6 +1,5 @@
 package foo.tomu.ui
 
-import android.os.Looper
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
@@ -55,7 +54,6 @@ import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -400,17 +398,11 @@ class AccessibilityTest(private val dark: Boolean) {
         started = UiHarness(rule, store, flow)
         show(Screen.Settings)
         rule.runOnUiThread { flow.opened(docs.uri("in.tomu"), rule.activity.contentResolver) }
-        rule.waitUntil(20_000) {
-            shadowOf(Looper.getMainLooper()).idle()
-            flow.file != null
-        }
+        rule.awaitMain(20_000) { flow.file != null }
         check()
 
         rule.runOnUiThread { flow.restore(tomu, "password") }
-        rule.waitUntil(20_000) {
-            shadowOf(Looper.getMainLooper()).idle()
-            flow.result != null
-        }
+        rule.awaitMain(20_000) { flow.result != null }
         check()
     }
 
