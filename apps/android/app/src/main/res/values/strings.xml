@@ -89,8 +89,13 @@
     <string name="settings_name_field">Display name</string>
     <string name="settings_name_saved">Saved</string>
     <string name="settings_name_empty">Enter a name.</string>
-    <string name="settings_large_heading">Large view</string>
-    <string name="settings_large_label">Bigger text and bigger buttons</string>
+    <string name="settings_size_heading">Size</string>
+    <string name="settings_size_label">Text and button size</string>
+    <string name="settings_size_smallest">Very small</string>
+    <string name="settings_size_small">Small</string>
+    <string name="settings_size_normal">Normal</string>
+    <string name="settings_size_large">Large</string>
+    <string name="settings_size_largest">Very large</string>
     <string name="settings_label_new_field">New label</string>
     <string name="settings_folders_none">You have no folders yet.</string>
     <string name="settings_folder_new_field">New folder</string>

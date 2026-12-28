@@ -1,4 +1,4 @@
-import { newClientId } from "@tomu/shared";
+import { newClientId, NORMAL_VIEW, viewSizeOf } from "@tomu/shared";
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { rankLists, rebuildLists, STATE_VERSION } from "./migrate.ts";
 import type {
@@ -57,7 +57,7 @@ export class LocalStore {
       const fresh: Settings = {
         clientId: newClientId(),
         displayName: "",
-        largeView: false,
+        viewSize: NORMAL_VIEW,
         binDays: 0,
         clockLast: 0,
         onboarded: false,
@@ -100,6 +100,7 @@ export class LocalStore {
       settings: {
         ...settings,
         onboarded,
+        viewSize: settings.viewSize ?? viewSizeOf(settings.largeView ?? false),
         binDays: settings.binDays ?? 0,
         lastBackup: settings.lastBackup ?? 0,
         stateVersion: settings.stateVersion ?? 0,

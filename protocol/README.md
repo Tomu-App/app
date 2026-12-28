@@ -58,7 +58,9 @@ Numbers, in the envelope and in the payload, are JSON numbers read as IEEE 754 d
 | `tombstones` | `{ id, kind }`, `kind` is `"dropped"` or `"forgotten"`            |
 | `labels`     | Private labels: `{ id, name, key }`                               |
 | `folders`    | `{ id, name }`                                                    |
-| `settings`   | `{ displayName, largeView, binDays }`, `binDays` is 0, 7 or 30    |
+| `settings`   | `{ displayName, largeView, viewSize, binDays }`, see below        |
+
+In `settings`, `binDays` is 0, 7 or 30 and `viewSize` is 14, 16, 18, 21 or 24. `viewSize` is missing in files from before it existed; it then stands for 24 if `largeView` is true, else 18. A writer always writes both, with `largeView` true if `viewSize` is above 18, so that older readers get the nearest they have.
 
 In a document, `origin` is `"own"`, `"link"` or `"label"`, `created` says whether the server knows it, `labels` holds private label ids, `folder` is a folder id or `null`, and `rank` is an integer (smaller is higher up).
 `kind` is `"list"`, `"label"` or `null` (not loaded yet, then `state` is `null` too).
@@ -77,7 +79,7 @@ Stamps, `created` of an item and `pos` may be `null`, but every field is always 
 - Item ids are UUIDs as in ops: 8-4-4-4-12 hex digits in either case, the version digit 1 to 8 and the variant digit 8, 9, a or b, or else the nil UUID or `ffffffff-ffff-ffff-ffff-ffffffffffff` (lower case only).
 - An outbox `env` has `id`, `n` (16 base64url characters) and `c` (a non-empty string of base64url characters).
 - `rank` is a whole number from -(2^53-1) to 2^53-1.
-- A missing field, a wrong type, an unknown `origin`, `kind`, tombstone kind or `binDays`, or a key `__proto__` in `items` or `links` rejects the whole file.
+- A missing field (other than `viewSize`), a wrong type, an unknown `origin`, `kind`, tombstone kind, `binDays` or `viewSize`, or a key `__proto__` in `items` or `links` rejects the whole file.
 - A duplicate id rejects the whole file: two documents, tombstones, labels or folders with the same id, or two outbox entries with the same `doc` and `env.id`. `removed` and the `labels` of a document are sets, a repeated value there does no harm.
 - A folder or private label id that points nowhere is dropped.
 - Texts may be empty. The length limits of ops do not apply.
@@ -187,12 +189,12 @@ The rules apply in this order:
 8. In the file's order: an outbox entry the device already has (same `doc` and `env.id`) is skipped. So is one that no known key opens, if the device or the file has a record for its `doc`. The others are appended to the outbox and, where there is a record, applied to its state. An entry for a document with no record anywhere is appended unopened.
 9. Private labels and folders merge by id and the device's names win. A label of the device without a key that the file also holds gets one: that of the device's own, uninitialised label record with its id (an interrupted share), else the file's.
 10. A private label is shared, and goes, if after rule 8 the device or the file has an initialised label document with its id, or a record with its id whose `origin` is not `own`. It is removed from every record that has it, also one still loading. A list that loses it and is not a member of the shared label (neither in the device's record after rule 8 nor in the file's state) is listed in `unassigned`, with the list's title and the label's name. An own record without content changes nothing.
-11. `displayName`, `largeView` and `binDays` are taken from the file if the device is not onboarded. An onboarded device only takes `displayName`, and only if it has none. An empty `displayName` of the file never replaces a name. `onboarded` never changes.
+11. `displayName`, `viewSize` and `binDays` are taken from the file if the device is not onboarded. An onboarded device only takes `displayName`, and only if it has none. An empty `displayName` of the file never replaces a name. `onboarded` never changes.
 12. The clock observes every stamp in every state of the file (also of documents that are skipped or whose content is not taken) and the `ts` of every op applied in rule 8. No new ops are written. `added` is the number of documents added by rule 4 that are lists after rule 8.
 
 **Ops.** The vectors hold real envelopes. Before planning, decrypt each entry of `backup.outbox` with the key of the record with its `doc`, in `backup.docs` or in `device.docs`; either one that opens it will do. The result (op by op id) is what "a known key opens" means above. A `link` entry of the outbox also has to remember its list, so that it is not sent before that list is created; the vectors do not show this.
 
-**Format.** `backup` is a payload as above. `device` has the same six fields with these differences: a document also has `lastSeq`, `missing`, `full` and `binUntil` (`null`: not in the wastebin), a label's `key` may be `null` (a label from before labels had keys), and `settings` is `{ displayName, largeView, binDays, onboarded, clockLast }`. States have the payload's shape, without `seen`; a client that keeps applied op ids starts these vectors with none. `expected` has `docs`, `outbox`, `tombstones`, `labels` and `folders` in the shape of `device`, `settings` without `clockLast`, `unassigned` (`{ list, label }`, title and name), `added` and `clockLast`.
+**Format.** `backup` is a payload as above. `device` has the same six fields with these differences: a document also has `lastSeq`, `missing`, `full` and `binUntil` (`null`: not in the wastebin), a label's `key` may be `null` (a label from before labels had keys), and `settings` is `{ displayName, viewSize, binDays, onboarded, clockLast }`. Vectors from before `viewSize` have `largeView` in its place, `true` for 24 and `false` for 18. States have the payload's shape, without `seen`; a client that keeps applied op ids starts these vectors with none. `expected` has `docs`, `outbox`, `tombstones`, `labels` and `folders` in the shape of `device`, `settings` without `clockLast`, `unassigned` (`{ list, label }`, title and name), `added` and `clockLast`.
 
 **Clock.** `clockLast` is the largest of `device.settings.clockLast` and every observed `ts` that is at most `now + 86400000` (24 h). Later ones are ignored, and `now` itself is not observed.
 

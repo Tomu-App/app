@@ -60,10 +60,18 @@ data class PendingOp(val doc: String, val env: Envelope)
 /** Names one outbox entry. */
 data class OpRef(val doc: String, val id: String)
 
+/** The steps of the size setting, named as on the web: pixels of its root font. */
+val VIEW_SIZES = listOf(14, 16, 18, 21, 24)
+const val NORMAL_VIEW = 18
+
+/** The size the old switch between normal and large stands for. */
+fun viewSizeOf(largeView: Boolean): Int = if (largeView) 24 else NORMAL_VIEW
+
 data class Settings(
     val clientId: String,
     val displayName: String = "",
-    val largeView: Boolean = false,
+    /** One of [VIEW_SIZES]. */
+    val viewSize: Int = NORMAL_VIEW,
     /** Delete buttons show their text instead of an icon. */
     val deleteText: Boolean = false,
     /** How many days a deleted list stays in the local bin; 0 = bin off. */
@@ -80,7 +88,7 @@ data class Settings(
     /** These settings with the fields of `patch` that are set. */
     fun patched(patch: SettingsPatch): Settings = copy(
         displayName = patch.displayName ?: displayName,
-        largeView = patch.largeView ?: largeView,
+        viewSize = patch.viewSize ?: viewSize,
         deleteText = patch.deleteText ?: deleteText,
         binDays = patch.binDays ?: binDays,
         clockLast = patch.clockLast ?: clockLast,
@@ -92,7 +100,7 @@ data class Settings(
 /** The settings to change; null leaves a field as it is. */
 data class SettingsPatch(
     val displayName: String? = null,
-    val largeView: Boolean? = null,
+    val viewSize: Int? = null,
     val deleteText: Boolean? = null,
     val binDays: Int? = null,
     val clockLast: Long? = null,
@@ -150,7 +158,7 @@ private fun merge(a: SettingsPatch?, b: SettingsPatch?): SettingsPatch? {
     if (b == null) return a
     return SettingsPatch(
         displayName = b.displayName ?: a.displayName,
-        largeView = b.largeView ?: a.largeView,
+        viewSize = b.viewSize ?: a.viewSize,
         deleteText = b.deleteText ?: a.deleteText,
         binDays = b.binDays ?: a.binDays,
         clockLast = b.clockLast ?: a.clockLast,

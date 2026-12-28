@@ -27,12 +27,15 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,16 +46,20 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import foo.tomu.BuildConfig
 import foo.tomu.R
 import foo.tomu.core.Tomu
@@ -60,6 +67,7 @@ import foo.tomu.core.TomuState
 import foo.tomu.core.protocol.MAX_LABEL_NAME
 import foo.tomu.core.protocol.MAX_OWNER
 import foo.tomu.core.protocol.jsTrim
+import foo.tomu.core.store.VIEW_SIZES
 import foo.tomu.currentLanguage
 import foo.tomu.model.canRename
 import foo.tomu.model.labelText
@@ -82,6 +90,7 @@ import foo.tomu.ui.components.SolidButton
 import foo.tomu.ui.components.TitleField
 import foo.tomu.ui.components.TomuDialog
 import foo.tomu.ui.theme.TomuTheme
+import kotlin.math.roundToInt
 
 /** The label or folder a dialog is about. */
 private data class Target(val isLabel: Boolean, val id: String)
@@ -124,7 +133,7 @@ fun SettingsScreen(state: TomuState, ui: Ui, scroll: ScrollState) {
         Filtered(R.string.settings_name_heading, R.string.settings_name_hint, R.string.settings_name_field) {
             Name(state, ui)
         }
-        Filtered(R.string.settings_large_heading, R.string.settings_large_label) { LargeView(state.largeView, ui) }
+        Filtered(R.string.settings_size_heading, R.string.settings_size_label, *sizeNames.toIntArray()) { ViewSize(state.viewSize, ui) }
         Filtered(R.string.settings_delete_buttons_heading, R.string.settings_delete_buttons_label) {
             DeleteText(state.deleteText, ui)
         }
@@ -281,8 +290,65 @@ private fun Name(state: TomuState, ui: Ui) {
 }
 
 @Composable
-internal fun LargeView(on: Boolean, ui: Ui) =
-    Switch(R.string.settings_large_label, on) { ui.run { setLargeView(it) } }
+internal fun ViewSize(size: Int, ui: Ui) {
+    // Applying each step while dragging would be the obvious way, but it resizes the slider under the finger: the same
+    // spot is then another step, which resizes it back, and the two argue until somebody lets go. So the handle
+    // follows the finger and the screen follows on release.
+    var dragged by remember(size) { mutableStateOf<Int?>(null) }
+    val step = dragged ?: VIEW_SIZES.indexOf(size)
+    val label = stringResource(R.string.settings_size_label)
+    val name = stringResource(sizeNames[step])
+    val colors = TomuTheme.colors
+    val slider = SliderDefaults.colors(
+        thumbColor = colors.ink,
+        activeTrackColor = colors.ink,
+        activeTickColor = colors.sheet,
+        inactiveTrackColor = colors.perf,
+        inactiveTickColor = colors.ink,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        val letter = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold)
+        Text("A", Modifier.clearAndSetSemantics {}, style = letter)
+        Slider(
+            value = step.toFloat(),
+            onValueChange = { dragged = it.roundToInt() },
+            modifier = Modifier.weight(1f).heightIn(min = 54.dp).semantics {
+                contentDescription = label
+                stateDescription = name
+            },
+            onValueChangeFinished = {
+                dragged?.let { chosen ->
+                    ui.run {
+                        try {
+                            setViewSize(VIEW_SIZES[chosen])
+                        } finally {
+                            // After a failed save the size is the old one again.
+                            if (dragged == chosen) dragged = null
+                        }
+                    }
+                }
+            },
+            valueRange = 0f..VIEW_SIZES.lastIndex.toFloat(),
+            steps = VIEW_SIZES.size - 2,
+            colors = slider,
+        )
+        Text("A", Modifier.clearAndSetSemantics {}, style = letter.copy(fontSize = 36.sp))
+    }
+    Text(
+        name,
+        Modifier.fillMaxWidth().clearAndSetSemantics {},
+        style = TomuTheme.type.body.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+    )
+}
+
+/** In the order of [VIEW_SIZES]. */
+private val sizeNames = listOf(
+    R.string.settings_size_smallest,
+    R.string.settings_size_small,
+    R.string.settings_size_normal,
+    R.string.settings_size_large,
+    R.string.settings_size_largest,
+)
 
 @Composable
 internal fun DeleteText(on: Boolean, ui: Ui) =
@@ -462,7 +528,7 @@ private fun Rename(target: Target, current: String, ui: Ui, onClose: () -> Unit)
     }
 
     val heading = if (target.isLabel) R.string.settings_rename_label_title else R.string.settings_rename_folder_title
-    TomuDialog(stringResource(heading), TomuTheme.largeView, onClose) {
+    TomuDialog(stringResource(heading), TomuTheme.viewSize, onClose) {
         TitleField(
             field,
             ::save,

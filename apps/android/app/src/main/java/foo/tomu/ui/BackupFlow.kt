@@ -359,12 +359,12 @@ fun BackupHost(ui: Ui) {
         }
     }
 
-    TomuTheme(largeView = state.largeView) {
+    TomuTheme(viewSize = state.viewSize) {
         if (flow.restoring) {
-            RestoreDialog(ui, state.largeView) { flow.closeRestore(atStart = !state.onboarded && !ui.nav.viaShare) }
+            RestoreDialog(ui, state.viewSize) { flow.closeRestore(atStart = !state.onboarded && !ui.nav.viaShare) }
         } else if (state.unassigned.isNotEmpty()) {
             val dismiss = { ui.run { dismissUnassigned() } }
-            TomuDialog(stringResource(R.string.labels_heading), state.largeView, dismiss) {
+            TomuDialog(stringResource(R.string.labels_heading), state.viewSize, dismiss) {
                 Lost(state.unassigned)
                 Done(dismiss)
             }
@@ -373,9 +373,9 @@ fun BackupHost(ui: Ui) {
 }
 
 @Composable
-private fun RestoreDialog(ui: Ui, largeView: Boolean, onClose: () -> Unit) {
+private fun RestoreDialog(ui: Ui, viewSize: Int, onClose: () -> Unit) {
     val flow = ui.backup
-    TomuDialog(stringResource(R.string.backup_restore), largeView, onClose, closable = !flow.busy) {
+    TomuDialog(stringResource(R.string.backup_restore), viewSize, onClose, closable = !flow.busy) {
         val result = flow.result
         if (result != null) {
             Text(

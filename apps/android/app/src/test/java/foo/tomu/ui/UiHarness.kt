@@ -24,8 +24,8 @@ class UiHarness(
     val tomu: Tomu = runBlocking { Tomu.start(store, FakeTransport(), "https://api.test") }
     val ui = Ui(tomu, Navigator(), PendingDeletes(scope), BinUndo(scope) { tomu.restoreList(it) }, scope, backup, updates)
 
-    fun show(screen: Screen, largeView: Boolean = false) {
-        runBlocking { tomu.setLargeView(largeView) }
+    fun show(screen: Screen, viewSize: Int = 18) {
+        runBlocking { tomu.setViewSize(viewSize) }
         if (screen != Screen.Overview) ui.nav.open(screen)
         rule.setContent {
             Shell(ui)

@@ -67,7 +67,7 @@ class ItemEditTest {
         id
     }
 
-    private fun show(id: String, largeView: Boolean = false) = harness.show(Screen.ListDetail(id), largeView)
+    private fun show(id: String, viewSize: Int = 18) = harness.show(Screen.ListDetail(id), viewSize)
 
     private fun items(id: String) = tomu.state.value.views.getValue(id).items
 
@@ -208,7 +208,7 @@ class ItemEditTest {
     @Test
     fun `large view keeps both buttons reachable with a long text`() {
         val id = newList("line\n".repeat(30) + "end")
-        show(id, largeView = true)
+        show(id, viewSize = 24)
         hold("line\n".repeat(30) + "end")
 
         button(R.string.item_save).assertIsDisplayed()

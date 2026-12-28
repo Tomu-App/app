@@ -171,7 +171,7 @@ Every list is today's calendar sheet. A white sheet sits on a blue cardboard bac
 
 The type is two voices only. A tall, narrow, extra-bold face carries numbers. A large, very legible grotesque carries everything else. State is always readable from shape as well as colour: ticked means struck through and below the perforation, offline means a dashed sheet edge and a hollow dot, a switch is on when its knob sits to the right.
 
-Colour is rationed. One red exists and it means "open right now". Everything else is ink, grey, white and one board blue. The large view (a switch in settings) raises the root size from 18px to 24px, so all rem-based type and targets grow by a third.
+Colour is rationed. One red exists and it means "open right now". Everything else is ink, grey, white and one board blue. The size (a slider in settings) sets the root size to 14, 16, 18, 21 or 24px, with 18px as the default, so all rem-based type and targets scale together.
 
 **Key Characteristics:**
 
@@ -234,7 +234,7 @@ A blue board, a white sheet, near-black ink, and one calendar red. Greys do the 
 
 **The Two Voices Rule.** The condensed face is for numbers. Never set sentences in it.
 
-**The Large View Rule.** Sizes are rem so they follow the root: 112.5% (18px) by default, 150% (24px) with the large view. Do not use px for type or targets.
+**The Size Rule.** Sizes are rem so they follow the root: 112.5% (18px) by default, from 87.5% (14px) to 150% (24px) with the size slider. Do not use px for type or targets. The one exception is a floor of 16px for text in fields, below which iOS Safari zooms the page.
 
 ## Layout
 
@@ -321,7 +321,11 @@ Small, firm corners (6px) on every field, box, button and tag, with the sheet ro
 
 - Native dialog, 34rem max, 1.25rem padding, 3px ink border, sheet background, with a 3rem square close button and a 1.5rem title. Confirm dialogs right-align a ghost and a solid button.
 
-### Settings switch
+### Size slider
+
+- A 3px ink line with five 1.25rem ticks and a 2rem round ink handle, between a small and a large bold "A", with the name of the step centred below. It is 3rem high. The handle follows the finger; the page changes size on release.
+
+### Settings switch (Android)
 
 - A 3.25rem by 1.75rem pill track with 3px ink border and a 1rem knob. On: track fills ink, knob turns sheet colour and moves right.
 
@@ -344,7 +348,7 @@ Small, firm corners (6px) on every field, box, button and tag, with the sheet ro
 
 ### Do:
 
-- **Do** size type and targets in rem so the large view (150% root) scales everything; keep every target at least 3rem.
+- **Do** size type and targets in rem so the size slider scales everything; keep every target at least 3rem.
 - **Do** use solid ink for primary buttons and 3px ink borders for ghosts, fields and boxes.
 - **Do** reserve calendar red for the open count, its caption, and the "new" mark.
 - **Do** show state by form (strike-through and position, dashed edge, hollow dot, knob position) as well as colour.
@@ -356,7 +360,7 @@ Small, firm corners (6px) on every field, box, button and tag, with the sheet ro
 - **Don't** use red for buttons, errors, tags or decoration.
 - **Don't** put a shadow on anything that lies on the sheet; only dialogs and the entry or list held in a drag lift.
 - **Don't** set sentences or labels in the condensed count face.
-- **Don't** use px for type sizes, which would ignore the large view.
+- **Don't** use px for type sizes, which would ignore the size setting.
 - **Don't** shrink a tap target below 3rem or a divider below 2px.
 - **Don't** add motion beyond the flip, the zone crossfade, the tear, the page change and the pressed state; honour reduced motion.
 

@@ -62,7 +62,7 @@ The release build asks `https://tomu.foo/api/android/latest` at most once a day,
 
 Settings has "Save" and "Restore" under the Backup heading, and the first step of onboarding can restore. The file is the same as the web app's, so it moves both ways. Format and test vectors: [`protocol/README.md`](../../protocol/README.md). The restore rules are in `core/src/main/kotlin/foo/tomu/core/backup/Restore.kt`, the file pickers and dialogs in `app` (`ui/BackupFlow.kt`).
 
-A file holds the lists with their keys, labels, folders, unsent changes and the name, large view and wastebin settings. It does not hold the delete-button setting. After a restore in onboarding, the app continues at the delete-button step.
+A file holds the lists with their keys, labels, folders, unsent changes and the name, size and wastebin settings. It does not hold the delete-button setting. After a restore in onboarding, the app continues at the delete-button step.
 
 ## Share links
 

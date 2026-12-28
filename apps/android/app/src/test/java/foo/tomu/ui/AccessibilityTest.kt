@@ -102,7 +102,7 @@ class AccessibilityTest(private val dark: Boolean) {
     private fun string(id: Int, vararg args: Any) = rule.activity.getString(id, *args)
 
     private fun show(screen: Screen) {
-        harness.show(screen, largeView = true)
+        harness.show(screen, viewSize = 24)
         rule.waitForIdle()
     }
 
@@ -453,7 +453,7 @@ class AccessibilityTest(private val dark: Boolean) {
         val ui = harness.ui
         rule.setContent {
             val state by tomu.state.collectAsState()
-            TomuTheme(largeView = true) { Onboarding(state, ui, offline = false) }
+            TomuTheme(viewSize = 24) { Onboarding(state, ui, offline = false) }
         }
         check()
 

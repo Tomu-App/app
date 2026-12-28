@@ -1,4 +1,4 @@
-import type { Envelope, LabelState, ListState } from "@tomu/shared";
+import type { Envelope, LabelState, ListState, ViewSize } from "@tomu/shared";
 
 /** own: created here; link: opened via a single link; label: only reachable via shared labels. */
 export type Origin = "own" | "link" | "label";
@@ -44,7 +44,9 @@ export type Tombstone = { id: string; kind: TombstoneKind };
 export type Settings = {
   clientId: string;
   displayName: string;
-  largeView: boolean;
+  viewSize: ViewSize;
+  /** The switch from before `viewSize`; read only where that is missing. */
+  largeView?: boolean;
   binDays: BinDays;
   clockLast: number;
   onboarded: boolean;

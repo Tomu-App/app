@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MAX_LABEL_NAME, MAX_OWNER } from "@tomu/shared";
+  import { MAX_LABEL_NAME, MAX_OWNER, type ViewSize } from "@tomu/shared";
   import { tick } from "svelte";
   import BackupSection from "#lib/app/components/BackupSection.svelte";
   import Board from "#lib/app/components/Board.svelte";
@@ -7,6 +7,7 @@
   import Dialog from "#lib/app/components/Dialog.svelte";
   import LabelTag from "#lib/app/components/LabelTag.svelte";
   import Sheet from "#lib/app/components/Sheet.svelte";
+  import SizeSlider from "#lib/app/components/SizeSlider.svelte";
   import StatusBadge from "#lib/app/components/StatusBadge.svelte";
   import { getTomu } from "#lib/app/context.ts";
   import { legalLinks } from "#lib/app/legal.ts";
@@ -49,14 +50,14 @@
     if (!name.trim()) name = tomu.displayName;
   }
 
-  // large view; Tomu rolls the value back itself when the save fails
-  let largeFailed = $state(false);
-  async function toggleLargeView(): Promise<void> {
+  // size; Tomu rolls the value back itself when the save fails
+  let sizeFailed = $state(false);
+  async function chooseSize(size: ViewSize): Promise<void> {
     try {
-      await tomu.setLargeView(!tomu.largeView);
-      largeFailed = false;
+      await tomu.setViewSize(size);
+      sizeFailed = false;
     } catch {
-      largeFailed = true;
+      sizeFailed = true;
     }
   }
 
@@ -192,19 +193,9 @@
     </section>
 
     <section>
-      <h2>{m.settings_large_heading()}</h2>
-      <button
-        type="button"
-        class="switch"
-        role="switch"
-        aria-checked={tomu.largeView}
-        aria-label={m.settings_large_label()}
-        onclick={toggleLargeView}
-      >
-        <span class="track" aria-hidden="true"><span class="knob"></span></span>
-        <span aria-hidden="true">{m.settings_large_label()}</span>
-      </button>
-      {#if largeFailed}<p class="note" role="alert">{m.save_failed()}</p>{/if}
+      <h2>{m.settings_size_heading()}</h2>
+      <SizeSlider size={tomu.viewSize} onchoose={chooseSize} />
+      {#if sizeFailed}<p class="note" role="alert">{m.save_failed()}</p>{/if}
     </section>
 
     <section>
@@ -467,37 +458,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-  }
-  .switch {
-    gap: 0.75rem;
-    padding: 0 1rem 0 0.5rem;
-    background: transparent;
-    color: var(--ink);
-    text-align: left;
-  }
-  .track {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    width: 3.25rem;
-    height: 1.75rem;
-    padding: 0.2rem;
-    border: 3px solid var(--rule);
-    border-radius: 1rem;
-  }
-  .knob {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 50%;
-    background: var(--rule);
-  }
-  /* The knob moves to the right when on: position, not colour alone, tells the state. */
-  .switch[aria-checked="true"] .track {
-    background: var(--rule);
-    justify-content: flex-end;
-  }
-  .switch[aria-checked="true"] .knob {
-    background: var(--sheet);
   }
   .open-bin {
     display: inline-flex;

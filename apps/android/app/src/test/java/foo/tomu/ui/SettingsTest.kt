@@ -2,6 +2,8 @@ package foo.tomu.ui
 
 import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
@@ -26,7 +28,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import foo.tomu.BuildConfig
 import foo.tomu.R
@@ -170,14 +174,14 @@ class SettingsTest {
         runBlocking { tomu.createFolder("Trips") }
         show()
 
-        search("bigger")
-        heading(R.string.settings_large_heading).assertExists()
+        search("very small")
+        heading(R.string.settings_size_heading).assertExists()
         heading(R.string.folder_heading).assertDoesNotExist()
 
         rule.onNodeWithContentDescription(string(R.string.settings_search)).performTextReplacement("trip")
         rule.waitForIdle()
         heading(R.string.folder_heading).assertExists()
-        heading(R.string.settings_large_heading).assertDoesNotExist()
+        heading(R.string.settings_size_heading).assertDoesNotExist()
     }
 
     @Test
@@ -233,17 +237,33 @@ class SettingsTest {
     }
 
     @Test
-    fun `large view applies at once`() {
+    fun `a size applies on release`() {
         show()
-        // A row's least height is given in dp, which the large view makes a third larger.
-        fun switchHeight() = switch(R.string.settings_large_label).fetchSemanticsNode().size.height
-        val before = switchHeight()
-        switch(R.string.settings_large_label).assertIsOff().performScrollTo().performClick()
-        harness.await { tomu.state.value.largeView }
-        rule.waitForIdle()
+        val slider = rule.onNodeWithContentDescription(string(R.string.settings_size_label))
+        // A row's least height is given in dp, which the size scales.
+        fun height() = switch(R.string.settings_delete_buttons_label).fetchSemanticsNode().size.height
+        fun state() = slider.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+        val before = height()
+        assertEquals(string(R.string.settings_size_normal), state())
 
-        switch(R.string.settings_large_label).assertIsOn()
-        assertEquals("a third bigger", before * 4f / 3f, switchHeight().toFloat(), 1f)
+        slider.performScrollTo().performTouchInput {
+            down(center)
+            moveTo(centerRight)
+        }
+        rule.waitForIdle()
+        assertEquals(string(R.string.settings_size_largest), state())
+        assertEquals(18, tomu.state.value.viewSize)
+
+        slider.performTouchInput { up() }
+        harness.await { tomu.state.value.viewSize == 24 }
+        rule.waitForIdle()
+        assertEquals("a third bigger", before * 4f / 3f, height().toFloat(), 1f)
+
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        harness.await { tomu.state.value.viewSize == 14 }
+        rule.waitForIdle()
+        assertEquals(string(R.string.settings_size_smallest), state())
+        assertEquals("smaller", before * 14f / 18f, height().toFloat(), 1f)
     }
 
     @Test

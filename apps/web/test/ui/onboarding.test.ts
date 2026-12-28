@@ -10,6 +10,7 @@ import type { Tomu } from "#lib/tomu/index.js";
 import { offlineTomu } from "../helpers.ts";
 import { FakeStorage, IPHONE, fakeWindow, promptEvent } from "./install-fakes.ts";
 import { renderWithTomu } from "./render.ts";
+import { slide } from "./slide.ts";
 
 const started: Tomu[] = [];
 const start = async (): Promise<Tomu> => {
@@ -38,7 +39,7 @@ const toStep3 = async (t: Tomu): Promise<void> => {
   await fireEvent.input(screen.getByLabelText(m.settings_name_field()), { target: { value: "Lena" } });
   await next();
   await waitFor(() => expect(t.displayName).toBe("Lena"));
-  await screen.findByRole("heading", { name: m.settings_large_heading() });
+  await screen.findByRole("heading", { name: m.settings_size_heading() });
 };
 
 test("starts on the language step with the current locale checked", async () => {
@@ -80,12 +81,12 @@ test("a name is saved trimmed and back keeps it", async () => {
   expect((screen.getByLabelText(m.settings_name_field()) as HTMLInputElement).value).toBe("Lena");
 });
 
-test("large view switch applies at once", async () => {
+test("the size applies at once", async () => {
   const t = await start();
   show(t);
   await toStep3(t);
-  await fireEvent.click(screen.getByRole("switch", { name: m.settings_large_label() }));
-  await waitFor(() => expect(t.largeView).toBe(true));
+  await slide(screen.getByRole("slider", { name: m.settings_size_label() }), 0);
+  await waitFor(() => expect(t.viewSize).toBe(14));
 });
 
 test("privacy link points to the policy for the locale", async () => {
@@ -232,16 +233,16 @@ test("a failed done shows an error and keeps the step", async () => {
   expect(screen.getByRole("button", { name: m.onboarding_done() })).toBeTruthy();
 });
 
-test("a failed large view switch shows an error and a later success clears it", async () => {
+test("a failed size change shows an error and a later success clears it", async () => {
   const t = await start();
   show(t);
   await toStep3(t);
-  vi.spyOn(t, "setLargeView").mockRejectedValueOnce(new Error("write failed"));
-  const sw = screen.getByRole("switch", { name: m.settings_large_label() });
-  await fireEvent.click(sw);
+  vi.spyOn(t, "setViewSize").mockRejectedValueOnce(new Error("write failed"));
+  const slider = screen.getByRole("slider", { name: m.settings_size_label() });
+  await slide(slider, 0);
   expect(await screen.findByText(m.save_failed())).toBeTruthy();
-  await fireEvent.click(sw);
-  await waitFor(() => expect(t.largeView).toBe(true));
+  await slide(slider, 0);
+  await waitFor(() => expect(t.viewSize).toBe(14));
   await waitFor(() => expect(screen.queryByText(m.save_failed())).toBeNull());
 });
 

@@ -81,7 +81,7 @@ class ListScreenTest {
         id
     }
 
-    private fun show(id: String, largeView: Boolean = false) = harness.show(Screen.ListDetail(id), largeView)
+    private fun show(id: String, viewSize: Int = 18) = harness.show(Screen.ListDetail(id), viewSize)
 
     private fun items(id: String) = tomu.state.value.views.getValue(id).items
 
@@ -553,7 +553,7 @@ class ListScreenTest {
     fun `the header scrolls away when the window is too short for it`() {
         RuntimeEnvironment.setFontScale(2f)
         val id = newList(*Array(30) { "Entry $it" })
-        show(id, largeView = true)
+        show(id, viewSize = 24)
 
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Entry 29"))
 
@@ -565,7 +565,7 @@ class ListScreenTest {
     fun `add button stays on screen with a 900 unit draft at font scale 2 and large view`() {
         RuntimeEnvironment.setFontScale(2f)
         val id = newList("Milk")
-        show(id, largeView = true)
+        show(id, viewSize = 24)
 
         field().performTextInput("word ".repeat(180))
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import foo.tomu.core.store.NORMAL_VIEW
 
 private val LocalTomuColors = staticCompositionLocalOf { LightColors }
 
@@ -27,20 +28,20 @@ object TomuTheme {
 
     val type: TomuType get() = Type
 
-    /** Whether [LargeScale] is on here. A dialog, sheet or menu asks this to pass it into its own window. */
-    val largeView: Boolean
-        @Composable @ReadOnlyComposable get() = LocalDensity.current is Scaled
+    /** The size [ViewScale] applies here. A dialog, sheet or menu asks this to pass it into its own window. */
+    val viewSize: Int
+        @Composable @ReadOnlyComposable get() = (LocalDensity.current as? Scaled)?.size ?: NORMAL_VIEW
 }
 
-/** [largeView] makes everything a third larger, like the web's switch in settings. */
+/** [viewSize] scales everything, like the web's slider in settings: one of `VIEW_SIZES`. */
 @Composable
 fun TomuTheme(
-    largeView: Boolean = false,
+    viewSize: Int = NORMAL_VIEW,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) DarkColors else LightColors
-    LargeScale(largeView) {
+    ViewScale(viewSize) {
         MaterialTheme(colorScheme = colors.toColorScheme(), typography = MaterialType) {
             // 3rem, the web's smallest tap target.
             CompositionLocalProvider(
@@ -56,19 +57,21 @@ fun TomuTheme(
 }
 
 /**
- * The large view on its own. A dialog or bottom sheet has its own window and so its own density:
+ * The size on its own. A dialog or bottom sheet has its own window and so its own density:
  * wrap its content in this. Nesting does not scale twice.
  */
 @Composable
-fun LargeScale(on: Boolean, content: @Composable () -> Unit) {
+fun ViewScale(size: Int, content: @Composable () -> Unit) {
     val current = LocalDensity.current
-    val density = remember(current, on) { if (on && current !is Scaled) Scaled(current) else current }
+    val density = remember(current, size) {
+        if (size != NORMAL_VIEW && current !is Scaled) Scaled(current, size) else current
+    }
     CompositionLocalProvider(LocalDensity provides density, content = content)
 }
 
 // Wraps the base density instead of building a new one, which would lose the system's non-linear font scaling.
-private class Scaled(private val base: Density) : Density {
-    override val density = base.density * 4f / 3f
+private class Scaled(private val base: Density, val size: Int) : Density {
+    override val density = base.density * size / NORMAL_VIEW
     override val fontScale = base.fontScale
     override fun TextUnit.toDp() = with(base) { this@toDp.toDp() }
     override fun Dp.toSp() = with(base) { this@toSp.toSp() }

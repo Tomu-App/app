@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   BackupError,
   backupPayloadSchema,
+  backupViewSize,
   MAX_BACKUP_BYTES,
   openBackup,
   sealBackup,
@@ -148,6 +149,7 @@ describe("payload schema", () => {
     ["kind null with a state", (p) => Object.assign(list(p), { kind: null })],
     ["an unknown tombstone kind", (p) => Object.assign(p.tombstones[0]!, { kind: "lost" })],
     ["an unknown wastebin setting", (p) => Object.assign(p.settings, { binDays: 8 })],
+    ["an unknown view size", (p) => Object.assign(p.settings, { viewSize: 15 })],
     [
       "a link with the op id __proto__",
       (p) => {
@@ -159,6 +161,13 @@ describe("payload schema", () => {
     const payload = full();
     break_(payload);
     expect(backupPayloadSchema.safeParse(payload).success).toBe(false);
+  });
+
+  test("a file without a view size stands for normal or the largest", () => {
+    const settings = { displayName: "", binDays: 0 } as const;
+    expect(backupViewSize({ ...settings, largeView: false })).toBe(18);
+    expect(backupViewSize({ ...settings, largeView: true })).toBe(24);
+    expect(backupViewSize({ ...settings, largeView: false, viewSize: 14 })).toBe(14);
   });
 
   test("drops private label and folder ids that point nowhere", () => {

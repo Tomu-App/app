@@ -47,8 +47,25 @@ export type BackupPayload = {
   /** Private labels. */
   labels: { id: string; name: string; key: string }[];
   folders: { id: string; name: string }[];
-  settings: { displayName: string; largeView: boolean; binDays: 0 | 7 | 30 };
+  settings: {
+    displayName: string;
+    /** What a reader from before `viewSize` takes: everything above the normal size. */
+    largeView: boolean;
+    /** Missing in files from before it existed, see `backupViewSize`. */
+    viewSize?: ViewSize;
+    binDays: 0 | 7 | 30;
+  };
 };
+
+/** The steps of the size setting: pixels of the root font at the browser's own text size. */
+export const VIEW_SIZES = [14, 16, 18, 21, 24] as const;
+export type ViewSize = (typeof VIEW_SIZES)[number];
+export const NORMAL_VIEW: ViewSize = 18;
+
+/** The size the old switch between normal and large stands for. */
+export const viewSizeOf = (largeView: boolean): ViewSize => (largeView ? 24 : NORMAL_VIEW);
+export const backupViewSize = ({ viewSize, largeView }: BackupPayload["settings"]): ViewSize =>
+  viewSize ?? viewSizeOf(largeView);
 
 export class BackupError extends Error {
   readonly reason: "not_backup" | "newer_version" | "wrong_password" | "damaged" | "too_large";
@@ -131,6 +148,7 @@ export const backupPayloadSchema: z.ZodType<BackupPayload> = z
     settings: z.object({
       displayName: z.string(),
       largeView: z.boolean(),
+      viewSize: z.literal(VIEW_SIZES).optional(),
       binDays: z.literal([0, 7, 30]),
     }),
   })

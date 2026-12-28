@@ -72,7 +72,7 @@ private fun full() = BackupPayload(
     tombstones = mapOf(id("gone1") to TombstoneKind.DROPPED, id("gone2") to TombstoneKind.FORGOTTEN),
     labels = listOf(BackupLabel(id("private"), "Einkauf", key("privatekey"))),
     folders = listOf(Folder("folder-1", "Zuhause")),
-    settings = BackupSettings("Mike", true, 30),
+    settings = BackupSettings("Mike", true, 30, 21),
 )
 
 class BackupFormatTest {
@@ -149,6 +149,7 @@ class BackupFormatTest {
             payload.copy(docs = listOf(BackupDoc("short", key("k"), Origin.OWN, true))),
             payload.copy(outbox = payload.outbox + payload.outbox[0]),
             payload.copy(settings = BackupSettings("", false, 8)),
+            payload.copy(settings = BackupSettings("", false, 0, 15)),
         ).forEach { assertEquals(BackupError.DAMAGED, failure { sealBackup(it, PASSWORD) }) }
     }
 

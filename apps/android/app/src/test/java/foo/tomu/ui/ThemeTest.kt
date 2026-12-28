@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import foo.tomu.ui.theme.LargeScale
+import foo.tomu.ui.theme.ViewScale
 import foo.tomu.ui.theme.TomuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -50,9 +50,9 @@ class ThemeTest {
         var dp = 0f
         var sp = 0f
         rule.setContent {
-            TomuTheme(largeView = false) {
+            TomuTheme(viewSize = 18) {
                 val a = density()
-                TomuTheme(largeView = true) {
+                TomuTheme(viewSize = 24) {
                     val b = density()
                     dp = b.run { 48.dp.toPx() } / a.run { 48.dp.toPx() }
                     sp = b.run { 18.sp.toPx() } / a.run { 18.sp.toPx() }
@@ -65,13 +65,29 @@ class ThemeTest {
     }
 
     @Test
+    fun `the smallest size scales down, and a window of its own can ask for it`() {
+        var scale = 0f
+        var asked = 0
+        rule.setContent {
+            val plain = density().density
+            TomuTheme(viewSize = 14) {
+                scale = density().density / plain
+                asked = TomuTheme.viewSize
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(14f / 18f, scale, 0.01f)
+        assertEquals(14, asked)
+    }
+
+    @Test
     fun `large view does not compound when nested`() {
         var once = 0f to 0f
         var twice = 0f to 0f
         rule.setContent {
-            TomuTheme(largeView = true) {
+            TomuTheme(viewSize = 24) {
                 once = density().run { 48.dp.toPx() to 18.sp.toPx() }
-                TomuTheme(largeView = true) {
+                TomuTheme(viewSize = 24) {
                     twice = density().run { 48.dp.toPx() to 18.sp.toPx() }
                 }
             }
@@ -94,7 +110,7 @@ class ThemeTest {
         var large = 0f
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides system) {
-                LargeScale(on = true) {
+                ViewScale(24) {
                     small = density().run { 18.sp.toPx() }
                     large = density().run { 96.sp.toPx() }
                 }

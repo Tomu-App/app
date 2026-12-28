@@ -13,7 +13,7 @@ Workflow YAML holds no long scripts: a `run:` block of more than about five line
 - Check in `apps/android`: `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` (add `:core:test` for `:core` changes). Test output floods with harmless `Davey!` lines: redirect it to a file and read failures in `app/build/test-results/`.
 - On the owner's PC memory is tight (16 GB): one Gradle run at a time, with `--no-daemon --max-workers=1`. The Kotlin compile daemon still stays behind (about 1 GB); stop it when the work is done.
 - Texts: `strings.xml` in `values` and `values-de` must equal the web messages (`StringsTest`). Add Android-only names to `androidOnly` in that test.
-- A dialog, sheet or menu has its own window: pass the large view into it (`TomuTheme.largeView`, `LargeScale`).
+- A dialog, sheet or menu has its own window: pass the size into it (`TomuTheme.viewSize`, `ViewScale`).
 - Delete buttons are red (`DeleteButton`), the owner's exception to the "One Red Rule" in `DESIGN.md`.
 - Never log keys, links, titles or entry texts, and keep keys and links out of saved instance state. Permissions stay `INTERNET` and `ACCESS_NETWORK_STATE`; hosts stay `api.tomu.foo` and `tomu.foo`; no analytics.
 - Never open the release keystore or `keystore.properties`.

@@ -24,6 +24,7 @@ import foo.tomu.core.store.PendingOp
 import foo.tomu.core.store.Settings
 import foo.tomu.core.store.SettingsPatch
 import foo.tomu.core.store.TombstoneKind
+import foo.tomu.core.store.viewSizeOf
 import foo.tomu.core.sync.DocRecord
 import foo.tomu.core.sync.apply
 import foo.tomu.core.sync.interruptedShareKey
@@ -253,7 +254,7 @@ fun planRestore(device: DeviceState, payload: BackupPayload, opened: Map<String,
 
     val patch = SettingsPatch(
         displayName = name,
-        largeView = theirs.largeView.takeIf { onboarding && it != mine.largeView },
+        viewSize = (theirs.viewSize ?: viewSizeOf(theirs.largeView)).takeIf { onboarding && it != mine.viewSize },
         binDays = theirs.binDays.takeIf { onboarding && it != mine.binDays },
         clockLast = clock.last.takeIf { it > mine.clockLast },
     )

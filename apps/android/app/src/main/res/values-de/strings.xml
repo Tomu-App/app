@@ -89,8 +89,13 @@
     <string name="settings_name_field">Anzeigename</string>
     <string name="settings_name_saved">Gespeichert</string>
     <string name="settings_name_empty">Gib einen Namen ein.</string>
-    <string name="settings_large_heading">Große Ansicht</string>
-    <string name="settings_large_label">Größere Schrift und größere Knöpfe</string>
+    <string name="settings_size_heading">Größe</string>
+    <string name="settings_size_label">Größe von Schrift und Knöpfen</string>
+    <string name="settings_size_smallest">Sehr klein</string>
+    <string name="settings_size_small">Klein</string>
+    <string name="settings_size_normal">Normal</string>
+    <string name="settings_size_large">Groß</string>
+    <string name="settings_size_largest">Sehr groß</string>
     <string name="settings_label_new_field">Neues Label</string>
     <string name="settings_folders_none">Du hast noch keine Ordner.</string>
     <string name="settings_folder_new_field">Neuer Ordner</string>
