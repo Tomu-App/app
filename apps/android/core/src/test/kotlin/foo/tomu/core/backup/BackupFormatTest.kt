@@ -17,6 +17,7 @@ import foo.tomu.core.store.TombstoneKind
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -72,7 +73,7 @@ private fun full() = BackupPayload(
     tombstones = mapOf(id("gone1") to TombstoneKind.DROPPED, id("gone2") to TombstoneKind.FORGOTTEN),
     labels = listOf(BackupLabel(id("private"), "Einkauf", key("privatekey"))),
     folders = listOf(Folder("folder-1", "Zuhause")),
-    settings = BackupSettings("Mike", true, 30),
+    settings = BackupSettings("Mike", true, 30, 21),
 )
 
 class BackupFormatTest {
@@ -149,7 +150,18 @@ class BackupFormatTest {
             payload.copy(docs = listOf(BackupDoc("short", key("k"), Origin.OWN, true))),
             payload.copy(outbox = payload.outbox + payload.outbox[0]),
             payload.copy(settings = BackupSettings("", false, 8)),
+            payload.copy(settings = BackupSettings("", false, 0, 15)),
         ).forEach { assertEquals(BackupError.DAMAGED, failure { sealBackup(it, PASSWORD) }) }
+    }
+
+    @Test
+    fun `a view size that would only fit after losing its upper half is refused`() {
+        val json = full().copy(settings = BackupSettings("", false, 0, 18)).toJson()
+        // 2^32 + 18: as an Int it is 18.
+        val wrapped = json.replace(""""viewSize":18""", """"viewSize":4294967314""")
+
+        assertThrows(BackupException::class.java) { readPayload(Json.parseToJsonElement(wrapped).jsonObject) }
+        assertEquals(18, readPayload(Json.parseToJsonElement(json).jsonObject).settings.viewSize)
     }
 
     @Test

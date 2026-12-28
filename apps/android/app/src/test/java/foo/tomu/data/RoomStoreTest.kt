@@ -182,7 +182,8 @@ class RoomStoreTest : LocalStoreContract() {
         val settings = open().load().settings
 
         assertEquals("Lisa", settings.displayName)
-        assertTrue(settings.largeView && settings.onboarded)
+        assertEquals(24, settings.viewSize)
+        assertTrue(settings.onboarded)
         assertFalse(settings.deleteText)
         assertEquals(0L, settings.lastBackup)
     }
@@ -231,7 +232,7 @@ class RoomStoreTest : LocalStoreContract() {
             Settings(
                 clientId = "client",
                 displayName = "Lisa",
-                largeView = true,
+                viewSize = 24,
                 deleteText = true,
                 binDays = 30,
                 clockLast = 5,
@@ -241,6 +242,22 @@ class RoomStoreTest : LocalStoreContract() {
             ),
             snap.settings,
         )
+    }
+
+    @Test
+    fun `a database of version 3 turns the large view into a size`() = runTest {
+        for ((largeView, size) in listOf(0 to 18, 1 to 24)) {
+            writeOldDatabase(
+                3,
+                "INSERT INTO settings (id, clientId, displayName, largeView, deleteText, binDays, clockLast, " +
+                    "onboarded, stateVersion, lastBackup) VALUES (0, 'client', 'Lisa', $largeView, 1, 30, 5, 1, 1, 9)",
+            )
+
+            assertEquals(
+                Settings("client", "Lisa", size, true, 30, 5, true, 1, 9),
+                open().load().settings,
+            )
+        }
     }
 
     @Test

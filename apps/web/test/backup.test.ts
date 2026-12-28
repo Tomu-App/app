@@ -51,7 +51,7 @@ const seed = async (dbName: string, ...docs: DocRecord[]) => {
 const filled = async (opts: TomuOptions = offlineOpts()) => {
   const t = await start(opts);
   await t.setDisplayName("Ada");
-  await t.setLargeView(true);
+  await t.setViewSize(14);
   await t.setBinDays(30);
   const label = await t.createLabel("Familie");
   const folder = await t.createFolder("Küche");
@@ -166,7 +166,7 @@ test("a failing commit leaves memory and database unchanged, and syncing goes on
   // The restore writes pending state first; let the timer do it before looking.
   await new Promise((r) => setTimeout(r, STATE_FLUSH_MS + 50));
   const before = await dump(opts.dbName!);
-  const shown = [t.lists, t.labels, t.folders, t.displayName, t.largeView, t.binDays];
+  const shown = [t.lists, t.labels, t.folders, t.displayName, t.viewSize, t.binDays];
 
   const real = LocalStore.prototype.commit;
   const spy = vi.spyOn(LocalStore.prototype, "commit").mockImplementation(function (
@@ -180,7 +180,7 @@ test("a failing commit leaves memory and database unchanged, and syncing goes on
 
   const sockets = sock.sockets.length;
   await expect(t.restoreBackup(payload)).rejects.toThrow("commit failed");
-  expect([t.lists, t.labels, t.folders, t.displayName, t.largeView, t.binDays]).toEqual(shown);
+  expect([t.lists, t.labels, t.folders, t.displayName, t.viewSize, t.binDays]).toEqual(shown);
   const after = await dump(opts.dbName!);
   expect({ ...after, settings: { ...after.settings, clockLast: 0 } }).toEqual({
     ...before,
@@ -365,17 +365,24 @@ test("stopping during a restore keeps it and does not connect again", async () =
   expect((await dump(opts.dbName!)).docs).toHaveLength(1);
 });
 
+test("a backup also carries the size as the old switch, for older apps", async () => {
+  const { t } = await filled();
+  expect((await backupOf(t)).settings).toMatchObject({ viewSize: 14, largeView: false });
+  await t.setViewSize(21);
+  expect((await backupOf(t)).settings).toMatchObject({ viewSize: 21, largeView: true });
+});
+
 test("a restore during onboarding takes the settings, later only an empty name", async () => {
   const payload = await backupOf((await filled()).t);
 
   const fresh = await start();
   await fresh.restoreBackup(payload);
-  expect([fresh.displayName, fresh.largeView, fresh.binDays]).toEqual(["Ada", true, 30]);
+  expect([fresh.displayName, fresh.viewSize, fresh.binDays]).toEqual(["Ada", 14, 30]);
 
   const used = await start();
   await used.completeOnboarding();
   await used.restoreBackup(payload);
-  expect([used.displayName, used.largeView, used.binDays]).toEqual(["Ada", false, 0]);
+  expect([used.displayName, used.viewSize, used.binDays]).toEqual(["Ada", 18, 0]);
 
   const named = await start();
   await named.completeOnboarding();

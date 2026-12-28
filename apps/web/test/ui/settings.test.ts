@@ -10,6 +10,7 @@ import { startTomu, type Tomu } from "#lib/tomu/index.js";
 import Page from "../../src/routes/settings/+page.svelte";
 import { id22, labelDoc, listDoc, offlineOpts, offlineTomu, op } from "../helpers.ts";
 import { renderWithTomu } from "./render.ts";
+import { slide } from "./slide.ts";
 
 const started: Tomu[] = [];
 const start = async (): Promise<Tomu> => {
@@ -44,27 +45,32 @@ test("display name saves trimmed and rejects empty", async () => {
   expect(screen.getByText(m.settings_name_saved())).toBeTruthy();
 });
 
-test("large view switch calls setLargeView", async () => {
+test("the size slider follows the finger and applies on release", async () => {
   const t = await start();
   renderWithTomu(Page, {}, t);
-  const sw = screen.getByRole("switch", { name: m.settings_large_label() });
-  expect(sw.getAttribute("aria-checked")).toBe("false");
-  await fireEvent.click(sw);
-  await waitFor(() => expect(t.largeView).toBe(true));
-  await waitFor(() => expect(sw.getAttribute("aria-checked")).toBe("true"));
-  await fireEvent.click(sw);
-  await waitFor(() => expect(t.largeView).toBe(false));
+  const slider = screen.getByRole<HTMLInputElement>("slider", { name: m.settings_size_label() });
+  expect(slider.value).toBe("2");
+  expect(slider.getAttribute("aria-valuetext")).toBe(m.settings_size_normal());
+  await fireEvent.input(slider, { target: { value: "0" } });
+  expect(slider.getAttribute("aria-valuetext")).toBe(m.settings_size_smallest());
+  expect(t.viewSize).toBe(18);
+  await fireEvent.change(slider);
+  await waitFor(() => expect(t.viewSize).toBe(14));
+  await slide(slider, 4);
+  await waitFor(() => expect(t.viewSize).toBe(24));
+  expect(slider.value).toBe("4");
 });
 
-test("a failed large view switch shows an error and a later success clears it", async () => {
+test("a failed size change shows an error and goes back, a later success clears it", async () => {
   const t = await start();
-  vi.spyOn(t, "setLargeView").mockRejectedValueOnce(new Error("write failed"));
+  vi.spyOn(t, "setViewSize").mockRejectedValueOnce(new Error("write failed"));
   renderWithTomu(Page, {}, t);
-  const sw = screen.getByRole("switch", { name: m.settings_large_label() });
-  await fireEvent.click(sw);
+  const slider = screen.getByRole<HTMLInputElement>("slider", { name: m.settings_size_label() });
+  await slide(slider, 0);
   expect(await screen.findByText(m.save_failed())).toBeTruthy();
-  await fireEvent.click(sw);
-  await waitFor(() => expect(t.largeView).toBe(true));
+  await waitFor(() => expect(slider.value).toBe("2"));
+  await slide(slider, 0);
+  await waitFor(() => expect(t.viewSize).toBe(14));
   await waitFor(() => expect(screen.queryByText(m.save_failed())).toBeNull());
 });
 

@@ -50,10 +50,12 @@ import foo.tomu.core.store.Change
 import foo.tomu.core.store.Folder
 import foo.tomu.core.store.LocalLabel
 import foo.tomu.core.store.LocalStore
+import foo.tomu.core.store.NORMAL_VIEW
 import foo.tomu.core.store.Origin
 import foo.tomu.core.store.SettingsPatch
 import foo.tomu.core.store.Snapshot
 import foo.tomu.core.store.TombstoneKind
+import foo.tomu.core.store.VIEW_SIZES
 import foo.tomu.core.sync.Backoff
 import foo.tomu.core.sync.DocRecord
 import foo.tomu.core.sync.DocStatus
@@ -157,7 +159,7 @@ class Tomu private constructor(
 
     private val flow = MutableStateFlow(
         TomuState(
-            status, settings.displayName, settings.largeView, settings.deleteText, settings.binDays,
+            status, settings.displayName, settings.viewSize, settings.deleteText, settings.binDays,
             settings.onboarded,
             emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(),
             lastBackup = settings.lastBackup,
@@ -561,25 +563,28 @@ class Tomu private constructor(
         publish()
     }
 
-    suspend fun setLargeView(on: Boolean) = change {
-        val before = settings.largeView
-        // Flip at once so a quick second tap reads the new value; commits stay in call order.
-        settings = settings.copy(largeView = on)
-        publish()
-        try {
-            engine.commitLocal(Change(settings = SettingsPatch(largeView = on)))
-        } catch (e: Exception) {
-            if (settings.largeView == on) {
-                settings = settings.copy(largeView = before)
-                publish()
+    suspend fun setViewSize(size: Int) {
+        require(size in VIEW_SIZES) { "unknown view size" }
+        change {
+            val before = settings.viewSize
+            // Change at once so a quick second step reads the new value; commits stay in call order.
+            settings = settings.copy(viewSize = size)
+            publish()
+            try {
+                engine.commitLocal(Change(settings = SettingsPatch(viewSize = size)))
+            } catch (e: Exception) {
+                if (settings.viewSize == size) {
+                    settings = settings.copy(viewSize = before)
+                    publish()
+                }
+                throw e
             }
-            throw e
         }
     }
 
     suspend fun setDeleteText(on: Boolean) = change {
         val before = settings.deleteText
-        // Flip at once, like `setLargeView`.
+        // Flip at once, like `setViewSize`.
         settings = settings.copy(deleteText = on)
         publish()
         try {
@@ -597,7 +602,7 @@ class Tomu private constructor(
         require(days == 0 || days == 7 || days == 30) { "binDays must be 0, 7 or 30" }
         change {
             val before = settings.binDays
-            // Flip at once, like `setLargeView`.
+            // Flip at once, like `setViewSize`.
             settings = settings.copy(binDays = days)
             publish()
             try {
@@ -674,7 +679,9 @@ class Tomu private constructor(
             tombstones = device.tombstones,
             labels = device.labels.map { BackupLabel(it.id, it.name, it.key!!) },
             folders = device.folders,
-            settings = BackupSettings(settings.displayName, settings.largeView, settings.binDays),
+            settings = BackupSettings(
+                settings.displayName, settings.viewSize > NORMAL_VIEW, settings.binDays, settings.viewSize,
+            ),
         )
     }
 
@@ -988,7 +995,7 @@ class Tomu private constructor(
         flow.value = TomuState(
             status = status,
             displayName = settings.displayName,
-            largeView = settings.largeView,
+            viewSize = settings.viewSize,
             deleteText = settings.deleteText,
             binDays = settings.binDays,
             onboarded = settings.onboarded,

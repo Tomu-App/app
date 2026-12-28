@@ -36,7 +36,8 @@ data class RestoreResult(val added: Int, val unassigned: List<Unassigned>)
 data class TomuState(
     val status: SyncStatus,
     val displayName: String,
-    val largeView: Boolean,
+    /** One of `VIEW_SIZES`. */
+    val viewSize: Int,
     /** Delete buttons show their text instead of an icon. */
     val deleteText: Boolean,
     val binDays: Int,

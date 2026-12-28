@@ -22,6 +22,7 @@ import foo.tomu.core.store.Folder
 import foo.tomu.core.store.Origin
 import foo.tomu.core.store.PendingOp
 import foo.tomu.core.store.TombstoneKind
+import foo.tomu.core.store.VIEW_SIZES
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -63,7 +64,16 @@ data class BackupLabel(val id: String, val name: String, val key: String) {
     override fun toString() = "BackupLabel(id=$id)"
 }
 
-data class BackupSettings(val displayName: String, val largeView: Boolean, val binDays: Int) {
+/**
+ * `largeView` is what a reader from before `viewSize` takes: everything above the normal size.
+ * `viewSize` is null in a file from before it existed.
+ */
+data class BackupSettings(
+    val displayName: String,
+    val largeView: Boolean,
+    val binDays: Int,
+    val viewSize: Int? = null,
+) {
     override fun toString() = "BackupSettings"
 }
 
@@ -142,13 +152,18 @@ internal fun readPayload(o: JsonObject): BackupPayload {
         .unique { it.first }
     val settings = o.obj("settings")
     val binDays = settings.integer("binDays")?.takeIf { it in BIN_DAYS } ?: damaged()
+    val viewSize = if ("viewSize" in settings) {
+        settings.integer("viewSize")?.let { size -> VIEW_SIZES.find { it.toLong() == size } } ?: damaged()
+    } else {
+        null
+    }
     return BackupPayload(
         docs,
         outbox,
         tombstones.toMap(),
         labels,
         folders,
-        BackupSettings(settings.text("displayName"), settings.flag("largeView"), binDays.toInt()),
+        BackupSettings(settings.text("displayName"), settings.flag("largeView"), binDays.toInt(), viewSize),
     )
 }
 
@@ -258,6 +273,7 @@ internal fun BackupPayload.toJson(): String = buildJsonObject {
     putJsonObject("settings") {
         put("displayName", settings.displayName)
         put("largeView", settings.largeView)
+        settings.viewSize?.let { put("viewSize", it) }
         put("binDays", settings.binDays)
     }
 // The library writes half an emoji as it is, and UTF-8 then turns it into "?". JSON.stringify escapes it, which

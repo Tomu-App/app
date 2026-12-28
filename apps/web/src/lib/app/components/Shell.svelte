@@ -68,7 +68,7 @@
 <!-- Paraglide does not touch <html> in the browser and app.html ships lang="de", so the shell sets both. -->
 <svelte:document
   {@attach (doc) => {
-    doc.documentElement.classList.toggle("large", tomu.largeView);
+    doc.documentElement.dataset.size = String(tomu.viewSize);
   }}
   {@attach (doc) => {
     doc.documentElement.lang = getLocale();

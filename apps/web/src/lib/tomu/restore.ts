@@ -1,6 +1,7 @@
 // What restoring a backup changes on this device. Pure: the caller commits `change` in one go. The Kotlin client has a
 // port; both run protocol/vectors/backup-restore.json. The rule numbers are those of protocol/README.md.
 import {
+  backupViewSize,
   Clock,
   labelMembers,
   type BackupDoc,
@@ -20,7 +21,7 @@ export type DeviceState = {
   tombstones: Tombstone[];
   labels: LocalLabel[];
   folders: Folder[];
-  settings: Pick<Settings, "displayName" | "largeView" | "binDays" | "onboarded" | "clockLast">;
+  settings: Pick<Settings, "displayName" | "viewSize" | "binDays" | "onboarded" | "clockLast">;
 };
 
 /** An outbox row of a restore. `link` is the list a `link` op names: it waits until that list is created. */
@@ -201,13 +202,14 @@ export function planRestore(
 
   // Rule 11.
   const settings: Partial<Settings> = {};
-  const { displayName, largeView, binDays } = payload.settings;
+  const { displayName, binDays } = payload.settings;
+  const viewSize = backupViewSize(payload.settings);
   const onboarding = !device.settings.onboarded;
   // An empty name in the file never takes one away.
   if (displayName && displayName !== device.settings.displayName) {
     if (onboarding || !device.settings.displayName) settings.displayName = displayName;
   }
-  if (onboarding && largeView !== device.settings.largeView) settings.largeView = largeView;
+  if (onboarding && viewSize !== device.settings.viewSize) settings.viewSize = viewSize;
   if (onboarding && binDays !== device.settings.binDays) settings.binDays = binDays;
 
   // Rule 12.

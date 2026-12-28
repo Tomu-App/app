@@ -118,7 +118,7 @@ fun ListMenu(
         MenuPage.LABELS -> R.string.menu_labels
         MenuPage.FOLDER -> R.string.menu_folder
     }
-    TomuDialog(stringResource(heading), TomuTheme.largeView, onClose) {
+    TomuDialog(stringResource(heading), TomuTheme.viewSize, onClose) {
         when (page) {
             MenuPage.MENU -> {
                 MenuRow(stringResource(R.string.menu_share)) {

@@ -1,7 +1,14 @@
 // Runs protocol/vectors/backup-restore.json, shared with the Kotlin client; see protocol/README.md.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { backupPayloadSchema, decryptOp, importDocKey, type BackupPayload, type Op } from "@tomu/shared";
+import {
+  backupPayloadSchema,
+  decryptOp,
+  importDocKey,
+  viewSizeOf,
+  type BackupPayload,
+  type Op,
+} from "@tomu/shared";
 import { expect, test } from "vitest";
 import { planRestore, type DeviceState, type RestorePlan } from "../src/lib/tomu/restore.ts";
 import type { DocRecord } from "../src/lib/tomu/types.ts";
@@ -32,9 +39,13 @@ function record({ binUntil, state, ...doc }: any): DocRecord {
   };
 }
 
+/** Vectors from before the sizes name the normal and the largest one with `largeView`. */
+const settingsOf = ({ largeView, ...settings }: any) => ({ viewSize: viewSizeOf(largeView), ...settings });
+
 const deviceOf = ({ device }: Vector): DeviceState => ({
   ...structuredClone(device),
   docs: device.docs.map(record),
+  settings: settingsOf(device.settings),
   labels: device.labels.map(({ key, ...label }: any) => (key === null ? label : { ...label, key })),
 });
 
@@ -123,7 +134,7 @@ function check({ plan, state }: Awaited<ReturnType<typeof restore>>, expected: a
   const { settings, unassigned, added, clockLast, ...rest } = expected;
   const { clockLast: clock, ...kept } = state.settings;
   expect(comparable(state)).toStrictEqual(comparable(rest));
-  expect(kept).toStrictEqual(settings);
+  expect(kept).toStrictEqual(settingsOf(settings));
   expect([...plan.unassigned].sort(byText)).toStrictEqual([...unassigned].sort(byText));
   expect(plan.added).toBe(added);
   expect(clock).toBe(clockLast);

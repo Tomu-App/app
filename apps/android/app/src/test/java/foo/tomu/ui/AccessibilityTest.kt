@@ -1,6 +1,5 @@
 package foo.tomu.ui
 
-import android.os.Looper
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
@@ -55,7 +54,6 @@ import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -102,7 +100,7 @@ class AccessibilityTest(private val dark: Boolean) {
     private fun string(id: Int, vararg args: Any) = rule.activity.getString(id, *args)
 
     private fun show(screen: Screen) {
-        harness.show(screen, largeView = true)
+        harness.show(screen, viewSize = 24)
         rule.waitForIdle()
     }
 
@@ -380,6 +378,14 @@ class AccessibilityTest(private val dark: Boolean) {
     }
 
     @Test
+    fun `backup explanation`() {
+        show(Screen.Settings)
+        rule.onNodeWithText(string(R.string.backup_hint), substring = true).performScrollTo().performClick()
+        rule.waitForIdle()
+        check()
+    }
+
+    @Test
     fun `restore dialog and its result`() {
         val docs = FakeDocs.create()
         docs.file("in.tomu").writeText("{}")
@@ -392,17 +398,11 @@ class AccessibilityTest(private val dark: Boolean) {
         started = UiHarness(rule, store, flow)
         show(Screen.Settings)
         rule.runOnUiThread { flow.opened(docs.uri("in.tomu"), rule.activity.contentResolver) }
-        rule.waitUntil(20_000) {
-            shadowOf(Looper.getMainLooper()).idle()
-            flow.file != null
-        }
+        rule.awaitMain(20_000) { flow.file != null }
         check()
 
         rule.runOnUiThread { flow.restore(tomu, "password") }
-        rule.waitUntil(20_000) {
-            shadowOf(Looper.getMainLooper()).idle()
-            flow.result != null
-        }
+        rule.awaitMain(20_000) { flow.result != null }
         check()
     }
 
@@ -453,7 +453,7 @@ class AccessibilityTest(private val dark: Boolean) {
         val ui = harness.ui
         rule.setContent {
             val state by tomu.state.collectAsState()
-            TomuTheme(largeView = true) { Onboarding(state, ui, offline = false) }
+            TomuTheme(viewSize = 24) { Onboarding(state, ui, offline = false) }
         }
         check()
 

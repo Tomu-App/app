@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -67,7 +68,7 @@ class ItemEditTest {
         id
     }
 
-    private fun show(id: String, largeView: Boolean = false) = harness.show(Screen.ListDetail(id), largeView)
+    private fun show(id: String, viewSize: Int = 18) = harness.show(Screen.ListDetail(id), viewSize)
 
     private fun items(id: String) = tomu.state.value.views.getValue(id).items
 
@@ -93,6 +94,13 @@ class ItemEditTest {
         hasSetTextAction() and
             hasContentDescription(string(R.string.item_text_field)),
     )
+
+    private fun addField() = rule.onNode(
+        hasSetTextAction() and
+            hasContentDescription(string(R.string.add_label)),
+    )
+
+    private fun sheets() = rule.onAllNodes(hasText(string(R.string.item_edit_title))).fetchSemanticsNodes().size
 
     private fun typed(): String = sheetField().fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
@@ -159,6 +167,34 @@ class ItemEditTest {
     }
 
     @Test
+    fun `holding an entry leaves the add field without focus`() {
+        val id = newList("Milk")
+        show(id)
+
+        hold("Milk")
+        addField().assertIsNotFocused()
+        button(R.string.item_save).performClick()
+        rule.waitUntil { sheets() == 0 }
+
+        addField().assertIsNotFocused()
+    }
+
+    @Test
+    fun `the add field does not get its focus back from the sheet`() {
+        val id = newList("Milk")
+        show(id)
+        addField().performClick()
+        addField().assertIsFocused()
+
+        hold("Milk")
+        addField().assertIsNotFocused()
+        button(R.string.item_save).performClick()
+        rule.waitUntil { sheets() == 0 }
+
+        addField().assertIsNotFocused()
+    }
+
+    @Test
     fun `save writes the cleaned text`() {
         val id = newList("Milk")
         show(id)
@@ -208,7 +244,7 @@ class ItemEditTest {
     @Test
     fun `large view keeps both buttons reachable with a long text`() {
         val id = newList("line\n".repeat(30) + "end")
-        show(id, largeView = true)
+        show(id, viewSize = 24)
         hold("line\n".repeat(30) + "end")
 
         button(R.string.item_save).assertIsDisplayed()

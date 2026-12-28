@@ -6530,5 +6530,99 @@
       "added": 0,
       "clockLast": 1000
     }
+  },
+  {
+    "name": "rule 11: during onboarding viewSize is taken from the file and wins over largeView",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "",
+        "viewSize": 18,
+        "binDays": 0,
+        "onboarded": false,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": true,
+        "viewSize": 21,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "viewSize": 21,
+        "binDays": 7,
+        "onboarded": false
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
+  },
+  {
+    "name": "rule 11: an onboarded device keeps its viewSize",
+    "now": 1800000000000,
+    "device": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "viewSize": 16,
+        "binDays": 0,
+        "onboarded": true,
+        "clockLast": 1000
+      }
+    },
+    "backup": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Mara",
+        "largeView": false,
+        "viewSize": 14,
+        "binDays": 7
+      }
+    },
+    "expected": {
+      "docs": [],
+      "outbox": [],
+      "tombstones": [],
+      "labels": [],
+      "folders": [],
+      "settings": {
+        "displayName": "Lisa",
+        "viewSize": 16,
+        "binDays": 0,
+        "onboarded": true
+      },
+      "unassigned": [],
+      "added": 0,
+      "clockLast": 1000
+    }
   }
 ]

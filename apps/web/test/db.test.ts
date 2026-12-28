@@ -15,7 +15,7 @@ test("first open creates settings with a client id that survives reopening", asy
   expect(s1).toEqual({
     clientId: expect.stringMatching(CLIENT_ID_RE),
     displayName: "",
-    largeView: false,
+    viewSize: 18,
     binDays: 0,
     clockLast: 0,
     lastBackup: 0,
@@ -28,11 +28,21 @@ test("first open creates settings with a client id that survives reopening", asy
 test("close waits for a pending commit", async () => {
   const name = freshDbName();
   const a = await LocalStore.open(name);
-  const write = a.commit({ settings: { largeView: true } });
+  const write = a.commit({ settings: { viewSize: 24 } });
   await a.close();
   await expect(write).resolves.toBeUndefined();
   const b = await LocalStore.open(name);
-  expect((await b.load()).settings.largeView).toBe(true);
+  expect((await b.load()).settings.viewSize).toBe(24);
+});
+
+test("a record from before the sizes keeps its large or normal view", async () => {
+  const s = await LocalStore.open(freshDbName());
+  await s.commit({ settings: { viewSize: undefined, largeView: true } });
+  expect((await s.load()).settings.viewSize).toBe(24);
+  await s.commit({ settings: { viewSize: undefined, largeView: false } });
+  expect((await s.load()).settings.viewSize).toBe(18);
+  await s.commit({ settings: { viewSize: 14 } });
+  expect((await s.load()).settings.viewSize).toBe(14);
 });
 
 test("a stored record without onboarded counts as onboarded when it has a display name", async () => {

@@ -38,6 +38,7 @@ import foo.tomu.core.store.PendingOp
 import foo.tomu.core.store.Settings
 import foo.tomu.core.store.StoredDoc
 import foo.tomu.core.store.TombstoneKind
+import foo.tomu.core.store.viewSizeOf
 import foo.tomu.core.sync.DocRecord
 import foo.tomu.core.sync.DocStatus
 import foo.tomu.core.sync.STATE_FLUSH_MS
@@ -116,6 +117,9 @@ private fun record(d: JsonObject): DocRecord {
     )
 }
 
+/** Vectors from before the sizes name the normal and the largest one with `largeView`. */
+private fun JsonObject.viewSize() = if ("viewSize" in this) long("viewSize").toInt() else viewSizeOf(flag("largeView"))
+
 private fun deviceOf(case: JsonObject): DeviceState {
     val d = case.getValue("device").jsonObject
     val s = d.getValue("settings").jsonObject
@@ -128,7 +132,7 @@ private fun deviceOf(case: JsonObject): DeviceState {
         settings = Settings(
             clientId = C,
             displayName = s.text("displayName"),
-            largeView = s.flag("largeView"),
+            viewSize = s.viewSize(),
             binDays = s.long("binDays").toInt(),
             onboarded = s.flag("onboarded"),
             clockLast = s.long("clockLast"),
@@ -251,12 +255,13 @@ class RestoreTest {
 
             assertEquals(name, comparable(expected), comparable(first.state.toJson()))
             val s = first.state.settings
+            val settings = expected.getValue("settings").jsonObject
             assertEquals(
                 name,
-                expected["settings"],
+                settings,
                 obj(
                     "displayName" to s.displayName,
-                    "largeView" to s.largeView,
+                    if ("viewSize" in settings) "viewSize" to s.viewSize else "largeView" to (s.viewSize == 24),
                     "binDays" to s.binDays,
                     "onboarded" to s.onboarded,
                 ),
@@ -665,18 +670,26 @@ class RestoreTest {
     }
 
     @Test
+    fun `a backup also carries the size as the old switch, for older apps`() = test {
+        val t = filled().t
+        assertEquals(BackupSettings("Ada", false, 30, 14), backupOf(t).settings)
+        t.setViewSize(21)
+        assertEquals(BackupSettings("Ada", true, 30, 21), backupOf(t).settings)
+    }
+
+    @Test
     fun `a restore during onboarding takes the settings, later only an empty name`() = test {
         val payload = backupOf(filled().t)
-        fun Tomu.settings() = state.value.run { Triple(displayName, largeView, binDays) }
+        fun Tomu.settings() = state.value.run { Triple(displayName, viewSize, binDays) }
 
         val fresh = start()
         fresh.restoreBackup(payload)
-        assertEquals(Triple("Ada", true, 30), fresh.settings())
+        assertEquals(Triple("Ada", 14, 30), fresh.settings())
 
         val used = start()
         used.completeOnboarding()
         used.restoreBackup(payload)
-        assertEquals(Triple("Ada", false, 0), used.settings())
+        assertEquals(Triple("Ada", 18, 0), used.settings())
 
         val named = start()
         named.completeOnboarding()
@@ -737,7 +750,7 @@ private suspend fun TestScope.filled(now: (() -> Long)? = null): Filled {
     val store = MemoryStore()
     val t = if (now == null) start(store) else start(store, now = now)
     t.setDisplayName("Ada")
-    t.setLargeView(true)
+    t.setViewSize(14)
     t.setBinDays(30)
     val label = t.createLabel("Familie")
     val folder = t.createFolder("Küche")

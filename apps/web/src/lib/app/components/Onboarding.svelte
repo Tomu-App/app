@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { MAX_OWNER } from "@tomu/shared";
+  import { MAX_OWNER, type ViewSize } from "@tomu/shared";
   import { tick } from "svelte";
   import RestoreDialog from "#lib/app/components/RestoreDialog.svelte";
   import Sheet from "#lib/app/components/Sheet.svelte";
+  import SizeSlider from "#lib/app/components/SizeSlider.svelte";
   import { getInstall } from "#lib/app/context.ts";
   import { legalLinks } from "#lib/app/legal.ts";
   import { m } from "#lib/paraglide/messages.js";
@@ -60,10 +61,10 @@
     }
   }
 
-  /** No busy guard: quick taps must keep working. Tomu rolls the value back itself when the save fails. */
-  async function toggleLargeView(): Promise<void> {
+  /** No busy guard: quick steps must keep working. Tomu rolls the value back itself when the save fails. */
+  async function chooseSize(size: ViewSize): Promise<void> {
     try {
-      await tomu.setLargeView(!tomu.largeView);
+      await tomu.setViewSize(size);
       saveFailed = false;
     } catch {
       saveFailed = true;
@@ -174,19 +175,9 @@
     {:else if step === 3}
       <section>
         <h2 bind:this={heading} tabindex="-1" aria-describedby="onboarding-progress">
-          {m.settings_large_heading()}
+          {m.settings_size_heading()}
         </h2>
-        <button
-          type="button"
-          class="switch"
-          role="switch"
-          aria-checked={tomu.largeView}
-          aria-label={m.settings_large_label()}
-          onclick={toggleLargeView}
-        >
-          <span class="track" aria-hidden="true"><span class="knob"></span></span>
-          <span aria-hidden="true">{m.settings_large_label()}</span>
-        </button>
+        <SizeSlider size={tomu.viewSize} onchoose={chooseSize} />
       </section>
       {@render nav(false)}
     {:else}
@@ -294,37 +285,6 @@
   .privacy a {
     color: var(--ink);
     font-weight: 700;
-  }
-  .switch {
-    gap: 0.75rem;
-    padding: 0 1rem 0 0.5rem;
-    background: transparent;
-    color: var(--ink);
-    text-align: left;
-  }
-  .track {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    width: 3.25rem;
-    height: 1.75rem;
-    padding: 0.2rem;
-    border: 3px solid var(--rule);
-    border-radius: 1rem;
-  }
-  .knob {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 50%;
-    background: var(--rule);
-  }
-  /* The knob moves to the right when on: position, not colour alone, tells the state. */
-  .switch[aria-checked="true"] .track {
-    background: var(--rule);
-    justify-content: flex-end;
-  }
-  .switch[aria-checked="true"] .knob {
-    background: var(--sheet);
   }
   .langs {
     display: flex;

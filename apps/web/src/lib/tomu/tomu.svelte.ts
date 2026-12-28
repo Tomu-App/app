@@ -1,4 +1,7 @@
 import {
+  NORMAL_VIEW,
+  VIEW_SIZES,
+  type ViewSize,
   buildLink,
   decryptOp,
   importDocKey,
@@ -160,7 +163,7 @@ type Parts = { store: LocalStore; snapshot: Snapshot; opts: TomuOptions; release
 export class Tomu {
   #status = $state.raw<SyncStatus>("offline");
   #displayName = $state.raw("");
-  #largeView = $state.raw(false);
+  #viewSize = $state.raw<ViewSize>(NORMAL_VIEW);
   #binDays = $state.raw<BinDays>(0);
   #onboarded = $state.raw(false);
   #lastBackup = $state.raw(0);
@@ -206,7 +209,7 @@ export class Tomu {
     }
     const { snapshot, opts, store } = parts;
     this.#displayName = snapshot.settings.displayName;
-    this.#largeView = snapshot.settings.largeView;
+    this.#viewSize = snapshot.settings.viewSize;
     this.#binDays = snapshot.settings.binDays;
     this.#onboarded = snapshot.settings.onboarded;
     this.#lastBackup = snapshot.settings.lastBackup ?? 0;
@@ -266,8 +269,8 @@ export class Tomu {
   get displayName(): string {
     return this.#displayName;
   }
-  get largeView(): boolean {
-    return this.#largeView;
+  get viewSize(): ViewSize {
+    return this.#viewSize;
   }
   get onboarded(): boolean {
     return this.#onboarded;
@@ -891,19 +894,20 @@ export class Tomu {
     this.#displayName = displayName;
   }
 
-  setLargeView(on: boolean): Promise<void> {
-    return this.#change(() => this.#setLargeView(on));
+  setViewSize(size: ViewSize): Promise<void> {
+    return this.#change(() => this.#setViewSize(size));
   }
 
-  async #setLargeView(on: boolean): Promise<void> {
+  async #setViewSize(size: ViewSize): Promise<void> {
+    if (!VIEW_SIZES.includes(size)) throw new RangeError("unknown view size");
     const eng = this.#eng();
-    const before = this.#largeView;
-    // Flip at once so a quick second tap reads the new value; commits stay in call order.
-    this.#largeView = on;
+    const before = this.#viewSize;
+    // Change at once so a quick second step reads the new value; commits stay in call order.
+    this.#viewSize = size;
     try {
-      await eng.commitLocal({ settings: { largeView: on } });
+      await eng.commitLocal({ settings: { viewSize: size } });
     } catch (err) {
-      if (this.#largeView === on) this.#largeView = before;
+      if (this.#viewSize === size) this.#viewSize = before;
       throw err;
     }
   }
@@ -916,7 +920,7 @@ export class Tomu {
     if (days !== 0 && days !== 7 && days !== 30) throw new RangeError("binDays must be 0, 7 or 30");
     const eng = this.#eng();
     const before = this.#binDays;
-    // Flip at once, like `setLargeView`.
+    // Flip at once, like `setViewSize`.
     this.#binDays = days;
     try {
       await eng.commitLocal({ settings: { binDays: days } });
@@ -951,7 +955,7 @@ export class Tomu {
         this.#privLabels = this.#privLabels.map((l) => keyed.find((k) => k.id === l.id) ?? l);
       }
       const { docs, outbox, tombstones, labels, folders, settings } = eng.deviceState(this.#local());
-      const { displayName, largeView, binDays } = settings;
+      const { displayName, viewSize, binDays } = settings;
       // A copy: changes go on while the file is encrypted.
       return structuredClone({
         docs: docs.map(backupDoc),
@@ -959,7 +963,7 @@ export class Tomu {
         tombstones,
         labels: labels.map((l) => ({ id: l.id, name: l.name, key: l.key! })),
         folders,
-        settings: { displayName, largeView, binDays },
+        settings: { displayName, largeView: viewSize > NORMAL_VIEW, viewSize, binDays },
       });
     });
     return sealBackup(payload, password);
@@ -1046,7 +1050,7 @@ export class Tomu {
       folders: this.#folders,
       settings: {
         displayName: this.#displayName,
-        largeView: this.#largeView,
+        viewSize: this.#viewSize,
         binDays: this.#binDays,
         onboarded: this.#onboarded,
       },
@@ -1063,9 +1067,9 @@ export class Tomu {
       ...[...put.values()].filter((l) => !known.has(l.id)),
     ];
     this.#folders = [...this.#folders, ...(change.putFolders ?? [])];
-    const { displayName, largeView, binDays } = change.settings ?? {};
+    const { displayName, viewSize, binDays } = change.settings ?? {};
     if (displayName !== undefined) this.#displayName = displayName;
-    if (largeView !== undefined) this.#largeView = largeView;
+    if (viewSize !== undefined) this.#viewSize = viewSize;
     if (binDays !== undefined) this.#binDays = binDays;
     this.#rebuild(null);
   }

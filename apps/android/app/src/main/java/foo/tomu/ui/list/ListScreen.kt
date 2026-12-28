@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -58,9 +61,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,6 +79,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -118,6 +125,10 @@ private val CubicIn = Easing { it * it * it }
 
 /** Three entry rows: with less room below it, the header scrolls with the entries. */
 private val MIN_ENTRY_ROOM = 168.dp
+
+private typealias MoveSpec = FiniteAnimationSpec<IntOffset>
+
+private val HeaderPlace = Saver<Array<Boolean?>, Boolean>(save = { it[0] }, restore = { arrayOf(it) })
 
 /** The ticked entries on their way out. `progress` runs from 0 to 1. */
 private class Tear(val ids: Set<String>) {
@@ -294,6 +305,9 @@ private fun ColumnScope.Content(
     }
 
     val listState = rememberLazyListState()
+    // Whether the header was a row of the list when it was last composed; null before that.
+    // Saved like the place in the list, which counts the header's row: the window may have another height after a rotation.
+    val headerInList = rememberSaveable(saver = HeaderPlace) { arrayOf(null) }
     val reorder = rememberReorderableLazyListState(listState) { from, to -> held = held?.over(from.key, to.key) }
 
     // What the grip calls outlives the composition it was made in, so these read the current state.
@@ -330,6 +344,8 @@ private fun ColumnScope.Content(
         place(id, itemId, order, zone)
     }
 
+    val focus = LocalFocusManager.current
+    val inputMode = LocalInputModeManager.current
     // The entry whose sheet is open.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val edited = view.items.find { it.id == editing }
@@ -368,19 +384,20 @@ private fun ColumnScope.Content(
             it.key == added && it.offset >= layout.viewportStartOffset &&
                 it.offset + it.size <= layout.viewportEndOffset
         }
-        // After the row at the top of the list.
-        if (!shows) scrolls.launch { listState.animateScrollToItem(addedAt + 1) }
+        // After the row at the top of the list, and the header where it is one.
+        val above = if (headerInList[0] == true) 2 else 1
+        if (!shows) scrolls.launch { listState.animateScrollToItem(addedAt + above) }
         added = null
     }
 
-    val row: @Composable LazyItemScope.(ListItem, Int, Int) -> Unit = { item, index, count ->
+    val row: @Composable LazyItemScope.(ListItem, Int, Int, MoveSpec?) -> Unit = { item, index, count, move ->
         ReorderableItem(
             reorder,
             item.id,
             modifier = leaving(item.id in gone),
             // One range per zone: the held entry only changes places with its own.
             enabled = held.let { it == null || it.group == item.checked },
-            animateItemModifier = Modifier.animateItem(null, tween(MOVE_MS), null),
+            animateItemModifier = Modifier.animateItem(null, move, null),
         ) { dragging ->
             Lifted(dragging) {
                 ItemRow(
@@ -389,6 +406,9 @@ private fun ColumnScope.Content(
                     onToggle = { ui.run { setChecked(id, item.id, !item.checked) } },
                     onEdit = {
                         hint.end()
+                        // The add field keeps its focus when only its keyboard is closed, and would bring the keyboard
+                        // back once the sheet is gone. With keys the focus is on the row, where it has to return to.
+                        if (inputMode.inputMode == InputMode.Touch) focus.clearFocus()
                         editing = item.id
                     },
                     dragHandle = if (binned) {
@@ -415,23 +435,26 @@ private fun ColumnScope.Content(
                 header = {
                     Header(view.title, open.size, labels, binned, onRename) { ui.run { restoreList(id) } }
                 },
-            ) { header ->
+            ) { header, headerHeight ->
+                val move = moveUnderHeader(listState, headerInList, header != null, headerHeight)
                 LazyColumn(Modifier.fillMaxSize(), listState, PaddingValues(bottom = 12.dp)) {
+                    // A row of its own: a row that is there already would show its new content one frame late.
+                    if (header != null) item(key = "header") { header() }
                     // Always there, so that the first entry is not the row the list holds on to at the top.
                     item(key = "top") {
                         Column {
-                            if (header != null) header() else Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(8.dp))
                             if (hinting) Hint()
                         }
                     }
-                    itemsIndexed(open, key = { _, item -> item.id }) { index, item -> row(item, index, open.size) }
+                    itemsIndexed(open, key = { _, item -> item.id }) { index, item -> row(item, index, open.size, move) }
                     if (done.isNotEmpty()) {
                         item(key = "tear") {
-                            Box(Modifier.animateItem(null, tween(MOVE_MS), null).then(leaving(doneLeft == 0))) {
+                            Box(Modifier.animateItem(null, move, null).then(leaving(doneLeft == 0))) {
                                 TearLine(done.size)
                             }
                         }
-                        itemsIndexed(done, key = { _, item -> item.id }) { index, item -> row(item, index, done.size) }
+                        itemsIndexed(done, key = { _, item -> item.id }) { index, item -> row(item, index, done.size, move) }
                     }
                     if (doneLeft > 0 && !binned) {
                         item(key = "tearOff") {
@@ -439,7 +462,7 @@ private fun ColumnScope.Content(
                                 stringResource(R.string.tear_off),
                                 ::tearOff,
                                 modifier = Modifier
-                                    .animateItem(null, tween(MOVE_MS), null)
+                                    .animateItem(null, move, null)
                                     .fillMaxWidth()
                                     .padding(start = 18.dp, end = 18.dp, top = 16.dp),
                             )
@@ -504,13 +527,13 @@ private fun Hint() {
 
 /**
  * `header` above `entries`, where it stays put. In a window too short for that (large view, large font) `entries`
- * gets the header instead and scrolls it along.
+ * gets the header instead and scrolls it along. `height` is that of the header in pixels.
  */
 @Composable
 private fun UnderHeader(
     modifier: Modifier,
     header: @Composable () -> Unit,
-    entries: @Composable (header: (@Composable () -> Unit)?) -> Unit,
+    entries: @Composable (header: (@Composable () -> Unit)?, height: Int) -> Unit,
 ) {
     SubcomposeLayout(modifier) { constraints ->
         // Measured only, never placed.
@@ -522,11 +545,51 @@ private fun UnderHeader(
         val body = subcompose("body") {
             Column(Modifier.fillMaxSize()) {
                 if (!scrolls) header()
-                Box(Modifier.weight(1f)) { entries(header.takeIf { scrolls }) }
+                Box(Modifier.weight(1f)) { entries(header.takeIf { scrolls }, height) }
             }
         }.first().measure(constraints)
         layout(body.width, body.height) { body.place(0, 0) }
     }
+}
+
+/**
+ * How the rows of `list` move to a new place, and what keeps them where they are on the display when the header goes
+ * into the list or comes out of it, as the keyboard opens or closes.
+ */
+@Composable
+private fun moveUnderHeader(
+    list: LazyListState,
+    before: Array<Boolean?>,
+    headerInList: Boolean,
+    headerHeight: Int,
+): MoveSpec? {
+    val fresh = remember { booleanArrayOf(true) }
+    SideEffect {
+        val was = before[0]
+        before[0] = headerInList
+        // On a new screen (rotated) nothing has a place on the display to keep, only one in the list.
+        val moved = if (fresh[0]) 0 else headerHeight
+        fresh[0] = false
+        if (was == null || was == headerInList) return@SideEffect
+        // The header is one row more or less, and the top edge of the list moves by its height.
+        val first = list.firstVisibleItemIndex
+        val offset = list.firstVisibleItemScrollOffset
+        when {
+            headerInList -> list.requestScrollToItem(first + 1, offset - moved)
+            first > 0 -> list.requestScrollToItem(first - 1, offset + moved)
+            // The header itself was the first row: what is scrolled away of it is scrolled away below it now.
+            else -> list.requestScrollToItem(0, offset)
+        }
+    }
+    // Always passing the tween to `animateItem` is the obvious way, but it (Compose 1.13) only knows places relative
+    // to the list. The list grows up by the header, so rows that stood still were sent up and slid back down: a
+    // little bow to the keyboard, on every opening. Hence no animation in the frame of the switch.
+    var settled by remember { mutableStateOf(headerInList) }
+    LaunchedEffect(headerInList) {
+        withFrameNanos {}
+        settled = headerInList
+    }
+    return if (settled == headerInList) tween(MOVE_MS) else null
 }
 
 /** Labels, title and open count, closed by the rule. */

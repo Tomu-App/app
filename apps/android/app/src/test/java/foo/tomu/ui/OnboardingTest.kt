@@ -1,10 +1,10 @@
 package foo.tomu.ui
 
 import android.content.Intent
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertIsOff
@@ -17,10 +17,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import foo.tomu.LinkInbox
 import foo.tomu.R
@@ -99,10 +101,7 @@ class OnboardingTest {
     }
 
     /** Changes run on the main thread, which Robolectric only works off when told to. */
-    private fun await(condition: () -> Boolean) = rule.waitUntil {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
+    private fun await(condition: () -> Boolean) = rule.awaitMain(condition = condition)
 
     private fun exists(text: String) = rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
@@ -146,11 +145,11 @@ class OnboardingTest {
 
         awaitStep(3)
         assertEquals("Sam", tomu.state.value.displayName)
-        rule.onNodeWithText(string(R.string.settings_large_heading)).assertExists()
-        rule.onNode(isToggleable()).assertIsOff().performScrollTo().performClick()
-        await { tomu.state.value.largeView }
+        rule.onNodeWithText(string(R.string.settings_size_heading)).assertExists()
+        rule.onNodeWithContentDescription(string(R.string.settings_size_label))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        await { tomu.state.value.viewSize == 14 }
         rule.waitForIdle()
-        rule.onNode(isToggleable()).assertIsOn()
 
         tap(R.string.onboarding_next)
         assertStep(4)

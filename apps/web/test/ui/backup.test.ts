@@ -61,13 +61,24 @@ test("short and differing passwords block saving", async () => {
   const saved = catchDownload();
   const seal = vi.spyOn(t, "exportBackup");
   renderWithTomu(Page, {}, t);
-  expect(screen.getByText(m.backup_warning())).toBeTruthy();
+  expect(screen.getByText(m.backup_hint())).toBeTruthy();
   await fill("kurz", "kurz");
   expect(screen.getByText(m.backup_password_short())).toBeTruthy();
   await fill(PASSWORD, PASSWORD + " ");
   expect(screen.getByText(m.backup_password_differs())).toBeTruthy();
   expect(seal).not.toHaveBeenCalled();
   expect(saved).toHaveLength(0);
+});
+
+test("the more button explains backups in a dialog", async () => {
+  const t = await start();
+  renderWithTomu(Page, {}, t);
+  expect(screen.queryByText(m.backup_about_forgot())).toBeNull();
+  await press(`${m.backup_more()}: ${m.backup_about_title()}`, section());
+  const dialog = await screen.findByRole("dialog", { name: m.backup_about_title() });
+  expect(within(dialog).getByText(m.backup_about_forgot_text())).toBeTruthy();
+  await press(m.backup_close(), dialog);
+  await waitFor(() => expect(screen.queryByText(m.backup_about_forgot())).toBeNull());
 });
 
 test("saving downloads the dated file and shows the date", async () => {

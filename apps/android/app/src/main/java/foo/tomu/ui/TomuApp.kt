@@ -126,7 +126,7 @@ fun TomuApp(
         // Who follows a link sees its list before anything else. A link that still waits counts too: it has not
         // reached the navigation yet in the first frame.
         if (!state.onboarded && !nav.viaShare && link == null) {
-            TomuTheme(largeView = state.largeView) { Onboarding(state, ui, rememberOffline(state.status)) }
+            TomuTheme(viewSize = state.viewSize) { Onboarding(state, ui, rememberOffline(state.status)) }
         } else {
             Shell(ui, opening = link != null)
         }
@@ -170,7 +170,7 @@ fun Shell(ui: Ui, opening: Boolean = false) {
 
     LaunchedEffect(ui.nav.current) { ui.clearFailed() }
 
-    TomuTheme(largeView = state.largeView) {
+    TomuTheme(viewSize = state.viewSize) {
         CompositionLocalProvider(
             LocalOffline provides rememberOffline(state.status),
             LocalDeleteText provides state.deleteText,

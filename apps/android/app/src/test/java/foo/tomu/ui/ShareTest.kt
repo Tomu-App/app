@@ -264,7 +264,7 @@ class ShareTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `the name form ends above the keyboard`() {
         val id = runBlocking { tomu.createLabel("Family") }
-        harness.show(Screen.LabelShare(id), largeView = true)
+        harness.show(Screen.LabelShare(id), viewSize = 24)
         tap(R.string.share_label_create)
         harness.await { shows(string(R.string.share_name_prompt)) }
         val window = rule.activity.window.decorView

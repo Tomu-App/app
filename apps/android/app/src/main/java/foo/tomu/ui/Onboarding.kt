@@ -59,7 +59,7 @@ import foo.tomu.ui.components.SheetBody
 import foo.tomu.ui.components.SolidButton
 import foo.tomu.ui.components.TitleField
 import foo.tomu.ui.settings.DeleteText
-import foo.tomu.ui.settings.LargeView
+import foo.tomu.ui.settings.ViewSize
 import foo.tomu.ui.settings.Language
 import foo.tomu.ui.settings.Link
 import foo.tomu.ui.settings.Section
@@ -152,7 +152,7 @@ fun Onboarding(state: TomuState, ui: Ui, offline: Boolean) {
                         )
                         if (nameEmpty) Status(stringResource(R.string.settings_name_empty))
                     }
-                    3 -> Section(R.string.settings_large_heading) { LargeView(state.largeView, ui) }
+                    3 -> Section(R.string.settings_size_heading) { ViewSize(state.viewSize, ui) }
                     else -> Section(R.string.settings_delete_buttons_heading) {
                         DeleteExamples()
                         DeleteText(state.deleteText, ui)

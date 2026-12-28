@@ -47,7 +47,7 @@ Confirmed scope of Plan 3b: the MVP column of the spec plus PWA install.
 - Folders: local only, never shared.
 - Display name: local per device, prefix of shared labels.
 - Sync status: small "offline" / "synced" hint.
-- Large view: switch for extra large type and buttons.
+- Size: slider for type and buttons in five steps, from smaller than normal to extra large.
 - PWA: installable on the home screen, opens offline.
 - Only the public API in `src/lib/tomu/index.ts` may be used by the UI.
 - Limits: title up to 200 characters, item up to 900, label name up to 100, display name up to 50.

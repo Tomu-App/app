@@ -69,9 +69,9 @@ On a push to `main`, CI deploys the web app (once `DEPLOY_ENABLED` is `true`) on
 
 #### Routes and features
 
-- `/` overview of all lists; `/list/[id]` one list; `/list/[id]/share` and `/labels/[id]/share` share a list or a label (link plus QR code); `/share/[id]` opens a received link; `/settings` language, large view and install; `/datenschutz` and `/privacy` the privacy policy of the app and the server (German and English, prerendered). Its text is `apps/web/src/lib/content/datenschutz.md` and `privacy.en.md`; `{{name}}` placeholders are filled from `legal.json` next to them at build time. Change both languages together, with the date.
+- `/` overview of all lists; `/list/[id]` one list; `/list/[id]/share` and `/labels/[id]/share` share a list or a label (link plus QR code); `/share/[id]` opens a received link; `/settings` language, size and install; `/datenschutz` and `/privacy` the privacy policy of the app and the server (German and English, prerendered). Its text is `apps/web/src/lib/content/datenschutz.md` and `privacy.en.md`; `{{name}}` placeholders are filled from `legal.json` next to them at build time. Change both languages together, with the date.
 - Languages: German and English via Paraglide (`apps/web/messages`). The choice is stored in `localStorage`; without one the browser language is used. There is no URL prefix, so share links stay language neutral.
-- Large view: a setting that raises the root font size to 24px.
+- Size: a slider that sets the root font size to 14, 16, 18 (default), 21 or 24px, so text and buttons scale together.
 - PWA: the app can be installed and starts offline from the cached shell. Changes made offline sync when the connection returns.
 - `PUBLIC_LINK_REWRITE=1` rewrites share links to `https://app.tomu.foo` in preview builds. `pnpm dev` always rewrites; production builds never need it.
 

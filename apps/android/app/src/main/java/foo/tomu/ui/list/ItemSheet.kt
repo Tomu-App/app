@@ -62,7 +62,7 @@ import foo.tomu.core.protocol.cleanMultiline
 import foo.tomu.ui.Ui
 import foo.tomu.ui.components.DeleteButton
 import foo.tomu.ui.components.SolidButton
-import foo.tomu.ui.theme.LargeScale
+import foo.tomu.ui.theme.ViewScale
 import foo.tomu.ui.theme.TomuTheme
 import kotlinx.coroutines.launch
 
@@ -111,8 +111,8 @@ fun ItemSheet(listId: String, item: ListItem, ui: Ui, onClose: () -> Unit) {
         close()
     }
 
-    // The sheet is a window of its own, which the large view of the screen behind it does not reach.
-    val largeView = TomuTheme.largeView
+    // The sheet is a window of its own, which the size of the screen behind it does not reach.
+    val viewSize = TomuTheme.viewSize
     val lightSheet = TomuTheme.colors.sheet.luminance() > 0.5f
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -127,7 +127,7 @@ fun ItemSheet(listId: String, item: ListItem, ui: Ui, onClose: () -> Unit) {
             isAppearanceLightNavigationBars = lightSheet,
         ),
     ) {
-        LargeScale(largeView) {
+        ViewScale(viewSize) {
             val colors = TomuTheme.colors
             val label = stringResource(R.string.item_text_field)
             // Typing can start at once. The focus brings up the keyboard, the state puts the cursor at the end.

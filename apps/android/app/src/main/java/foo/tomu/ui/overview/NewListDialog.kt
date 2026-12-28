@@ -54,7 +54,7 @@ fun NewListDialog(ui: Ui, state: TomuState, onClose: () -> Unit) {
         }
     }
 
-    TomuDialog(stringResource(R.string.new_list), TomuTheme.largeView, onClose) {
+    TomuDialog(stringResource(R.string.new_list), TomuTheme.viewSize, onClose) {
         TitleField(title, ::save)
         LabelPicker(state.labels, labelIds, existingList = false) { labelIds = it }
         FolderPicker(state.folders, folderId) { folderId = it }

@@ -31,24 +31,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import foo.tomu.R
-import foo.tomu.ui.theme.LargeScale
+import foo.tomu.ui.theme.ViewScale
 import foo.tomu.ui.theme.TomuTheme
 
 /**
- * A dialog with its title and a close button; what does not fit scrolls. `largeView` is passed on because a dialog
- * is a window of its own, which the large view of the screen behind it does not reach.
+ * A dialog with its title and a close button; what does not fit scrolls. `viewSize` is passed on because a dialog
+ * is a window of its own, which the size of the screen behind it does not reach.
  */
 @Composable
 fun TomuDialog(
     title: String,
-    largeView: Boolean,
+    viewSize: Int,
     onClose: () -> Unit,
     closable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Not closable: neither the button nor back or a tap beside it does anything.
     Dialog({ if (closable) onClose() }, DialogProperties(usePlatformDefaultWidth = false)) {
-        LargeScale(largeView) {
+        ViewScale(viewSize) {
             val colors = TomuTheme.colors
             Surface(
                 Modifier.padding(16.dp).widthIn(max = 612.dp).fillMaxWidth(),
@@ -106,7 +106,7 @@ fun ConfirmDialog(
     onClose: () -> Unit,
     deletes: Boolean = false,
 ) {
-    TomuDialog(title, TomuTheme.largeView, onClose) {
+    TomuDialog(title, TomuTheme.viewSize, onClose) {
         Text(body, Modifier.padding(bottom = 14.dp), style = TomuTheme.type.button.copy(fontWeight = FontWeight.Normal))
         DialogActions {
             GhostButton(stringResource(R.string.confirm_cancel), onClose)

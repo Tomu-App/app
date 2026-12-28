@@ -191,7 +191,7 @@ class OverviewTest {
 
     @Test
     fun `the large view reaches into the dialog`() {
-        harness.show(Screen.Overview, largeView = true)
+        harness.show(Screen.Overview, viewSize = 24)
 
         newListButton().performClick()
 

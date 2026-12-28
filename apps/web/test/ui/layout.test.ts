@@ -10,6 +10,7 @@ import type { Tomu } from "#lib/tomu/index.js";
 import { page } from "../app-state.svelte.ts";
 import { fakeLocks, offlineTomu } from "../helpers.ts";
 import ShellFixture from "./ShellFixture.svelte";
+import { slide } from "./slide.ts";
 
 const started: Tomu[] = [];
 const start = async (locks: LockManager | null = null): Promise<Tomu> => {
@@ -71,16 +72,16 @@ test("running instance shows the app with its board", async () => {
   expect(screen.queryByText(m.blocked_title())).toBeNull();
 });
 
-test("large view toggles html.large", async () => {
+test("the size is set on html", async () => {
   const t = await start();
   render(Shell, { props: { tomu: t } });
-  expect(document.documentElement.classList.contains("large")).toBe(false);
-  await t.setLargeView(true);
+  expect(document.documentElement.dataset.size).toBe("18");
+  await t.setViewSize(14);
   flushSync();
-  expect(document.documentElement.classList.contains("large")).toBe(true);
-  await t.setLargeView(false);
+  expect(document.documentElement.dataset.size).toBe("14");
+  await t.setViewSize(24);
   flushSync();
-  expect(document.documentElement.classList.contains("large")).toBe(false);
+  expect(document.documentElement.dataset.size).toBe("24");
 });
 
 test("a fresh instance shows onboarding instead of the app", async () => {
@@ -149,24 +150,24 @@ test("finishing onboarding shows the app", async () => {
   expect(screen.queryByText(m.onboarding_welcome())).toBeNull();
 });
 
-test("large view from onboarding applies before done", async () => {
+test("the size from onboarding applies before done", async () => {
   const t = await start();
   render(ShellFixture, { props: { tomu: t } });
-  await t.setLargeView(true);
+  await t.setViewSize(24);
   flushSync();
-  expect(document.documentElement.classList.contains("large")).toBe(true);
+  expect(document.documentElement.dataset.size).toBe("24");
   expect(screen.getByText(m.onboarding_welcome())).toBeTruthy();
 });
 
-test("the large view switch in onboarding sets html.large", async () => {
+test("the size slider in onboarding sets the size on html", async () => {
   const t = await start();
   render(ShellFixture, { props: { tomu: t } });
   await fireEvent.click(screen.getByRole("button", { name: m.onboarding_next() }));
   await fireEvent.input(screen.getByLabelText(m.settings_name_field()), { target: { value: "Lena" } });
   await fireEvent.click(screen.getByRole("button", { name: m.onboarding_next() }));
-  await screen.findByRole("heading", { name: m.settings_large_heading() });
-  await fireEvent.click(screen.getByRole("switch", { name: m.settings_large_label() }));
-  await waitFor(() => expect(document.documentElement.classList.contains("large")).toBe(true));
+  await screen.findByRole("heading", { name: m.settings_size_heading() });
+  await slide(screen.getByRole("slider", { name: m.settings_size_label() }), 4);
+  await waitFor(() => expect(document.documentElement.dataset.size).toBe("24"));
 });
 
 test("blocked wins over onboarding", async () => {

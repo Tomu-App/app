@@ -59,13 +59,22 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Percent roots keep the browser's own text size; the large view grows type and targets by a third. */
-html.large {
+/* The steps of the size setting (`VIEW_SIZES`). Percent roots keep the browser's own text size: 100% is 16px. */
+html[data-size="14"] {
+  font-size: 87.5%;
+}
+html[data-size="16"] {
+  font-size: 100%;
+}
+html[data-size="21"] {
+  font-size: 131.25%;
+}
+html[data-size="24"] {
   font-size: 150%;
 }
 
 /* Icons are drawn at 24 or 28 px for the default 18px root. CSS beats the width/height attributes,
-   so these rem sizes keep them in step with the root and the large view grows them by a third too. */
+   so these rem sizes keep them in step with the root and scale with the size setting too. */
 svg[width="24"] {
   width: 1.3333rem;
   height: 1.3333rem;
@@ -131,6 +140,9 @@ input[type="password"] {
   background: transparent;
   color: var(--ink);
   font: inherit;
+  /* 1rem would do, but iOS Safari zooms the page into any field below 16px, and the smallest size has 14.
+     It means well. So a field never gets smaller than that. */
+  font-size: max(1rem, 16px);
   font-weight: 400;
 }
 

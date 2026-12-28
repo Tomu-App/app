@@ -708,9 +708,9 @@ class TomuTest {
         val store = MemoryStore()
         val t = startTomu(store)
         t.setDisplayName("Lisa")
-        t.setLargeView(true)
+        t.setViewSize(14)
         assertEquals("Lisa", t.state.value.displayName)
-        assertTrue(t.state.value.largeView)
+        assertEquals(14, t.state.value.viewSize)
         assertFalse(t.state.value.onboarded)
         t.completeOnboarding()
         val label = t.createLabel("Familie")
@@ -723,7 +723,7 @@ class TomuTest {
 
         val again = startTomu(store.reopen())
         assertEquals("Lisa", again.state.value.displayName)
-        assertTrue(again.state.value.largeView)
+        assertEquals(14, again.state.value.viewSize)
         assertTrue(again.state.value.onboarded)
         assertEquals(lists, again.lists)
         assertEquals(view, again.view(id))
@@ -733,24 +733,24 @@ class TomuTest {
     }
 
     @Test
-    fun `two quick large view toggles both count and persist`() = tomuTest {
+    fun `two quick size changes both count and persist`() = tomuTest {
         val store = MemoryStore()
         val t = startTomu(store)
         val gate = CompletableDeferred<Unit>()
         store.gate = gate
-        val first = launch { t.setLargeView(!t.state.value.largeView) }
+        val first = launch { t.setViewSize(16) }
         runCurrent()
-        assertTrue(t.state.value.largeView)
-        val second = launch { t.setLargeView(!t.state.value.largeView) }
+        assertEquals(16, t.state.value.viewSize)
+        val second = launch { t.setViewSize(14) }
         runCurrent()
-        assertFalse(t.state.value.largeView)
+        assertEquals(14, t.state.value.viewSize)
         gate.complete(Unit)
         first.join()
         second.join()
-        assertFalse(t.state.value.largeView)
+        assertEquals(14, t.state.value.viewSize)
         t.stop()
         val again = startTomu(store.reopen())
-        assertFalse(again.state.value.largeView)
+        assertEquals(14, again.state.value.viewSize)
         again.stop()
     }
 

@@ -4,7 +4,13 @@ import android.content.Context
 import android.os.Looper
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,6 +39,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import foo.tomu.R
 import foo.tomu.core.MemoryStore
@@ -42,6 +50,7 @@ import foo.tomu.core.protocol.newDocKey
 import foo.tomu.core.store.Change
 import foo.tomu.core.store.TombstoneKind
 import java.time.Duration
+import kotlin.math.abs
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -81,7 +90,7 @@ class ListScreenTest {
         id
     }
 
-    private fun show(id: String, largeView: Boolean = false) = harness.show(Screen.ListDetail(id), largeView)
+    private fun show(id: String, viewSize: Int = 18) = harness.show(Screen.ListDetail(id), viewSize)
 
     private fun items(id: String) = tomu.state.value.views.getValue(id).items
 
@@ -550,10 +559,78 @@ class ListScreenTest {
     }
 
     @Test
+    fun `the entries stay where they are while the keyboard opens and closes`() = staysPut()
+
+    @Test
+    fun `scrolled entries stay where they are while the keyboard opens and closes`() =
+        staysPut(scrollTo = "Entry 20")
+
+    /** The first entry that shows completely: there is still room for it in a shorter window. */
+    private fun firstShown(): String {
+        val listTop = rule.onNode(hasScrollToNodeAction()).fetchSemanticsNode().positionInRoot.y
+        return (0 until 30).map { "Entry $it" }.first {
+            val nodes = rule.onAllNodes(hasText(it) and isToggleable()).fetchSemanticsNodes()
+            nodes.isNotEmpty() && nodes.single().positionInRoot.y >= listTop
+        }
+    }
+
+    private fun staysPut(scrollTo: String? = null) {
+        val id = newList(*Array(30) { "Entry $it" })
+        var height by mutableStateOf(640.dp)
+        harness.ui.nav.open(Screen.ListDetail(id))
+        rule.setContent { Box(Modifier.requiredHeight(height)) { Shell(harness.ui) } }
+        val list = rule.onNode(hasScrollToNodeAction())
+        if (scrollTo != null) list.performScrollToNode(hasText(scrollTo))
+        val text = firstShown()
+        // Unlike the bounds, not clipped by the list.
+        fun rowTop() = entry(text).fetchSemanticsNode().positionInRoot.y
+        val before = rowTop()
+
+        rule.mainClock.autoAdvance = false
+        val seen = mutableListOf<Float>()
+        // Down to where the header no longer fits above the entries, and back.
+        for (step in (640 downTo 300 step 20) + (300..640 step 20)) {
+            rule.runOnUiThread { height = step.dp }
+            repeat(3) {
+                rule.mainClock.advanceTimeByFrame()
+                seen += rowTop()
+            }
+        }
+
+        assertTrue("$before became $seen", seen.all { abs(it - before) <= 1f })
+    }
+
+    @Test
+    fun `the list stays at its entry when a rotation leaves less room`() = staysAtEntry(640.dp, 300.dp)
+
+    @Test
+    fun `the list stays at its entry when a rotation leaves more room`() = staysAtEntry(300.dp, 640.dp)
+
+    private fun staysAtEntry(from: Dp, to: Dp) {
+        val id = newList(*Array(30) { "Entry $it" })
+        // No state: only the restored screen gets the new height.
+        var height = from
+        val tester = StateRestorationTester(rule)
+        harness.ui.nav.open(Screen.ListDetail(id))
+        tester.setContent { Box(Modifier.requiredHeight(height)) { Shell(harness.ui) } }
+        val list = rule.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Entry 20"))
+        val text = firstShown()
+        fun rowTop() = entry(text).fetchSemanticsNode().positionInRoot.y -
+            rule.onNode(hasScrollToNodeAction()).fetchSemanticsNode().positionInRoot.y
+        val before = rowTop()
+
+        height = to
+        tester.emulateSavedInstanceStateRestore()
+
+        assertEquals(before, rowTop(), 1f)
+    }
+
+    @Test
     fun `the header scrolls away when the window is too short for it`() {
         RuntimeEnvironment.setFontScale(2f)
         val id = newList(*Array(30) { "Entry $it" })
-        show(id, largeView = true)
+        show(id, viewSize = 24)
 
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Entry 29"))
 
@@ -565,7 +642,7 @@ class ListScreenTest {
     fun `add button stays on screen with a 900 unit draft at font scale 2 and large view`() {
         RuntimeEnvironment.setFontScale(2f)
         val id = newList("Milk")
-        show(id, largeView = true)
+        show(id, viewSize = 24)
 
         field().performTextInput("word ".repeat(180))
 

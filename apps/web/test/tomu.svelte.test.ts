@@ -497,9 +497,9 @@ test("settings and data survive a restart", async () => {
   const opts = offlineOpts();
   const t = await startTomu(opts);
   await t.setDisplayName("Lisa");
-  await t.setLargeView(true);
+  await t.setViewSize(14);
   expect(t.displayName).toBe("Lisa");
-  expect(t.largeView).toBe(true);
+  expect(t.viewSize).toBe(14);
   expect(t.onboarded).toBe(false);
   await t.completeOnboarding();
   const label = await t.createLabel("Familie");
@@ -512,7 +512,7 @@ test("settings and data survive a restart", async () => {
 
   const again = await startTomu(opts);
   expect(again.displayName).toBe("Lisa");
-  expect(again.largeView).toBe(true);
+  expect(again.viewSize).toBe(14);
   expect(again.onboarded).toBe(true);
   expect(again.lists).toEqual(lists);
   expect(again.list(id)).toEqual(view);
@@ -521,19 +521,26 @@ test("settings and data survive a restart", async () => {
   await again.stop();
 });
 
-test("two quick large view toggles both count and persist", async () => {
+test("two quick size changes both count and persist", async () => {
   const opts = offlineOpts();
   const t = await startTomu(opts);
-  void t.setLargeView(!t.largeView);
-  expect(t.largeView).toBe(true);
-  const second = t.setLargeView(!t.largeView);
-  expect(t.largeView).toBe(false);
+  void t.setViewSize(16);
+  expect(t.viewSize).toBe(16);
+  const second = t.setViewSize(14);
+  expect(t.viewSize).toBe(14);
   await second;
-  expect(t.largeView).toBe(false);
+  expect(t.viewSize).toBe(14);
   await t.stop();
   const again = await startTomu(opts);
-  expect(again.largeView).toBe(false);
+  expect(again.viewSize).toBe(14);
   await again.stop();
+});
+
+test("an unknown size is refused", async () => {
+  const t = await startTomu(offlineOpts());
+  await expect(t.setViewSize(15 as never)).rejects.toThrow(RangeError);
+  expect(t.viewSize).toBe(18);
+  await t.stop();
 });
 
 test("second instance is blocked by the lock", async () => {
